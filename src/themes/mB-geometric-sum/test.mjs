@@ -1,0 +1,27 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('mB-geometric-sum');
+/** 別の方法：BigInt の分数で、前の項に公比をかけながら1項ずつ足す（累乗も公式も使わない） */
+const g = (a, b) => b ? g(b, a % b) : a < 0n ? -a : a;
+const red = ([p, q]) => { const d = g(p, q) || 1n; return [p / d, q / d]; };
+const mul = (x, y) => red([x[0] * y[0], x[1] * y[1]]), add = (x, y) => red([x[0] * y[1] + y[0] * x[1], x[1] * y[1]]);
+const step = (a, r, n) => { let v = [BigInt(a), 1n], s = [0n, 1n]; const l = []; for (let i = 0; i < n; i++) { l.push(v); s = add(s, v); v = mul(v, r); } return { l, s, next: v }; };
+const eq = (x, y, msg) => assert.deepEqual([...x].map(String), y.map(String), msg);
+const RS = [[-2, [-2n, 1n]], [-1, [-1n, 1n]], [.5, [1n, 2n]], [1, [1n, 1n]], [1.5, [3n, 2n]], [2, [2n, 1n]], [3, [3n, 1n]]];
+test('選べる公比をすべて検算している', () => assert.deepEqual([...t.params.find(p => p.key === 'r').options].map(o => o[0]), RS.map(x => x[0])));
+test('項・和・rS・rS−S が1項ずつの足し算と一致（全設定、r=1 と負の公比を含む）', () => {
+  for (const [r, fr] of RS) for (let a = 1; a <= 4; a++) for (let n = 1; n <= 8; n++) {
+    const e = step(a, fr, n), id = `a=${a} r=${r} n=${n}`, rS = e.l.reduce((s, v) => add(s, mul(v, fr)), [0n, 1n]);
+    m.terms(a, r, n).forEach((v, k) => eq(v, e.l[k], `${id} k=${k}`));
+    eq(m.term(a, r, n), e.next, id); eq(m.sum(a, r, n), e.s, `和 ${id}`); eq(m.times(r, m.sum(a, r, n)), rS, `rS ${id}`);
+    eq(m.rest(a, r, n), add(rS, [-e.s[0], e.s[1]]), `rS−S ${id}`);
+    for (let k = 1; k < n; k++) eq(m.times(r, m.term(a, r, k - 1)), e.l[k], `消える組 ${id} k=${k}`);
+  }
+});
+test('縮尺：どの棒も高さ1の枠に入り、いっぱいに使う', () => { for (const [r] of RS) for (let a = 1; a <= 4; a++) for (let n = 1; n <= 8; n++) { const f = m.fit(a, r, n), v = m.terms(a, r, n + 1).map(([p, q]) => p / q * f.u); assert.ok(v.every(x => x <= f.up + 1e-12 && x >= -f.down - 1e-12)); assert.ok(Math.abs(Math.max(...v, 0) - Math.min(...v, 0) - 1) < 1e-12); } });
+test('r=-2 の和は n が奇数で正、偶数で負。r=-1 は a と 0 のくり返し', () => { for (let n = 1; n <= 8; n++) { assert.equal(Math.sign(m.sum(1, -2, n)[0]), n % 2 ? 1 : -1); assert.equal(m.sum(3, -1, n)[0], n % 2 ? 3 : 0); } });
+const loop = (a, r, n) => { let s = 0; for (let i = 0; i < n; i++) { s += a; a *= r; } return s; };
+test('練習1', () => { assert.equal(loop(3, 2, 6), 189); assert.equal(loop(2, -3, 5), 122); });
+test('練習2', () => { let v = 3, s = 0, n = 0; while (v <= 384) { s += v; n++; v *= 2; } assert.equal(v, 768); assert.deepEqual([n, s], [8, 765]); });
+test('練習3', () => { let y = 0; for (let i = 0; i < 10; i++) y = (y + 10) * 1.05; assert.equal(Math.round(y), 132); assert.equal(Math.round(10 * 1.05 * .629 / .05), 132); assert.equal(Math.round(1.05 ** 10 * 1000), 1629); });
+test('練習4', () => { let A = 0, B = 0, n = 0, a = 100, b = 1; const h = []; do { A += a; B += b; a += 100; b *= 2; n++; h.push([A, B]); } while (B <= A); assert.equal(n, 14); assert.deepEqual(h[12], [9100, 8191]); assert.deepEqual(h[13], [10500, 16383]); });
+test('練習5', () => { let s = 0; for (let n = 1; n <= 20; n++) { s += n * 2 ** (n - 1); assert.equal((n - 1) * 2 ** n + 1, s); } });
