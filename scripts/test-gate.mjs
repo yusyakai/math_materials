@@ -1,8 +1,12 @@
-// commit 前の検査。全テストを走らせ、失敗なら終了コード1。
-// テストは作業フォルダの中身を読むので、前回合格したときと1文字も変わっていなければ結果を使い回す（1テーマずつ続けて commit するため）
-import { spawnSync } from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { ROOT } from './lib.mjs';
-const h = crypto.createHash('sha256'); const walk = p => { const s = fs.statSync(p); if (s.isDirectory()) fs.readdirSync(p).sort().forEach(f => walk(path.join(p, f))); else h.update(p).update(fs.readFileSync(p)); };
-for (const d of ['src', 'tests', 'scripts', 'vendor', 'package.json']) walk(path.join(ROOT, d));
-const k = h.digest('hex'), f = path.join(ROOT, '.git/tests-passed'); if (fs.existsSync(f) && fs.readFileSync(f, 'utf8') === k) { console.log('前回の合格から変更なし'); process.exit(0); }
-const env = { ...process.env }; for (const e in env) if (/^GIT_/.test(e) || e === 'THEME') delete env[e];
-const r = spawnSync('npm', ['test', '--silent'], { cwd: ROOT, encoding: 'utf8', env }); if (r.status !== 0) { console.error((r.stdout + r.stderr).slice(-3000)); process.exit(1); } fs.writeFileSync(f, k); console.log('全テスト合格');
+// commit 前の検査。失敗なら終了コード1。対象は一覧に載っているテーマと、いま commit しようとしているテーマ（制作途中のものは含めない）。
+// テーマごとに「そのテーマのファイル＋共通部品＋共通検査」の中身が、前に合格したときと1文字も変わっていなければ結果を使い回す。
+// 変わったテーマは、固有の検算と共通の全範囲検査を必ず走らせる。全部を最初から走らせるのは npm test
+import { spawn, execFileSync } from 'node:child_process'; import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import { ROOT, themeIds, published } from './lib.mjs';
+const hash = (...ps) => { const h = crypto.createHash('sha256'); const walk = p => { const s = fs.statSync(p); if (s.isDirectory()) fs.readdirSync(p).sort().forEach(f => walk(path.join(p, f))); else h.update(p).update(fs.readFileSync(p)); }; ps.forEach(p => walk(path.join(ROOT, p))); return h.digest('hex'); };
+const f = path.join(ROOT, '.git/tests-passed.json'), old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}, base = hash('src/common', 'tests', 'scripts/lib.mjs', 'vendor'), staged = execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: ROOT, encoding: 'utf8' }), ids = themeIds().filter(i => published().includes(i) || staged.includes(`src/themes/${i}/`)), now = {}; let bad = '';
+const pub = published(); if (new Set(pub).size !== pub.length || pub.some(i => !ids.includes(i))) bad += 'published.json に重複か、存在しないテーマがある\n';
+const env = { ...process.env }; for (const e in env) if (/^GIT_|^NODE_TEST/.test(e)) delete env[e];
+const run = (args, E) => new Promise(r => { let o = ''; const p = spawn('node', args, { cwd: ROOT, env: { ...env, ...E } }); p.stdout.on('data', d => { o += d; }); p.stderr.on('data', d => { o += d; }); p.on('close', c => r([c, o])); });
+const todo = ids.filter(i => { now[i] = base + hash(`src/themes/${i}`); return old[i] !== now[i]; }), Q = todo.flatMap(i => [[i, ['--test', '--test-reporter=dot', `src/themes/${i}/test.mjs`]], [i, ['--test', '--test-reporter=dot', 'tests/sweep-0.test.mjs']]]);
+await Promise.all([0, 1, 2, 3].map(async () => { for (let q; (q = Q.shift());) { const [c, o] = await run(q[1], { THEME: q[0] }); if (c !== 0) { bad += `${q[0]}:\n${o.slice(-1500)}\n`; delete now[q[0]]; } } }));
+fs.writeFileSync(f, JSON.stringify(now)); if (bad) { console.error(bad); process.exit(1); } console.log(`検査合格（今回走らせた ${todo.length}、前回から変更なし ${ids.length - todo.length}）`);
