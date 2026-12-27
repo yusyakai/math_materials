@@ -9,8 +9,9 @@ const eq = s => s.mode === 'sin' || s.mode === 'cos', kn = s => s.mode === 'sin'
 /* 座標の値：r=1, 2 で √ の形に書けるときは正確な値、それ以外は小数（丸めたら ≒） */
 const ROOT = ['0', '1', '\\sqrt{2}', '\\sqrt{3}', '2'];
 const coord = (c, r, n = 4, fr) => { const v = r * c.v, m = c.sg < 0 ? '-' : ''; if (fr && c.sq !== undefined) return { t: m + KF[c.sq], ex: true }; if (c.sq !== undefined && (r === 2 || r === 1 && c.sq % 4 === 0)) return { t: r === 2 ? m + ROOT[c.sq] : num(v), ex: true }; const u = num(v, n); return { t: u, ex: Math.abs(+num(v, 6).replace('−', '-') - +u.replace('−', '-')) < 1e-9 }; };
-/* 方程式を見るときは半径1の半円にして、線の位置がそのまま k になるようにする。Z は図の縮尺 */
-const Z = s => eq(s) ? .45 : 1, rad = s => eq(s) ? 1 : s.r;
+/* 方程式を見るときは半径1の半円にして、線の位置がそのまま k になるようにする。Z は図の縮尺。
+   座標の見方では、小さい半円も見やすいよう r が小さいほど少し拡大する（半円の大きさは r と一緒に変わって見える） */
+const Z = s => eq(s) ? .45 : Math.sqrt(s.r / 2.4), rad = s => eq(s) ? 1 : s.r;
 const deg = d => `${d}°`;
 const PX = '#8a3ffc';
 MA.define({

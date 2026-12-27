@@ -2,7 +2,7 @@
 const { C, num } = MA, M = MA.math['m2-locus'], { dist, H, R, AY } = M, A = [-H, 0], B = [H, 0];
 const rm = t => `\\mathrm{${t}}`, isR = s => s.mode === 'ratio', all = s => s.show === 'all';
 /** 分母が小さい分数で書けるときだけ分数、だめなら小数。[TeX, ちょうどの値か] */
-const F = v => { const t = MA.frac(v, 20), ok = !t.includes('.'); return [t, ok]; };
+const F = v => { const t = MA.frac(v, 20), m = /frac\{(\d+)/.exec(t); if (m && +m[1] > 99) return [num(v), false]; return [t, !t.includes('.')]; };
 const eqT = (cx, cy, r) => { const sh = (v, c) => { const z = MA.round(c, 9); if (z === 0) return `${v}^2`; return `\\left(${v}${z > 0 ? '-' : '+'}${F(Math.abs(z))[0]}\\right)^2`; }, simple = !F(r)[0].includes('frac');
   const t = `${sh('x', cx)}+${sh('y', cy)}=${simple ? `${F(r)[0]}^2` : `\\left(${F(r)[0]}\\right)^2`}`; return [cx, cy, r].every(v => F(v)[1]) ? t : t.replace('=', '\\fallingdotseq '); };
 const val = v => { const [t, ok] = F(v); return ok ? `=${t}` : `\\fallingdotseq ${t}`; };
@@ -65,7 +65,10 @@ MA.define({
     { key: 'bis', type: 'toggle', label: '線分 $\\mathrm{PC},\\ \\mathrm{PD}$ をかく', init: false, when: s => isR(s) && all(s) }
   ],
   plots: [{ ratio: .92, view: (s, w, h) => ({ x: [-11, 11], y: [-7, 7], equal: true, pad: [10, 12, Math.max(58, h * .15), 12] }),
-    draw(g, s) { g.grid({ step: [1, 1] }).axes({ xticks: [[-10, '-10'], [-5, '-5'], [5, '5'], [10, '10']], yticks: [[-5, '-5'], [5, '5']] }); (isR(s) ? drawR : drawD)(g, s); },
+    draw(g, s) { const left = isR(s) && s.k < 1 - 1e-9; // k<1 の軌跡は y 軸の左側に来るので、目もりの文字を右側に置く
+      g.grid({ step: [1, 1] }).axes({ xticks: [[-10, '-10'], [-5, '-5'], [5, '5'], [10, '10']], yticks: left ? false : [[-5, '-5'], [5, '5']], origin: !left });
+      if (left) for (const y of [-5, 0, 5]) { if (y) g.seg([-4 / g.kx, y], [4 / g.kx, y], { color: C.ink, w: 1.6 }); g.text(0, y, y ? `${y}` : 'O', { fixed: true, anchor: 'l', dx: 7, dy: y ? 0 : g.fs * .8, size: y ? .85 : .95, color: '#334155' }); }
+      (isR(s) ? drawR : drawD)(g, s); },
     handles: s => { if (isR(s)) { const o = M.ratio(s.k), P = M.P(o, s.p); return [{ x: P[0], y: P[1], name: '点Pを動かす', move: (x, y, s) => ({ p: M.wOf(M.ratio(s.k), x, y) }) }]; }
       const o = M.div(s.j, s.ax, s.q); return [{ x: o.A[0], y: o.A[1], name: '点Aを動かす', move: x => ({ ax: x }) }, { x: o.Q[0], y: o.Q[1], name: '点Qを動かす', move: (x, y) => ({ q: (Math.atan2(y, x) * 180 / Math.PI + 360) % 360 }) }]; } }],
   thumb: { show: 'all', p: 22 },

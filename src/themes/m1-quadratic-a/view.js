@@ -26,10 +26,12 @@ MA.define({
       g.fn(f, { from: lo, to: hi, w: 5 });
       g.seg([lo, 0], [hi, 0], { color: C.gold, w: 6 });
       g.seg([mid, -.28], [mid, .28], { color: C.gold, w: 3 });
-      r.max.x.forEach(x => g.drop(x, r.max.v, { color: C.max })); r.min.x.forEach(x => g.drop(x, r.min.v, { color: C.min }));
+      g.secret(() => { r.max.x.forEach(x => g.drop(x, r.max.v, { color: C.max })); r.min.x.forEach(x => g.drop(x, r.min.v, { color: C.min })); });
       g.pt(lo, 0, { color: C.gold, r: 5 }); g.pt(hi, 0, { color: C.gold, r: 5 });
+      g.secret(() => {
       r.max.x.forEach(x => g.pt(x, r.max.v, { color: C.max, r: 9, label: '最大', bold: true, dir: 'n' }));
       r.min.x.forEach(x => g.pt(x, r.min.v, { color: C.min, r: 9, label: '最小', bold: true, dir: s.up ? 's' : 'n' }));
+      });
       g.text(p, 10.6, `軸 x=${num(p)}`, { color: C.sub, dir: p > 3.4 ? 'w' : 'e' });
       g.text(mid, 0, '中央', { color: C.gold, dir: 's', size: .85, gap: 24 * g.u });
     } },
@@ -52,9 +54,9 @@ MA.define({
     return { groups: s.up ? [b, a] : [a, b] };
   },
   questions: [
-    { q: '「グラフの軸」を動かします。$a$ を $-1$ から $3$ まで大きくするとき、<b>最小</b>をとる点の動き方は何回変わるだろう。動かす前に予想しよう。', set: { mode: 'axis', a: -1 },
+    { q: '「グラフの軸」を動かします。$a$ を $-1$ から $3$ まで大きくするとき、<b>最小</b>をとる点の動き方は何回変わるだろう。「結果をかくす」を押し、動かす前に予想しよう。', set: { mode: 'axis', a: -1 },
       a: '2回。軸が定義域の左にある間は左端 $x=0$ のまま動かず、軸が定義域に入ると頂点と一緒に動き、右へ出ると右端 $x=2$ で止まる。変わり目は軸が定義域の<b>端</b>を通る $a=0$ と $a=2$。', show: { mode: 'axis', a: 0 } },
-    { q: '<b>最大</b>をとる点は、$a$ がいくつのときに、どこからどこへ移るだろう。そのとき図はどんな形になっているか、言葉で説明しよう。', set: { mode: 'axis', a: .5 },
+    { q: '<b>最大</b>をとる点は、$a$ がいくつのときに、どこからどこへ移るだろう。結果をかくしたまま、図だけで見つけよう。そのとき図はどんな形になっているか、言葉で説明しよう。', set: { mode: 'axis', a: .5 },
       a: '$a=1$ のとき右端から左端へ<b>とび移る</b>。軸が定義域の中央にあり、図が左右対称になって両端の高さが等しい。放物線は軸から遠いほど高いので、中央より軸が左なら右端、右なら左端が最大になる。', show: { mode: 'axis', a: 1 } },
     { q: '「定義域の右端」を動かすとき、$a$ が大きくなっても最小値がずっと変わらない範囲がある。それはなぜだろう。', set: { mode: 'right', b: 1.2 },
       a: '$a\\geqq 2$ では定義域が頂点 $x=2$ を含み続けるから。定義域が広がっても、いちばん低い点は頂点のまま。', show: { mode: 'right', b: 3 } },
@@ -74,7 +76,7 @@ MA.define({
     { level: '標準', q: '$a>0$ とする。$y=x^2-6x+10\\ (0\\leqq x\\leqq a)$ の最大値と最小値を求めよ。', hint: '$y=(x-3)^2+1$。最大の境目は、$x=0$ と高さが等しい点。',
       a: '最小値：$0<a<3$ のとき $a^2-6a+10$（$x=a$）、$a\\geqq 3$ のとき $1$（$x=3$）<br>最大値：$0<a<6$ のとき $10$（$x=0$）、$a=6$ のとき $10$（$x=0,\\ 6$）、$a>6$ のとき $a^2-6a+10$（$x=a$）' },
     { level: '標準', q: '$y=x^2-2ax+2\\ (0\\leqq x\\leqq 2)$ の最小値を $m(a)$ とする。$m(a)$ を求め、$m(a)=1$ となる $a$ の値を求めよ。', hint: '$y=(x-a)^2-a^2+2$。求めた $a$ が場合の条件に合うかを確かめる。',
-      a: '$a<0$ のとき $m(a)=2$、$0\\leqq a\\leqq 2$ のとき $m(a)=2-a^2$、$a>2$ のとき $m(a)=6-4a$。<br>$2-a^2=1$ から $a=\\pm1$ で、$0\\leqq a\\leqq 2$ に合うのは $a=1$。$6-4a=1$ の解 $a=\\dfrac54$ は $a>2$ に合わない。よって $a=1$。' },
+      a: '$a<0$ のとき $m(a)=2$、$0\\leqq a\\leqq 2$ のとき $m(a)=2-a^2$、$a>2$ のとき $m(a)=6-4a$。<br>$2-a^2=1$ から $a=\\pm1$ で、$0\\leqq a\\leqq 2$ に合うのは $a=1$。$6-4a=1$ の解 $a=\\dfrac54$ は $a>2$ に合わない。$a<0$ では $m(a)=2$ なので $1$ にならない。よって $a=1$。' },
     { level: '発展', q: '$y=-x^2+4x+1\\ (a\\leqq x\\leqq a+1)$ の最大値を求めよ。', hint: '上に凸で軸は $x=2$。',
       a: '$y=-(x-2)^2+5$。<br>$a<1$ のとき $-a^2+2a+4$（$x=a+1$）<br>$1\\leqq a\\leqq 2$ のとき $5$（$x=2$）<br>$a>2$ のとき $-a^2+4a+1$（$x=a$）' }
   ]

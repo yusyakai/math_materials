@@ -52,14 +52,14 @@ MA.define({
         if (b) g.seg(c, P, { color: C.accent, w: 3 });
         const { full, rest } = M.turns(th), R = t => (.2 + .012 * t);
         if (s.n) g.param(t => [th + R(t) * Math.cos(-PI / 2 - t), 1 + R(t) * Math.sin(-PI / 2 - t)], { from: 0, to: th, color: C.accent, w: 2.2, n: 240 });
-        if (on(dx)) g.text(th + dx / 2, P[1], `${dx < 0 ? '' : '-'}${nm} sinθ`, { color: C.max, fixed: true, ...(s.v && dx < 0 && dy > 0 ? { anchor: 'l', dx: Math.abs(dx) * g.kx / 2 - .4 * g.fs } : s.v && dx > 0 && dy < 0 ? { anchor: 'r', dx: .4 * g.fs - dx * g.kx / 2 } : {}), dy: (up ? -1 : 1) * g.fs * .85, bold: true });
+        if (on(dx) && !(dy < 0 && P[1] < .3 && Math.abs(dx) * g.kx < 2.9 * g.fs)) g.text(th + dx / 2, P[1], `${dx < 0 ? '' : '-'}${nm} sinθ`, { color: C.max, fixed: true, ...(s.v && dx < 0 && dy > 0 ? { anchor: 'l', dx: Math.abs(dx) * g.kx / 2 - .4 * g.fs } : s.v && dx > 0 && dy < 0 ? { anchor: 'r', dx: .4 * g.fs - dx * g.kx / 2 } : {}), dy: (up ? -1 : 1) * g.fs * .85, bold: true });
         if (on(dy)) g.text(th, 1 + dy / 2, `${dy < 0 ? '' : '-'}${nm} cosθ`, { color: C.min, fixed: true, anchor: dx > .02 ? 'r' : 'l', dx: (dx > .02 ? -1 : 1) * 1.6 * k, bold: true });
-        if (s.v) { const v = M.vel(1, b, th), q = [P[0] + v[0] * .5, P[1] + v[1] * .5]; if (s.n || b !== 1) g.seg([th, 0], P, { color: C.sub, w: 2, dash: true }); if (M.speed(1, b, th) > .01) g.arrow(P, q, { color: C.sub, w: 5 }).text(...q, '速度', { color: C.sub, bold: true, dir: 'ne' }); else g.text(...P, '速さ 0', { color: C.sub, bold: true, dir: 'n', gap: 14 * g.u }); }
+        if (s.v) { const v = M.vel(1, b, th), q = [P[0] + v[0] * .5, P[1] + v[1] * .5]; if (s.n || b !== 1) g.seg([th, 0], P, { color: C.sub, w: 2, dash: true }); if (M.speed(1, b, th) > .01) g.arrow(P, q, { color: C.sub, w: 5 }).text(...q, '速度', { color: C.sub, bold: true, dir: dx < 0 && dy < 0 ? 'nw' : 'ne', gap: P[1] < .2 ? 10 : 4 }); else g.text(...P, '速さ 0', { color: C.sub, bold: true, dir: 'n', gap: 14 * g.u }); }
         const lab = (p, l, color, x, y) => g.text(...p, l, { color, bold: l === 'P', fixed: true, dx: x * g.fs, dy: y * g.fs }), low = Math.abs(dx) < .35;
         const cl = full ? [1.35, up ? .95 : -1.1] : rest > 1.5 * PI ? [1.7, -1.5] : dy > 0 || rest > PI ? [1.05, .75] : [1.05, -.75];
         g.pt(...c, { color: C.accent, r: 6 }).pt(th, 0, { color: C.gold, r: 7 }); lab(c, 'C', C.accent, ...cl); lab([th, 0], 'A', C.gold, .8, 1);
         if (s.kind === 'b' && b !== 1) { const q = -PI / 2 - th, Q = [th + Math.cos(q), 1 + Math.sin(q)]; g.pt(...Q, { color: C.gold, r: 6, open: true }); if (Math.hypot(Q[0] - th, Q[1]) > .3) { const f = b > 1 && up && dx < 0 ? -1 : 1, e = f < 0 ? .6 : .35; lab(Q, 'Q', C.gold, f * Math.sin(q) + e * Math.cos(q), f * Math.cos(q) - e * Math.sin(q)); } }
-        g.pt(...P, { color: C.main, r: 9 }); if (low) lab(P, 'P', C.main, -1.2, -.85); else if (s.v && dx > 0 && dy < 0) lab(P, 'P', C.main, 1.25, -.55); else lab(P, 'P', C.main, dx / b * 1.35, -dy / b * 1.35);
+        g.pt(...P, { color: C.main, r: 9 }); if (dx < 0 && dy < 0 && P[1] < .2) lab(P, 'P', C.main, -1.25, -.35); else if (low) lab(P, 'P', C.main, -1.2, -.85); else if (s.v && dx > 0 && dy < 0) lab(P, 'P', C.main, 1.25, -.55); else lab(P, 'P', C.main, dx / b * 1.35, -dy / b * 1.35);
         if (s.n >= 2) { const a = -PI / 2 - (full ? Math.max(rest, PI) : rest) / 2; g.text(th + (R(th) + .02) * Math.cos(a), 1 + (R(th) + .02) * Math.sin(a), 'θ', { color: C.accent, bold: true, dir: Math.cos(a) < -.4 ? 'w' : 'sw', size: .95 }); }
       } }
   ],

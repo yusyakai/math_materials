@@ -8,7 +8,7 @@ const SICK = C.max, WELL = C.min;
 MA.define({
   id: 'mA-conditional', subject: 'A', unit: '場合の数と確率',
   title: '条件付き確率（検査の面積図）',
-  lead: '検査で「陽性」と出た人のうち、<b>本当に病気の人</b>はどれくらいいるだろう。（$A$：病気である、$B$：陽性になる。「誤って陽性」は病気でないのに陽性になること）',
+  lead: '検査で「陽性」と出た人のうち、<b>本当に病気の人</b>はどれくらいいるだろう。（$A$：病気である、$B$：陽性になる）',
   params: [
     { key: 'p', label: '病気の割合 $P(A)$', name: '病気の人の割合', min: 0, max: 100, step: 1, init: 20, marks: [[0, '0'], [50, '50'], [100, '100']], show: v => `${v}\\%` },
     { key: 'q', label: '正しく陽性 $P_A(B)$', name: '病気の人が陽性になる割合', min: 0, max: 100, step: 1, init: 90, marks: [[0, '0'], [50, '50'], [100, '100']], show: v => `${v}\\%` },
@@ -17,7 +17,7 @@ MA.define({
   ],
   layout: 'row',
   plots: [
-    { ratio: .74, title: '全体を1辺1の正方形で表す（面積＝確率）', view: { x: [-.14, 1.14], y: [-.05, 1.13], equal: true, pad: [4, 4, 6, 4] }, draw(g, s) {
+    { ratio: .66, title: '全体を1辺1の正方形で表す（面積＝確率）', view: { x: [-.14, 1.14], y: [-.05, 1.13], equal: true, pad: [4, 4, 6, 4] }, draw(g, s) {
       const p = s.p / 100, q = s.q / 100, r = s.r / 100, z = S(s), f = g.fs;
       const cell = (x, y, w, h, col, on, n, name) => {
         if (w <= 0 || h <= 0) return; g.rect(x, y, w, h, { fill: col, fop: on ? (w < .05 ? .95 : .5) : .07, color: 'none' });
@@ -39,7 +39,7 @@ MA.define({
     }, handles: s => { const p = s.p / 100, k = v => Math.round(MA.clamp(v, 0, 1) * 100); return [
       { x: p, y: 0, name: '病気の人の割合', move: x => ({ p: k(x) }) }, { x: p / 2, y: s.q / 100, name: '病気の人が陽性になる割合', move: (x, y) => ({ q: k(y) }) },
       { x: p + (1 - p) * .86, y: s.r / 100, name: '病気でない人が陽性になる割合', move: (x, y) => ({ r: k(y) }) }]; } },
-    { ratio: .56, title: '1万人から「取り出す人」だけを引きのばす', view: { x: [0, 1], y: [0, 1], pad: [6, 16, 6, 16] }, draw(g, s) {
+    { ratio: .46, title: '1万人から「取り出す人」だけを引きのばす', view: { x: [0, 1], y: [0, 1], pad: [6, 16, 6, 16] }, draw(g, s) {
       const z = S(s), a = z.a / 10000, w = z.sel / 10000, f = g.fs, h1 = [.76, .88], h2 = [.24, .46], P = s.p / 100;
       const bar = (x0, x1, [y0, y1], col, fop) => { if (x1 > x0) g.rect(x0, y0, x1 - x0, y1 - y0, { fill: col, fop, color: 'none' }); };
       const T = (x, y, t, o) => g.text(x, y, t, { fixed: true, bold: true, ...o });
@@ -65,7 +65,7 @@ MA.define({
     [`${nm(s)}のうち病気`, z.rate === null ? `$P(${b})=0$ なので決まらない` : `$${cut(z.a)}\\div ${cut(z.sel)}${Math.abs(z.rate * 1000 - Math.round(z.rate * 1000)) < 1e-9 ? '=' : '\\fallingdotseq '}${num(z.rate, z.rate > 0 && z.rate < .01 || z.rate > .99 ? 4 : 3)}$（$${pc(z.rate)}\\%$）`, C.ink]]; },
   cases: s => { const k = S(s).kind, b = B(s), l = `P_A(${b})`, r = `P_{\\overline{A}}(${b})`, t = `P_{${b}}(A)`; return [
     { when: `$${l}>${r}$`, then: `$${t}>P(A)$（割合が上がる）`, on: k === 'up' },
-    { when: `$${l}=${r}$`, then: `$${t}=P(A)$（$A$ と $B$ は独立）`, on: k === 'same' },
+    { when: `$${l}=${r}$`, then: `$${t}=P(A)$（独立）`, on: k === 'same' },
     { when: `$${l}<${r}$`, then: `$${t}<P(A)$（割合が下がる）`, on: k === 'down' },
     { when: '$P(A)=0$ または $1$', then: `$${t}$ も同じ値`, on: k === 'edge' },
     { when: `$P(${b})=0$`, then: '分母が0で決まらない', on: k === 'none' }]; },

@@ -37,6 +37,7 @@ paths:
 - 線：`g.fn(f,{from,to,color,w,dash,n})` `g.param(t=>[x,y],{from,to,fill,fop})` `g.seg(p,q,o)` `g.line(p,q,o)`（枠いっぱい）`g.vline(x,o)` `g.hline(y,o)` `g.arrow(p,q,{color,w})` `g.poly([点...],{fill,fop,close,color})` `g.rect(x,y,w,h,o)` `g.circle([x,y],r,o)` `g.arc([x,y],r,t0,t1,o)` `g.angle(頂点,p,q,{label,right,r})` `g.drop(x,y,{color,x:false})`（軸へ破線）
 - 塗り：`g.area(f,g,a,b,{fill,fop})`
 - 点と文字：`g.pt(x,y,{label,color,r,open,dir,bold})` `g.text(x,y,'文字',{color,size,bold,dir})`。どちらも重なりを避けて自動で置く。固定したいときだけ `{fixed:true,anchor:'l'|'m'|'r',dx,dy}`（dx,dy は px）
+- 答えになる部分：`g.secret(g => { ... })` の中で描いた線・点・文字は、「結果をかくす」を押すと図からも消える。文字1つなら `g.text(..., { secret:true })`。発問の答えが図の数値や印から読めるときに使う
 - 図の文字で使える記法：`_{1}` `^{2}` `\\frac{a}{2}` `\\sqrt{3}` `\\vec{a}` `\\bar{x}`。小文字は斜体、大文字は立体に自動でなる。`$` は書かない
 - 文字の大きさは `g.fs`(px)、`g.u` は線の太さの倍率。画面座標は `g.X(x) g.Y(y)`、枠は `g.x0 g.x1 g.y0 g.y1`
 - 立体：`const p = MA.cam(横角, 仰角)` → `p([x,y,z])` が `[u, v, 奥行き]`。u,v を図の座標に使う

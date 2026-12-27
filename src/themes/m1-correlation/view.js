@@ -16,7 +16,7 @@ MA.define({
     { key: 'px', label: '$\\mathrm{P}$ の $x$', name: 'Pのx', min: 0, max: 10, step: .5, init: 9, marks: [0, 5, 10] },
     { key: 'py', label: '$\\mathrm{P}$ の $y$', name: 'Pのy', min: 0, max: 10, step: .5, init: 8, marks: [0, 5, 10] },
     { key: 'tr', type: 'choice', label: '横軸の値', init: 'raw', options: [['raw', 'もとの $x$'], ['lin', '全部 $2x+3$ に']] },
-    { key: 'all', type: 'toggle', label: '全部の点の長方形を見せる', init: true }
+    { key: 'all', type: 'toggle', label: '全部の点の長方形と、棒の図を見せる', init: true }
   ],
   layout: 'row',
   plots: [
@@ -26,7 +26,9 @@ MA.define({
       g.grid({ step: [k, 1] });
       const tick = [0, 2, 4, 6, 8, 10];
       g.seg([a0, 0], [a1, 0], { color: C.gray, w: 1.6 }).seg([X(0), b0], [X(0), b1], { color: C.gray, w: 1.6 });
-      tick.forEach(v => { g.text(X(v), 0, num(X(v)), { fixed: true, dy: 15 * g.fs / 18, size: .8, color: '#5b6780' }); if (v) g.text(X(0), v, num(v), { fixed: true, dx: -13 * g.fs / 18, size: .8, color: '#5b6780' }); });
+      // 点Pが軸の上に来たら、重なる目盛りの数字を外へずらす
+      const onX = v => s.py === 0 && Math.abs(s.px - v) < .6, onY = v => s.px === 0 && Math.abs(s.py - v) < .6;
+      tick.forEach(v => { g.text(X(v), 0, num(X(v)), { fixed: true, dy: (onX(v) ? 22 : 15) * g.fs / 18, size: .8, color: '#5b6780' }); if (v) g.text(X(0), v, num(v), { fixed: true, dx: (onY(v) ? -23 : -13) * g.fs / 18, size: .8, color: '#5b6780' }); });
       g.text(X(10.55), 0, 'x', { fixed: true, dy: -13 * g.fs / 18 }).text(X(0), 10.95, 'y', { fixed: true, dx: -13 * g.fs / 18 });
       const rect = (i, on) => { const [x, y] = pts[i], v = q.prod[i]; if (Math.abs(v) < 1e-9) return; const cl = col(v);
         g.poly([[q.mx, q.my], [x, q.my], [x, y], [q.mx, y]], { close: true, fill: cl, fop: on ? .42 : .13, color: cl, w: on ? 4 : 1.4, dash: v < 0 }); };
@@ -37,7 +39,7 @@ MA.define({
       pts.forEach(([x, y], i) => { if (i < last) g.pt(x, y, { color: C.main, r: 6.5 }); });
       g.pt(...pts[last], { color: C.accent, r: 10, label: 'P', bold: true });
     }, handles: s => { const [k, c] = M.TR[s.tr]; return [{ x: k * s.px + c, y: s.py, name: '点P', move: (x, y) => ({ px: (x - c) / k, py: y }) }]; } },
-    { ratio: .47, title: '積を棒にする。平均した高さが<b>共分散</b>',
+    { ratio: .47, when: s => s.all, title: '積を棒にする。平均した高さが<b>共分散</b>',
       view: s => { const L = M.SPAN[s.d] * M.TR[s.tr][0]; return { x: [-.6, 16.6], y: [-L, L] }; }, draw(g, s) {
       const q = S(s), k = M.TR[s.tr][0], z = g.fs / 18, last = q.n - 1, bar = (x, w, v, o) => { if (Math.abs(v) > 1e-9) g.poly([[x, 0], [x + w, 0], [x + w, v], [x, v]], { close: true, ...o }); };
       const top = s.d === 'none' ? 40 : 20;
@@ -66,7 +68,7 @@ MA.define({
       a: '右下のすみ $(10,\\ 0)$。$\\mathrm{P}$ の長方形が大きな「−」になり、9点の「＋」を打ち消して $r$ は 約 $0.92$ から約 $0.23$ まで下がる。負にまではできないが、10個のうち1個で「強い相関」が「弱い相関」に変わる。', show: at('pos', 10, 0) },
     { q: 'データCの9点は、ばらばらに散らばっている。$\\mathrm{P}$ を1つ動かすだけで、「強い正の相関がある」と言えそうな $r$ を作れるだろうか。それは9点の傾向を表しているだろうか。', set: home('none'),
       a: '$\\mathrm{P}$ を右上の $(10,\\ 10)$ に離すと $r\\fallingdotseq 0.70$ になる。平均の点が $\\mathrm{P}$ のほうへ引かれ、$\\mathrm{P}$ の長方形だけがとび抜けて大きい。9点の傾向は何も変わっていないので、$r$ の値だけで判断せず、必ず散布図で外れた点がないかを見る。', show: at('none', 10, 10) },
-    { q: 'データEの点は、なめらかな曲線に沿って並んでいる。$r$ は $1$ に近いだろうか、$0$ に近いだろうか。長方形の「＋」と「−」に注目して予想しよう。', set: home('curve', { all: false }),
+    { q: 'データEの点は、なめらかな曲線に沿って並んでいる。$r$ は $1$ に近いだろうか、$0$ に近いだろうか。「結果をかくす」を押し、平均の線で分けた4つの部分の「＋」と「−」を考えて予想しよう。', set: home('curve', { all: false }),
       a: 'ほぼ $0$。左右がほぼ対称なので、右上の「＋」と左上の「−」、左下の「＋」と右下の「−」が打ち消し合う。$r$ が測るのは<b>直線</b>にどれだけ近いかで、「$r$ が $0$ に近い＝関係がない」ではない。', show: home('curve') },
     { q: '$x$ の値を全部「2倍して3を足す」。長方形の面積、共分散、$r$ のうち、変わるものと変わらないものはどれだろう。理由も考えよう。', set: home('weak'),
       a: '面積と共分散は2倍になり、$r$ は変わらない。$3$ を足しても平均も一緒にずれるので偏差は同じ。2倍すると偏差も $s_x$ も2倍になり、割り算で打ち消される。目盛りの数が変わるだけで、点の並び方は同じ。', show: home('weak', { tr: 'lin' }) }

@@ -56,7 +56,7 @@ function clip(a, b, g) { // 線分を x0..x1, YB..YT に切る
 }
 /** 棒：r1+r2、d、差。横の目盛は円の図とそろえてある */
 function bars(g, s) {
-  const r = s.r, d = s.d, k = K(s), sum = R1 + r, dif = Math.abs(R1 - r), big = Math.max(R1, r), Y = [-5.35, -6.35, -7.5, -9.4], [cb, cs] = R1 >= r ? [C1, C2] : [C2, C1] , lab = (y, t, c) => g.text(-.55, y, t, { fixed: true, anchor: 'r', color: c || C.ink, bold: true });
+  const r = s.r, d = s.d, k = K(s), sum = R1 + r, dif = Math.abs(R1 - r), big = Math.max(R1, r), Y = [-5.35, -6.35, -7.5, s.n ? -9.4 : -8.1], [cb, cs] = R1 >= r ? [C1, C2] : [C2, C1] , lab = (y, t, c) => g.text(-.55, y, t, { fixed: true, anchor: 'r', color: c || C.ink, bold: true });
   g.seg([g.x0, -4.75], [g.x1, -4.75], { color: C.light, w: 1.5 });
   g.seg([0, Y[0] + .4], [0, Y[3]], { color: C.gray, w: 1.3 });
   g.seg([sum, Y[0] + .35], [sum, Y[3]], { color: CI, w: 1.8, dash: true }); if (dif > 0) g.seg([dif, Y[1] + .35], [dif, Y[3]], { color: CE, w: 1.8, dash: true });
@@ -65,7 +65,8 @@ function bars(g, s) {
   bar(0, R1, Y[0], C1); bar(R1, sum, Y[0], C2); lab(Y[0], 'r_{1}+r_{2}');
   bar(0, d, Y[1], C.ink); lab(Y[1], 'd');
   bar(0, big, Y[2] + .22, cb); bar(dif, big, Y[2] - .22, cs); bar(0, dif, Y[2] - .22, C.gold); lab(Y[2], R1 >= r ? 'r_{1}-r_{2}' : 'r_{2}-r_{1}');
-  // 本数の帯
+  // 本数の帯（発問で予想させるときは消せる）
+  if (s.n) {
   const y = Y[3], E = DMAX + .35, seg = (a, b, on) => b > a && g.seg([a, y], [b, y], { color: on ? C.accent : '#94a3b8', w: on ? 9 : 4 });
   seg(0, dif, k === 0); seg(dif, sum, k === 2); seg(sum, E, k === 4);
   const T = (x, t, on, up) => g.text(x, y, t, { fixed: true, anchor: 'm', dy: (up ? -1 : 1) * g.fs * (on && !up ? 1.15 : on ? 1.05 : .95), bold: on, color: on ? C.accent : '#475569', size: on ? 1.2 : .95 });
@@ -74,6 +75,7 @@ function bars(g, s) {
   g.pt(dif, y, { r: k === 1 || k === -1 ? 9 : 5.5, color: k === 1 || k === -1 ? C.accent : '#475569' }); T(dif, dif > 0 ? '1' : '無数', k === 1 || k === -1);
   if (k % 2 === 0) g.pt(d, y, { r: 8, color: C.accent });
   lab(y, '接線の本数');
+  }
   // 凡例
   [['共通外接線', CE, false], ['共通内接線', CI, true]].forEach(([t, c, da], i) => { const yy = [-5.35, -6.65][i]; g.seg([8.55, yy], [9.35, yy], { color: c, w: 3.2, dash: da ? `${6 * g.u} ${5 * g.u}` : false }).text(9.5, yy, g.kx < 30 ? t.slice(2) : t, { fixed: true, anchor: 'l', color: c, size: .9 }); });
 }
@@ -84,7 +86,8 @@ MA.define({
   params: [
     { key: 'd', label: '中心間の距離 $d$', name: '中心間の距離', min: 0, max: DMAX, step: .5, init: 6.5, marks: [0, 2, 4, 6, 8] },
     { key: 'r', label: '$\\mathrm{O}_2$ の半径 $r_2$', name: 'O2の半径', min: 1, max: 4, step: .5, init: 2, marks: [1, [3, '3（r₁と同じ）'], 4] },
-    { key: 'v', type: 'choice', label: '見るもの', init: 'all', options: [['all', '接線すべて'], ['ext', '外接線の長さ'], ['int', '内接線の長さ']] }
+    { key: 'v', type: 'choice', label: '見るもの', init: 'all', options: [['all', '接線すべて'], ['ext', '外接線の長さ'], ['int', '内接線の長さ']] },
+    { key: 'n', type: 'toggle', label: '本数の移り変わりを帯で見る', init: true }
   ],
   plots: [{ ratio: .94, view: { x: [-4.35, 12.35], y: [-10.65, 4.85], equal: true, pad: [4, 6, 4, 6] }, draw(g, s) { bars(g, s); circles(g, s); },
     handles: s => [{ x: s.d, y: 0, name: '中心 O2', move: x => ({ d: x }) }, { x: s.d + s.r, y: 0, name: '円 O2 の半径', move: (x, y, q) => ({ r: x - q.d }) }] }],
@@ -99,13 +102,13 @@ MA.define({
       : [[2, `${D}<d<r_1+r_2`, '2点で交わる：2本'], [1, `d=${D}`, '内接する：1本'], [0, `d<${D}`, '一方が内部：0本']])];
     return L.map(([c, w, t]) => ({ when: `$${w}$`, then: t, on: c === k })); },
   questions: [
-    { q: '円 $\\mathrm{O}_2$ を遠くから近づけ、円 $\\mathrm{O}_1$ の中まで入れる。共通接線の本数はどんな順に変わるだろう。本数が<b>奇数</b>になるときはあるか、予想してから動かそう。', set: { v: 'all', r: 2, d: 8 },
+    { q: '円 $\\mathrm{O}_2$ を遠くから近づけ、円 $\\mathrm{O}_1$ の中まで入れる。共通接線の本数はどんな順に変わるだろう。本数が<b>奇数</b>になるときはあるか、「結果をかくす」を押し、予想してから動かそう。', set: { v: 'all', r: 2, d: 8, n: false },
       a: '$4\\to3\\to2\\to1\\to0$ と1本ずつ減る。図は中心線について対称なので、接線はふつう上下の2本が組になる。奇数になるのは、2本が中心線に垂直な1本に<b>重なる瞬間</b>、つまり2円が接するとき（外接で3本、内接で1本）だけ。', show: { v: 'all', r: 2, d: 5 } },
     { q: '2円が外接したあと、さらに近づけると消えるのは、外接線と内接線のどちらだろう。消える理由を「接線に対して2つの円がどちら側にあるか」で説明しよう。', set: { v: 'all', r: 2, d: 5.5 },
       a: '消えるのは内接線。内接線は2円を<b>両側に分ける</b>直線なので、2円に重なりができると、間に直線を通せなくなる。外接線は2円が<b>同じ側</b>にある直線だから、重なっても引ける。一方が他方の内側に入ると、それも引けなくなる。', show: { v: 'all', r: 2, d: 4.5 } },
     { q: '$d=1$ に固定し、$r_2$ だけを $1$ から $4$ まで大きくする。2円が接する瞬間は何回あるだろう。', set: { v: 'all', r: 1, d: 1 },
       a: '2回。$r_2=2$ では円 $\\mathrm{O}_2$ が円 $\\mathrm{O}_1$ に内側から接し（$3-r_2=1$）、$r_2=4$ では反対に円 $\\mathrm{O}_1$ が円 $\\mathrm{O}_2$ に内側から接する（$r_2-3=1$）。どちらの円が大きいか分からないので、条件は差の<b>絶対値</b>で $d=|r_1-r_2|$ と書く。', show: { v: 'all', r: 4, d: 1 } },
-    { q: '2つの円の半径を同じにすると、起こらなくなる位置関係がある。それは何だろう。$d$ を $0$ まで小さくしたときの接線の本数も考えよう。', set: { v: 'all', r: 3, d: 4 },
+    { q: '2つの円の半径を同じにすると、起こらなくなる位置関係がある。それは何だろう。$d$ を $0$ まで小さくしたときの接線の本数も考えよう。', set: { v: 'all', r: 3, d: 4, n: false },
       a: '「内接する」と「一方が内部にある」が起こらない。半径の差が $0$ なので、$d>0$ の間は2点で交わったままで、$d=0$ でいきなり2円が<b>一致</b>する。このときは円の接線がすべて共通接線になり、無数にある。', show: { v: 'all', r: 3, d: 0 } }
   ],
   explain: `<h3>境目は「接する」とき</h3><p>中心線の上で、2つの半径を向かい合わせに置いてみる。</p>

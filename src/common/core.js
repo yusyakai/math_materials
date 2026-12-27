@@ -222,9 +222,11 @@ class Plot {
   }
   /** 文字。既定は位置のまわりで重なりを避けて置く。fixed:true でその場に固定 anchor:'l','m','r' dx,dy:px */
   text(x, y, t, o = {}) { const px = this.X(x) + (o.dx || 0), py = this.Y(y) + (o.dy || 0); r1(px); r1(py); if (o.fixed) this.fixedLab = [...(this.fixedLab || []), { px, py, t, o }]; else this.labels.push({ px, py, gap: o.gap ?? 4, t, o }); return this; }
+  /** fn の中で描いたものは「結果をかくす」で図からも消える */
+  secret(fn) { const b = this.b.length, t = this.top.length, l = this.labels.length, k = (this.fixedLab || []).length; fn(this); const wrap = (A, i) => { if (A.length > i) A.splice(i, A.length - i, `<g class="secret">${A.slice(i).join('')}</g>`); }; wrap(this.b, b); wrap(this.top, t); this.labels.slice(l).forEach(x => { x.o = { ...x.o, secret: true }; }); (this.fixedLab || []).slice(k).forEach(x => { x.o = { ...x.o, secret: true }; }); return this; }
   _emit(ns, f, x, base, m, o) {
     this.boxes.push([x, base - m.up, x + m.w, base + m.dn, 1]); if (this.mute) return;
-    const g = `class="lab" fill="${o.color || C.ink}" stroke="${o.color || C.ink}"${o.bold ? ' font-weight="700"' : ''}`;
+    const g = `class="lab${o.secret ? ' secret' : ''}" fill="${o.color || C.ink}" stroke="${o.color || C.ink}"${o.bold ? ' font-weight="700"' : ''}`;
     const body = plain(ns) ? `<text x="${r1(x + m.w / 2)}" y="${r1(base)}" text-anchor="middle" font-size="${r1(f)}" xml:space="preserve">${inline(ns, f)}</text>` : placed(ns, x, base, f);
     this.top.push(`<g ${g}>${body}</g>`);
   }

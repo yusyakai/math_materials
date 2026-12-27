@@ -59,6 +59,7 @@ function draw(g, s) {
   else if (zero(f)) g.pt(0, 0, { r: 7, color: C.ink, label: 'F=F\'', bold: true, dir: 'se' });
   else g.pt(f, 0, { r: 7, color: PF, label: `F(${num(f)}, 0)`, bold: true, dir: 's' }).pt(-f, 0, { r: 7, color: PG, label: `F'(${num(-f)}, 0)`, bold: true, dir: 's' });
   if (W && k !== 'p' && !tri) { [5, 3].filter(a => a === M.A[k] && !zero(f - a)).forEach(a => g.pt(a, 0, { r: 4, color: C.main, label: `${a}`, dir: k === 'e' ? 'ne' : 'nw' }).pt(-a, 0, { r: 4, color: C.main, label: `-${a}`, dir: k === 'e' ? 'nw' : 'ne' })); if (k === 'e' && b > 1) g.pt(0, b, { r: 4, color: C.main, label: 'b', dir: 'ne' }).pt(0, -b, { r: 4, color: C.main, label: '-b', dir: 'se' }); }
+  if (k === 'h' && !W && br < 0) g.text(0, yb, 'P は反対側へ移った', { fixed: true, dy: -.9 * g.fs, color: C.accent, bold: true, size: .85 });
   g.pt(...r.P, { r: 10, color: C.accent, label: 'P', bold: true, dir: r.P[1] >= 0 ? 'n' : 's' });
 }
 /** 0.25 の倍数 q の平方根 */
@@ -108,7 +109,7 @@ MA.define({
   ],
   explain: `<h3>3つの曲線は「距離の約束」で決まる</h3>
 <table><tr><th>曲線</th><th>約束</th><th>式</th><th>焦点</th></tr>
-<tr><td>楕円</td><td>$\\mathrm{PF}+\\mathrm{PF'}=2a$</td><td>$\\dfrac{x^2}{a^2}+\\dfrac{y^2}{b^2}=1$</td><td>$(\\pm\\sqrt{a^2-b^2},\\ 0)$</td></tr>
+<tr><td>楕円<br>（$a>b>0$）</td><td>$\\mathrm{PF}+\\mathrm{PF'}=2a$</td><td>$\\dfrac{x^2}{a^2}+\\dfrac{y^2}{b^2}=1$</td><td>$(\\pm\\sqrt{a^2-b^2},\\ 0)$</td></tr>
 <tr><td>双曲線</td><td>$|\\mathrm{PF}-\\mathrm{PF'}|=2a$</td><td>$\\dfrac{x^2}{a^2}-\\dfrac{y^2}{b^2}=1$</td><td>$(\\pm\\sqrt{a^2+b^2},\\ 0)$</td></tr>
 <tr><td>放物線</td><td>$\\mathrm{PF}=\\mathrm{PH}$</td><td>$y^2=4px$</td><td>$(p,\\ 0)$、準線 $x=-p$</td></tr></table>
 <h3>楕円の $b^2=a^2-c^2$ は、直角三角形で読む</h3>

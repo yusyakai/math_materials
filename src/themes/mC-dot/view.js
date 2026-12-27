@@ -35,8 +35,8 @@ MA.define({
       for (let j = 1; j < k - 1e-9; j++) g.seg(P(0, -j), P(p, -j), { color: c, w: 1.2, op: .55 });
       if (Math.abs(p) > .9 && k > 1.6) g.text(...P(p / 2, -k / 2), sg > 0 ? '+' : '-', { fixed: true, color: c, size: 2.2, bold: true });
     }
-    const dn = -Math.max(k * (t < 0 && !flat ? .75 : .5), (t < 0 && !flat ? 60 : 42) * g.fs / 18 / g.kx); lab(P(t < 0 ? 0 : p, dn), (flat ? 1 : sg) * (t < 0 && !flat ? -24 : 24), 0, '|\\vec{a}|', { color: C.main });
-    if (flat) lab(P(0, -k), 0, -20, '面積 0', { color: C.gray, bold: true });
+    const dn = -Math.max(k * (t < 0 && !flat ? .75 : .5), (t < 0 && !flat ? 60 : 42) * g.fs / 18 / g.kx); lab(P(t < 0 ? 0 : p, dn), (flat ? (k < 2 ? -1 : 1) : sg) * (t < 0 && !flat ? -24 : 24), 0, '|\\vec{a}|', { color: C.main });
+    if (flat) lab(P(0, -k), ...(k < 2 ? [34, -34] : [0, -20]), '面積 0', { color: C.gray, bold: true });
     // 影 OH と垂線
     if (!flat) g.seg(O, H, { color: c, w: 13 });
     if (Math.abs(t) > 1e-9) { g.seg(b, H, { color: s.mode === 'perp' ? C.accent : C.gray, w: 2.2, dash: s.mode !== 'perp' }); if (!flat) g.angle(H, O, b, { right: true, r: 22, color: C.gray }); }
@@ -48,7 +48,7 @@ MA.define({
       lab(O, e * Math.cos(m), e * Math.sin(m), 'θ', { color: C.accent });
     }
     const together = Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.1;
-    lab(a, ...(together || t < 0 || q.th < 32 && p < k ? [34, 0] : q.th < 32 ? [-4, -26] : k < 2.2 ? [30, 8] : [14, 30]), '\\vec{a}', { color: C.main, bold: true, size: 1.2 });
+    lab(a, ...(together || t < 0 || q.th < 32 && p < k ? [34, 0] : q.th < 32 ? [-4, -26] : k < 1.6 && p > k ? [4, -26] : k < 2.2 && p > k ? [16, 34] : k < 2.2 ? [30, 8] : [14, 30]), '\\vec{a}', { color: C.main, bold: true, size: 1.2 });
     if (q.zero) lab(O, 0, 34, '\\vec{b}=\\vec{0}', { color: C.sub, bold: true });
     else lab(b, 30 * p / r, 30 * (Math.abs(t) < 1e-9 ? 1 : t / r), '\\vec{b}', { color: C.sub, bold: true, size: 1.2 });
     if (!flat) g.pt(...H, { color: c, r: 7 }), lab(H, sg * (t < 0 ? 8 : 14), t < 0 ? 22 : -17, 'H', { color: c, bold: true });

@@ -72,6 +72,9 @@ function drawWave(g, s) {
   g.fn(w.g, { color: '#64748b', w: 2.4, dash: true, n: 900 }).fn(w.f, { color: col, w: 5, n: 900 });
   // 周期
   for (const x of [p, e]) g.seg([x, Yb], [x, s.fn === 'cos' ? w.amp : 0], { color: C.gold, w: 1.8, dash: true });
+  // 文字の下に白い地をしき、急な曲線と重ならないようにする
+  const under = (x, y, wide) => g.rect(x, y - .47, wide, .94, { fill: '#fff', fop: .94, color: 'none' }), em = g.fs / g.kx;
+  if (s.fn === 'tan' && e - p <= 3) under(e + .08, Yb + .02, 4 * em); if (s.fn === 'tan' && s.c > 0) under(p + .08, 3.7, 4 * em); if (s.fn === 'tan' && s.c < 0) { if (p < -2) under(1.3 * em, 3.7, 5.2 * em); else under(p - .08 - 5.2 * em, 3.7, 5.2 * em); }
   g.arrow([(p + e) / 2, Yb], [e, Yb], { color: C.gold, w: 3 }).arrow([(p + e) / 2, Yb], [p, Yb], { color: C.gold, w: 3 });
   const pt = (half ? '周期の半分 ' : '周期 ') + ang(half ? w.period / 2 : w.period, 'π'), po = { color: C.gold, bold: true, fixed: true };
   if (e - p > 3) g.text((p + e) / 2, Yb, pt, { ...po, dy: -g.fs * .8 }); else g.text(e, Yb, pt, { ...po, anchor: 'l', dx: 8 });
@@ -124,7 +127,7 @@ MA.define({
 <p>$\\mathrm{P}$ は1周 $2\\pi$ で元に戻るので、$\\sin,\\cos$ の周期は $2\\pi$。直線 $\\mathrm{OP}$ は<b>半周</b>で同じ直線に重なるので、$\\tan$ の周期は $\\pi$。</p>
 <h3>$y=a\\sin(b\\theta-c)$ の読み方（$a>0,\\ b>0$）</h3><p>$y=a\\sin b\\left(\\theta-\\dfrac{c}{b}\\right)$ とくくってから読む。</p>
 <ul><li><b>振幅</b>は $a$。高さが $a$ 倍になる。</li><li><b>周期</b>は $\\dfrac{2\\pi}{b}$。$b\\theta$ が $2\\pi$ 進むのに必要な $\\theta$ は $2\\pi$ の $\\dfrac1b$ 倍だから。$\\tan$ なら $\\dfrac{\\pi}{b}$。</li><li><b>平行移動</b>は $\\theta$ 軸方向に $\\dfrac{c}{b}$。</li></ul>
-<h3>つまずきやすい所</h3><ul><li>$b$ が大きいほど、周期は<b>短く</b>なる。横に $b$ 倍ではなく $\\dfrac1b$ 倍。</li><li>ずれの量は $c$ ではなく $\\dfrac cb$。先に $b$ でくくる。</li><li>$\\tan\\dfrac{\\pi}{2}$ は「とても大きい数」ではなく、値がない。すぐ左では限りなく大きく、すぐ右では限りなく小さい。</li></ul>`,
+<h3>つまずきやすい所</h3><ul><li>$b$ が大きいほど、周期は<b>短く</b>なる。横に $b$ 倍ではなく $\\dfrac1b$ 倍。</li><li>ずれの量は $c$ ではなく $\\dfrac cb$。先に $b$ でくくる。</li><li>$\\tan\\dfrac{\\pi}{2}$ は「とても大きい数」ではなく、値がない。左から近づくと正の無限大へ、右から近づくと負の無限大へ向かう。</li></ul>`,
   exercises: [
     { level: '基本', q: '次の値を求めよ。<br>(1) $\\sin\\dfrac{7\\pi}{6}$　(2) $\\cos\\left(-\\dfrac{\\pi}{4}\\right)$　(3) $\\tan\\dfrac{4\\pi}{3}$', hint: '単位円に点をとり、高さ・横・直線 $x=1$ との交点を見る。',
       a: '(1) $\\mathrm{P}$ は $\\pi$ からさらに $\\frac{\\pi}{6}$ 進んだ左下の点で、高さは $-\\frac12$。<br>(2) 右下の点で、横は $\\frac{1}{\\sqrt2}$。<br>(3) 直線 $\\mathrm{OP}$ は $\\theta=\\frac{\\pi}{3}$ のときと同じ直線なので $\\sqrt3$。', show: { n: 14 } },

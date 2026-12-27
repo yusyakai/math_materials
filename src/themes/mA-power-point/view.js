@@ -17,7 +17,7 @@ function drawCircle(g, s) {
     g.angle(v, a, b, { color: C.accent, w: 4, r: 24 }); const e = q => { const x = q[0] - v[0], y = q[1] - v[1], n = Math.hypot(x, y) || 1; return [x / n, y / n]; }, m = [e(a), e(b)], w = Math.hypot(m[0][0] + m[1][0], m[0][1] + m[1][1]) || 1;
     const x = g.X(v[0]) + 22 * g.u * (m[0][0] + m[1][0]) / w, y = g.Y(v[1]) - 22 * g.u * (m[0][1] + m[1][1]) / w, k = 9 * g.u; g.boxes.push([x - k, y - k, x + k, y + k, 1]);
   }
-  if (!s.two && s.d > .5 && Math.abs(l.deg) >= 24) g.angle(Q(P), Q([-9, 0]), Q(l.at(1)), { r: 38, label: 'θ', color: C.gray, size: .95 });
+  if (!s.two && s.d > .5 && Math.abs(l.deg) >= 24 && !(l.kind === 2 && ps === 2 && l.PA * g.kx < 46 * g.u)) g.angle(Q(P), Q([-9, 0]), Q(l.at(1)), { r: 38, label: 'θ', color: C.gray, size: .95 });
   if (l.kind < 2 && ps === 2) g.seg([0, 0], Q(l.foot), { color: C.gray, w: 2.2 }).angle(Q(l.foot), [0, 0], Q(P), { right: true, color: C.gray, r: 20 });
   if (!l.kind) g.text(...Q([l.foot[0] / 2, l.foot[1] / 2]), 'r より長い', { color: C.gray, size: .9 });
   if (l.kind) { // PA, PB の長さは、直線の両わきにずらした帯で示す
@@ -25,15 +25,18 @@ function drawCircle(g, s) {
       g.seg(o(P), o(l.at(t)), { color: col, w: 6.5 }); if (Math.abs(t) * g.kx > (l.kind === 1 ? 90 * g.u : 30)) { const m = l.at(t * (name === 'PB' && l.kind === 2 && ps === 2 ? .72 : .5)), j = 3.3 * k; g.text(...Q([m[0] + sg * j * n[0], m[1] + sg * j * n[1]]), name, { fixed: true, anchor: 'm', color: col, bold: true }); } };
     bar(l.tB, -1, C.min, 'PB'); bar(l.tA, 1, C.max, 'PA');
   }
+  /* Pが円周のすぐ外にあるとき：Pの名前は円の外側、近いほうの点（A, C）の名前は円周に沿って離して置き、混み合わないようにする */
+  const near = v => ps === 2 && Math.hypot(v[0] - s.d, v[1]) * g.kx < 46 * g.u, away = (v, name, color, sg) => { const e = Q([-.45, .9 * sg]), n = Math.hypot(...e), k = g.fs * .95 + 9 * g.u; g.text(...Q(v), name, { fixed: true, anchor: 'm', dx: e[0] / n * k, dy: -e[1] / n * k, color, bold: true }); };
+  const nA = l.kind === 2 && near(l.A), nC = tri && near(tri.C), sA = l.A && l.A[1] < 0 ? -1 : 1, sC = nA && nC ? -sA : tri && tri.C[1] < 0 ? -1 : 1;
   g.pt(...Q([0, 0]), { r: 4, color: C.ink, label: s.d < .05 ? '' : 'O', dir: 'sw' });
-  if (tri) { if (ps !== 1) g.pt(...Q(tri.C), { color: C.sub, r: 6.5, label: 'C', bold: true }); g.pt(...Q(tri.D), { color: C.sub, r: 6.5, label: 'D', bold: true }); }
+  if (tri) { if (ps !== 1) g.pt(...Q(tri.C), { color: C.sub, r: 6.5, label: nC ? '' : 'C', bold: true }); if (nC) away(tri.C, 'C', C.sub, sC); g.pt(...Q(tri.D), { color: C.sub, r: 6.5, label: 'D', bold: true }); }
   const same = ps === 1 && l.kind === 1;
   if (l.kind === 1 && !same) { // 接点の名前は、接線に垂直な向き（円の外側）へ離して置く
     const q = Q(l.A), e = [q[0] / R, q[1] / R], k = (Math.abs(e[0]) * 1.75 + Math.abs(e[1]) * .55) * g.fs + 12 * g.u;
     g.pt(...q, { color: C.max, r: 8 }).text(...q, 'A=B=T', { fixed: true, anchor: 'm', dx: e[0] * k, dy: -e[1] * k, color: C.max, bold: true });
   }
-  if (l.kind === 2) { if (ps !== 1) g.pt(...Q(l.A), { color: C.max, r: 7.5, label: 'A', bold: true }); g.pt(...Q(l.B), { color: C.min, r: 7.5, label: 'B', bold: true }); }
-  g.pt(...Q(P), { color: C.accent, r: 9, bold: true, label: s.d < .05 ? 'P=O' : ps === 1 ? (same ? 'P=A=B' : s.two ? 'P=A=C' : 'P=A') : 'P', dir: 'e' });
+  if (l.kind === 2) { if (ps !== 1) g.pt(...Q(l.A), { color: C.max, r: 7.5, label: nA ? '' : 'A', bold: true }); if (nA) away(l.A, 'A', C.max, sA); g.pt(...Q(l.B), { color: C.min, r: 7.5, label: 'B', bold: true }); }
+  g.pt(...Q(P), { color: C.accent, r: 9, bold: true, label: s.d < .05 ? 'P=O' : ps === 1 ? (same ? 'P=A=B' : s.two ? 'P=A=C' : 'P=A') : 'P', dir: nA || nC ? (tall(g.w, g.h) ? 'n' : 'e') : 'e' });
 }
 function drawRect(g, s) { // 長方形：PB × PA。縦長の枠ではPBを縦に
   const T = ([x, y]) => tall(g.w, g.h) ? [y, x] : [x, y], l = L(s), k = M.power(s.d);
@@ -47,7 +50,7 @@ function drawRect(g, s) { // 長方形：PB × PA。縦長の枠ではPBを縦�
   const tl = tall(g.w, g.h), f = g.fs;
   if (l.PB * g.kx > 24) g.text(...T([l.PB / 2, 0]), 'PB', { fixed: true, anchor: 'm', color: C.min, bold: true, ...(tl ? { dx: -f * 1.2 } : { dy: f }) });
   if (l.PA * g.kx > 24) g.text(...T([0, l.PA / 2]), 'PA', { fixed: true, anchor: 'm', color: C.max, bold: true, ...(tl ? { dy: f } : { dx: -f * 1.2 }) });
-  g.text(...(tl ? [3.1, 8.25] : [6.6, 4.1]), `面積 ${num(l.prod)}`, { fixed: true, anchor: 'm', color: C.main, bold: true, size: 1.15 });
+  g.text(...(tl ? [3.1, 8.25] : [6.6, 4.1]), '面積 PA×PB', { fixed: true, anchor: 'm', color: C.main, bold: true, size: 1.15 });
   if (eqv) g.text(...(tl ? [3.1, 7.6] : [6.6, 3.45]), '正方形（1辺 PT）', { fixed: true, anchor: 'm', color: C.max, size: .95 });
 }
 const rm = t => `\\mathrm{${t}}`, PAPB = '\\mathrm{PA}\\cdot\\mathrm{PB}', OP = '\\mathrm{OP}';
@@ -80,7 +83,7 @@ MA.define({
     { title: '直線と円', items: [
       { when: '2点で交わる', then: p === 1 ? '長方形は線分につぶれる' : '長方形ができる', on: k === 2 }, { when: '接する', then: p === 1 ? '$\\mathrm{P}$ 自身が接点' : '$\\mathrm{PA}=\\mathrm{PB}=\\mathrm{PT}$', on: k === 1 }, { when: '共有点なし', then: '定理の対象外', on: k === 0 }] }] }; },
   questions: [
-    { q: '$\\mathrm{P}$ は円の中にある。直線を回すと、$\\mathrm{PA}$ も $\\mathrm{PB}$ も長さが変わる。長方形の<b>周の長さ</b>と<b>面積</b>は、それぞれ変わるだろうか。結果をかくして予想しよう。また、破線は何のグラフだろうか。', set: { d: 2, th: 0, two: false },
+    { q: '$\\mathrm{P}$ は円の中にある。直線を回すと、$\\mathrm{PA}$ も $\\mathrm{PB}$ も長さが変わる。長方形の<b>周の長さ</b>と<b>面積</b>は、それぞれ変わるだろうか。「結果をかくす」を押して予想しよう。また、破線は何のグラフだろうか。', set: { d: 2, th: 0, two: false },
       a: '面積だけが変わらない。周の長さは $2(\\mathrm{PA}+\\mathrm{PB})=2\\mathrm{AB}$ で、弦 $\\mathrm{AB}$ が直径のとき最も長く、$\\mathrm{OP}$ に垂直なとき最も短い。面積は $5$ のままで、一方の長さが $k$ 倍になると他方は $\\dfrac1k$ 倍になる。破線は、横を $x$、縦を $y$ とした反比例 $xy=5$ のグラフで、長方形の角の点はいつもこの上にある。', show: { d: 2, th: 90, two: false } },
     { q: '直線の向きは変えずに、$\\mathrm{P}$ を中心から円の外まで動かす。面積はどのように増えたり減ったりするだろう。増え方が切りかわるのはどこで、そのとき何が起きているか。', set: { d: 0, th: 20, two: false },
       a: '中心で $r^2=9$、円周に近づくほど減って、円周上で $0$ になり、外に出ると再び増える。円周上では $\\mathrm{P}$ が $\\mathrm{A}$ と重なって $\\mathrm{PA}=0$ となり、そこを境に $\\mathrm{A}$ が $\\mathrm{P}$ の反対側へ移る。面積は $|\\mathrm{OP}^2-r^2|$ で決まる。', show: { d: 3, th: 20, two: false } },

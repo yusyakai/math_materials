@@ -9,6 +9,7 @@ const T = { // 式の表示と図の範囲
 const VX = [-3.1, 3.1], W = VX[1] - VX[0], R = .62;
 const eq = v => (Math.abs(v - MA.round(v, 4)) < 1e-9 ? '=' : '\\fallingdotseq ') + num(v, 4);
 const n4 = v => num(v, 4), zero = s => Math.abs(s.h) < 1e-9;
+const tan = s => s.t || s.v === 'd';   // 接線を見せているか
 const lens = s => M.lens(s.fn, s.a, s.h, W, T[s.fn].y[1] - T[s.fn].y[0]);
 /** 直線が枠から出る手前の点（文字を置く場所）。side: 1 右、-1 左 */
 const edge = (m, y0, x0, V, side) => {
@@ -21,20 +22,20 @@ const away = (fn, p, m) => M.f(fn, p[0]) > p[1] ? (m >= 0 ? 'se' : 'sw') : (m >=
 const lines = (g, s, V, big) => {
   const { fn, a, h } = s, y = M.f(fn, a), t = M.tangent(fn, a), r = M.rate(fn, a, h), z = r === null, side = h < 0 ? -1 : 1;
   g.fn(x => M.f(fn, x), { w: big ? 7.5 : 4.5, n: 300 });
-  g.fn(x => t.m * x + t.b, { color: C.min, w: 3 });
+  if (tan(s)) g.fn(x => t.m * x + t.b, { color: C.min, w: 3 });
   if (!z) {
     const b = [a + h, M.f(fn, a + h)];
     g.fn(x => y + r * (x - a), { color: C.max, w: 3, dash: true });
     if (big || Math.abs(h) >= .3) {
       g.seg([a, y], [b[0], y], { color: C.gold, w: 3.4 }).seg([b[0], y], b, { color: C.gold, w: 3.4 });
-      g.text(a + h / 2, y, big ? `横 ${n4(h)}` : 'h', { color: C.gold, bold: true, dir: r * h >= 0 ? 's' : 'n', gap: 7 });
+      if (big || Math.abs(h) >= .5) g.text(a + h / 2, y, big ? `横 ${n4(h)}` : 'h', { color: C.gold, bold: true, dir: r * h >= 0 ? 's' : 'n', gap: 7 });
       if (big) g.text(b[0], (y + b[1]) / 2, `縦 ${num(b[1] - y, 4)}`, { color: C.gold, bold: true, dir: h > 0 ? 'e' : 'w', gap: 8 });
     }
-    g.pt(b[0], b[1], { color: C.max, r: 8, label: big || Math.abs(h) >= .12 ? 'B' : undefined, bold: true, dir: h > 0 ? 'se' : 'nw' });
+    g.pt(b[0], b[1], { color: C.max, r: 8, label: big || Math.abs(h) >= .2 ? 'B' : undefined, bold: true, dir: h > 0 ? 'se' : 'nw' });
     if (big || Math.abs(h) >= .12) { const p = edge(r, y, a, V, side); g.text(...p, '直線AB', { color: C.max, bold: true, dir: away(fn, p, r), gap: 9 }); }
   }
   const apart = big && !z && Math.abs(r - t.m) * (V.x[1] - V.x[0]) > .16 * (V.y[1] - V.y[0]); // 開いている側に名前を置く
-  const q = edge(t.m, y, a, V, apart ? side : -side); g.text(...q, '接線', { color: C.min, bold: true, dir: away(fn, q, t.m), gap: 9 });
+  const q = edge(t.m, y, a, V, apart ? side : -side); if (tan(s)) g.text(...q, '接線', { color: C.min, bold: true, dir: away(fn, q, t.m), gap: 9 });
   g.pt(a, y, { color: C.accent, r: 9, label: 'A', bold: true, dir: h > 0 ? 'nw' : 'se' });
 };
 const snap = x => MA.clamp(MA.round(Math.round(x * 10) / 10, 1), -1.5, 1.5);
@@ -47,6 +48,7 @@ MA.define({
     { key: 'a', label: '$a$（Aの $x$ 座標）', name: 'a', min: -1.5, max: 1.5, step: .1, init: .5, marks: [-1, 0, 1] },
     { key: 'fn', type: 'choice', label: '$f(x)$', init: 'sq', options: [['sq', '$x^2$'], ['cap', '$-x^2+4$'], ['cub', '$x^3-3x$'], ['half', '$\\frac12x^3$']] },
     { key: 'v', type: 'choice', label: '2枚目の図', init: 'zoom', options: [['zoom', '虫めがね'], ['d', '接線の傾きを記録']] },
+    { key: 't', type: 'toggle', label: '接線を見せる', init: false, when: s => s.v === 'zoom' },
     { key: 'd', type: 'toggle', label: '導関数のグラフを重ねる', init: false, when: s => s.v === 'd' }
   ],
   layout: 'row',
@@ -79,26 +81,26 @@ MA.define({
     const { fn, a, h } = s, r = M.rate(fn, a, h), t = M.tangent(fn, a);
     return [
       ['平均変化率（ABの傾き）', r === null ? '$\\dfrac{0}{0}$ の形で、決まらない' : `$\\dfrac{f(${num(a + h)})-f(${num(a)})}{${num(h)}}${eq(r)}$`, C.max],
-      ["微分係数（接線の傾き）", `$f'(${num(a)})${eq(t.m)}$`, C.min],
-      ['傾きの差', r === null ? 'なし（直線ABが引けない）' : `$${n4(MA.round(r - t.m, 9))}$`, C.ink],
-      ['接線の方程式', `$y=${poly([t.m, t.b], 'x', n4)}$`, C.min]
+      ["微分係数（接線の傾き）", tan(s) ? `$f'(${num(a)})${eq(t.m)}$` : '？　$h$ を $0$ に近づけて予想しよう', C.min],
+      ...(!tan(s) ? [] : [['傾きの差', r === null ? 'なし（直線ABが引けない）' : `$${n4(MA.round(r - t.m, 9))}$`, C.ink],
+      ['接線の方程式', `$y=${poly([t.m, t.b], 'x', n4)}$`, C.min]])
     ];
   },
   questions: [
-    { q: '$f(x)=x^2$、$a=0.5$ とする。$h$ を $1$ から小さくしていくと、直線ABの傾きはどんな数に近づくだろう。$h$ を<b>負の側</b>から $0$ に近づけたら、同じ数になるだろうか。動かす前に予想しよう。', set: { fn: 'sq', a: .5, h: 1, v: 'zoom' },
-      a: 'どちらから近づけても $1$ に近づく。傾きは $1+h$ なので、$h>0$ のときは $1$ より大きいほうから、$h<0$ のときは $1$ より小さいほうから近づく。両側から同じ数に近づくので、この数を $x=0.5$ における微分係数といい、$f\'(0.5)=1$ と書く。', show: { fn: 'sq', a: .5, h: -.05, v: 'zoom' } },
+    { q: '$f(x)=x^2$、$a=0.5$ とする。$h$ を $1$ から $0$ に近づけていくと、直線ABの傾きはどんな数に近づくだろう。$h$ を<b>負の側</b>から $0$ に近づけたら、同じ数になるだろうか。動かす前に予想しよう。', set: { fn: 'sq', a: .5, h: 1, v: 'zoom', t: false },
+      a: 'どちらから近づけても $1$ に近づく。傾きは $1+h$ なので、$h>0$ のときは $1$ より大きいほうから、$h<0$ のときは $1$ より小さいほうから近づく。両側から同じ数に近づくので、この数を $x=0.5$ における微分係数といい、$f\'(0.5)=1$ と書く。', show: { fn: 'sq', a: .5, h: -.05, v: 'zoom', t: true } },
     { q: '$h$ をちょうど $0$ にすると、直線ABが消える。なぜだろう。<b>図の言葉</b>と<b>式の言葉</b>の両方で説明しよう。', set: { fn: 'sq', a: .5, h: .1, v: 'zoom' },
       a: '図：AとBが重なると1点しかなく、1点を通る直線は何本もあるので、1本に決まらない。<br>式：$\\dfrac{f(a+h)-f(a)}{h}$ が $\\dfrac00$ の形になり、値がない。<br>だから微分係数は「$h=0$ を代入した値」ではなく、$h\\neq0$ のまま $h$ を $0$ に近づけたときの<b>極限値</b>として決める。', show: { fn: 'sq', a: .5, h: 0, v: 'zoom' } },
-    { q: '虫めがねの倍率が上がるにつれて、曲線の見え方はどう変わるだろう。$h$ を $1$ から $0.1$ にすると、点Bでの曲線と接線の縦のずれは何分の1になるだろう。', set: { fn: 'sq', a: .5, h: 1, v: 'zoom' },
-      a: '曲線はほとんどまっすぐに見え、接線と区別がつかなくなる。$f(x)=x^2$ では縦のずれは $h^2$ なので、$h$ が $\\dfrac1{10}$ になるとずれは $\\dfrac1{100}$ になる。$h$ よりずっと速く小さくなるから、拡大してもずれが見えない。接線は、点Aの近くで曲線にいちばん近い直線である。', show: { fn: 'sq', a: .5, h: .1, v: 'zoom' } },
+    { q: '虫めがねの倍率が上がるにつれて、曲線の見え方はどう変わるだろう。$h$ を $1$ から $0.1$ にすると、点Bでの曲線と接線の縦のずれは何分の1になるだろう。', set: { fn: 'sq', a: .5, h: 1, v: 'zoom', t: true },
+      a: '曲線はほとんどまっすぐに見え、接線と区別がつかなくなる。$f(x)=x^2$ では縦のずれは $h^2$ なので、$h$ が $\\dfrac1{10}$ になるとずれは $\\dfrac1{100}$ になる。$h$ よりずっと速く小さくなるから、拡大してもずれが見えない。接線は、点Aの近くで曲線にいちばん近い直線である。', show: { fn: 'sq', a: .5, h: .1, v: 'zoom', t: true } },
     { q: '$f(x)=x^3-3x$ で $a$ を左から右へ動かし、接線の傾きを点で記録する。点はどんな形に並ぶだろう。傾きが $0$ になる所で、もとの曲線はどうなっているだろう。', set: { fn: 'cub', a: -1.5, h: .5, v: 'd', d: false },
       a: '下に凸の放物線 $y=3x^2-3$ の形に並ぶ。傾きが $0$ になるのは $a=-1$ と $a=1$ で、もとの曲線はそこで山の頂上と谷の底になり、接線が水平になる。$a$ に接線の傾き $f\'(a)$ を対応させた関数が<b>導関数</b> $f\'(x)$ である。', show: { fn: 'cub', a: 1.5, h: 0, v: 'd', d: true } }
   ],
   explain: `<h3>平均変化率は、2点を結ぶ直線の傾き</h3><p>$x$ が $a$ から $a+h$ まで変わるときの平均変化率は $\\dfrac{f(a+h)-f(a)}{h}$。図の「縦」を「横」で割った値で、直線ABの傾きを表す。$h$ は正でも負でもよいが、$0$ ではいけない。</p>
-<h3>先に約分してから、$h$ を $0$ に近づける</h3><p>$f(x)=x^2$ なら、$h\\neq0$ のとき</p><p>$\\dfrac{(a+h)^2-a^2}{h}=\\dfrac{2ah+h^2}{h}=2a+h$</p><p>$h$ が $0$ に近づくと、これは $2a$ に近づく。この極限値を微分係数といい、$f'(a)=\\displaystyle\\lim_{h\\to0}\\dfrac{f(a+h)-f(a)}{h}=2a$ と書く。「傾きの差」の欄が、約分で残った $h$ の部分にあたる。</p>
+<h3>先に約分してから、$h$ を $0$ に近づける</h3><p>$f(x)=x^2$ なら、$h\\neq0$ のとき</p><p>$\\dfrac{(a+h)^2-a^2}{h}=\\dfrac{2ah+h^2}{h}=2a+h$</p><p>$h$ が $0$ に近づくと、これは $2a$ に近づく。この極限値を微分係数といい、$f'(a)=\\displaystyle\\lim_{h\\to0}\\dfrac{f(a+h)-f(a)}{h}=2a$ と書く。「接線を見せる」を選ぶと出る「傾きの差」の欄が、約分で残った $h$ の部分にあたる。</p>
 <h3>微分係数・導関数・接線</h3><table><tr><th>$f(x)$</th><th>平均変化率（$h\\neq0$）</th><th>導関数 $f'(x)$</th></tr><tr><td>$x^2$</td><td>$2a+h$</td><td>$2x$</td></tr><tr><td>$-x^2+4$</td><td>$-2a-h$</td><td>$-2x$</td></tr><tr><td>$x^3-3x$</td><td>$3a^2-3+3ah+h^2$</td><td>$3x^2-3$</td></tr><tr><td>$\\frac12x^3$</td><td>$\\frac12(3a^2+3ah+h^2)$</td><td>$\\frac32x^2$</td></tr></table>
 <p>接線は、点 $\\mathrm{A}(a,\\ f(a))$ を通り傾きが $f'(a)$ の直線だから、$y-f(a)=f'(a)(x-a)$。</p>
-<h3>つまずきやすい所</h3><ul><li>$f'(a)$ は<b>数</b>（その点での傾き）、$f'(x)$ は<b>関数</b>（どの点の傾きも答える式）。</li><li>接線は「曲線と1点だけで出会う直線」とは限らない。$x^3-3x$ の接線は、離れた所でもう一度曲線と交わることがある。$\\frac12x^3$ の $a=0$ では、接線 $y=0$ が曲線を突き抜ける。</li><li>接線の式の傾きに $f'(x)$ のまま入れない。まず接点の $x$ 座標を代入して数にする。</li></ul>`,
+<h3>つまずきやすい所</h3><ul><li>$f'(a)$ は<b>数</b>（その点での傾き）、$f'(x)$ は<b>関数</b>（どの点の傾きも答える式）。</li><li>接線は「曲線と1点だけで出会う直線」とは限らない。$x^3-3x$ の接線は、離れた所でもう一度曲線と交わることがある（$a\\neq0$ のとき）。$\\frac12x^3$ の $a=0$ では、接線 $y=0$ が曲線を突き抜ける。</li><li>接線の式の傾きに $f'(x)$ のまま入れない。まず接点の $x$ 座標を代入して数にする。</li></ul>`,
   exercises: [
     { level: '基本', q: '$f(x)=x^2+2x$ について、次を求めよ。<br>(1) $x$ が $1$ から $4$ まで変わるときの平均変化率<br>(2) $x=1$ における微分係数', hint: '(1) は $\\dfrac{f(4)-f(1)}{4-1}$。(2) は $f\'(x)$ に $x=1$ を代入。',
       a: '(1) $f(4)=24,\\ f(1)=3$ から $\\dfrac{24-3}{3}=7$<br>(2) $f\'(x)=2x+2$ から $f\'(1)=4$' },
@@ -111,6 +113,6 @@ MA.define({
     { level: '発展', q: '$f(x)=x^2$ のとき、$x$ が $a$ から $a+h$ まで変わるときの平均変化率は、2点の<b>真ん中</b> $x=a+\\dfrac h2$ における微分係数に等しいことを示せ。$f(x)=x^3$ でも成り立つか。', hint: '$f\'\\Bigl(a+\\dfrac h2\\Bigr)$ を $a$ と $h$ の式で表して比べる。',
       a: '$f(x)=x^2$：平均変化率は $2a+h$、$f\'\\Bigl(a+\\dfrac h2\\Bigr)=2\\Bigl(a+\\dfrac h2\\Bigr)=2a+h$ で等しい。<br>$f(x)=x^3$：平均変化率は $3a^2+3ah+h^2$、$f\'\\Bigl(a+\\dfrac h2\\Bigr)=3\\Bigl(a+\\dfrac h2\\Bigr)^2=3a^2+3ah+\\dfrac34h^2$。差は $\\dfrac14h^2$ で、$h\\neq0$ だから等しくならない。' }
   ],
-  thumb: { a: .5, h: 1 }
+  thumb: { a: .5, h: 1, t: true }
 });
 })();

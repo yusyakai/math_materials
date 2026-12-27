@@ -23,7 +23,7 @@ MA.define({
       if (side) g.seg([m, 0], [m, top], { color: C.sub, w: 5 });
       g.seg([k, 0], [k, fk], { color: C.gold, w: 6 });
       if (side) g.pt(m, top, { color: C.sub, r: 7, label: `頂点 ${big(r.okD)}`, bold: true, dir: top > 0 ? 'n' : 's' });
-      g.pt(k, fk, { color: C.gold, r: 7, label: `f(${k}) ${big(r.okF)}`, bold: true, dir: m > k ? 'w' : 'e' });
+      g.pt(k, fk, { color: C.gold, r: 7, label: `f(${k}) ${big(r.okF)}`, bold: true, dir: (fk > 0 ? '' : 's') + (m > k ? 'w' : 'e') });
       if (side) g.text(m, 5.9, `軸 ${big(r.okA)}`, { color: C.accent, bold: true, dir: m > 2.8 ? 'w' : 'e' });
       r.x.forEach((x, i) => g.pt(x, 0, { color: bad[i] ? C.max : C.min, r: 9, label: r.x.length < 2 ? `重解 ${num(x)}` : num(x), bold: true, dir: i ? 'ne' : 'nw' }));
       if (side) g.text(side > 0 ? 8.1 : -7.1, -10.3, `解を置きたい範囲 x${side > 0 ? '>' : '<'}${k}`, { fixed: true, anchor: side > 0 ? 'r' : 'l', color: C.min, size: .9 });
@@ -33,7 +33,7 @@ MA.define({
       const r = S(s), R = M.ranges(s.goal), { k, side } = r, rows = side ? [['D', '判別式 D>0', C.sub, r.okD], ['A', `軸 m${side > 0 ? '>' : '<'}${k}`, C.accent, r.okA], ['F', `f(${k})>0`, C.gold, r.okF], ['all', '共通部分', C.min, r.ok]] : [['F', `f(${k})<0`, C.gold, r.okF], ['all', '目的の配置', C.min, r.ok]];
       const n = rows.length;
       R.all.forEach(([l, h]) => g.vband(Math.max(l, -3.2), Math.min(h, 4.4), { fill: '#0b7a75', fop: .1 }));
-      g.vline(s.m, { color: C.ink, w: 2.5 });
+      g.seg([s.m, -.5], [s.m, n - .62], { color: C.ink, w: 2.5 });
       rows.forEach(([key, name, c, ok], i) => {
         const y = n - 1 - i;
         g.arrow([-3.2, y], [4.55, y], { color: C.gray, w: 1.5 });
@@ -63,11 +63,11 @@ MA.define({
   questions: [
     { q: '「1より大」で $m=0$ から右へ動かす。目的の配置は、いつ始まり、いつ終わるだろう。始まるときと終わるときに、図ではそれぞれ何が起こっているか。', set: { goal: 'gt1', m: 0, g: false },
       a: '$2<m<3$ の間だけ。$m=2$ で頂点が $x$ 軸に届いて重解になり、そこから解が2つに分かれる。$m$ が増えると大きい解は右へ、<b>小さい解は左へ</b>動き、$m=3$ で小さい解が $1$ に着く。軸が右へ進んでいても終わりが来る。', show: { goal: 'gt1', m: 3 } },
-    { q: '「$D>0$ と $f(1)>0$ を確かめたから、解はともに1より大きい」という答案がある。まちがいだと分かる $m$ を見つけ、答案に何が足りないか説明しよう。', set: { goal: 'gt1', m: 2.5 },
+    { q: '「$D>0$ と $f(1)>0$ を確かめたから、解はともに1より大きい」という答案がある。まちがいだと分かる $m$ を見つけ、答案に何が足りないか説明しよう。', set: { goal: 'gt1', m: 2.5, g: false },
       a: 'たとえば $m=-2$。$D>0$、$f(1)=5>0$ だが、解は $-4$ と $0$。放物線が $x=1$ より左で $x$ 軸と交わっても $f(1)>0$ になる。解が $1$ の右か左かを決めるのは<b>軸の位置</b>なので、軸 $m>1$ が必要。', show: { goal: 'gt1', m: -2 } },
-    { q: '「正と負」では、判別式も軸も調べず $f(0)$ の符号だけで判定している。なぜそれで足りるのだろう。', set: { goal: 'split', m: -2.6 },
+    { q: '「正と負」では、判別式も軸も調べず $f(0)$ の符号だけで判定している。なぜそれで足りるのだろう。', set: { goal: 'split', m: -2.6, g: false },
       a: '下に凸の放物線は、左右の遠くでは必ず $x$ 軸より上にある。$x=0$ で軸より下なら、$0$ の左と右で1回ずつ $x$ 軸を横切るしかない。だから $D>0$ は自動的に成り立つ。軸は $0$ のどちら側でもよいので、条件にならない。', show: { goal: 'split', m: -3 } },
-    { q: '3つの条件のうち<b>1つだけ</b>が×になる $m$ を、条件ごとに探そう。「1より大」と「ともに正」で、見つかり方はどう違うか。', set: { goal: 'gt1', m: 2.5 },
+    { q: '3つの条件のうち<b>1つだけ</b>が×になる $m$ を、条件ごとに探そう。「1より大」と「ともに正」で、見つかり方はどう違うか。', set: { goal: 'gt1', m: 2.5, g: false },
       a: '「1より大」では3つともある（例：$m=1.5$ は $D$ だけ、$m=-2$ は軸だけ、$m=3.5$ は $f(1)$ だけ）。「ともに正」では $f(0)$ だけが×になる $m$ がない。$f(0)\\leqq 0$、つまり $m\\leqq -2$ なら軸も×だから。これは<b>この式だから</b>起こること。$x^2-2mx+6-m=0$ で $m=7$ とすると、$D>0$、軸 $7>0$ でも $f(0)=-1$ で、負の解がまじる。', show: { goal: 'gt1', m: 3.5 } }
   ],
   explain: `<h3>3つの条件は、それぞれ別の失敗を防ぐ</h3><p>下に凸の放物線 $y=f(x)$ と $x$ 軸の交点が、方程式 $f(x)=0$ の解である。「異なる2つの解がともに $k$ より大きい」ためには、次の3つが<b>すべて</b>必要になる。</p>
