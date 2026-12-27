@@ -36,6 +36,7 @@
 "mB-sample-mean",
 "mB-arithmetic-sum",
 "mB-geometric-sum",
+"mB-sigma-square",
 "m3-riemann",
 "m3-revolution",
 "m3-mean-value",
