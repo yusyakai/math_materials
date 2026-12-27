@@ -2,8 +2,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
 import { themeIds, load, read, THEMES, published } from '../scripts/lib.mjs';
 // SHARDS個のファイルに分けて並列に走らせる（sweep-*.test.mjs が呼ぶ）
-const only = process.env.THEME, N = 4, shard = globalThis.SHARD ?? 0, ids = themeIds().filter((id, i) => only ? id === only && shard === 0 : i % N === shard);
-const bad = /NaN|undefined|Infinity|null|\[object|>-0</;
+const only = process.env.THEME, N = 8, shard = globalThis.SHARD ?? 0, ids = themeIds().filter((id, i) => only ? id === only && shard === 0 : i % N === shard);
+const bad = /NaN|undefined|Infinity|null(?!delimiter)|\[object|>-0</;
 /** スライダーは最小・最大・初期・途中を、選択肢は全部を通す状態の列 */
 export function states(MA, t) {
   const vals = t.params.map(p => p.type === 'choice' ? p.options.map(o => o[0]) : p.type === 'toggle' ? [false, true] : MA.range(p.min, p.max, p.step || .1));

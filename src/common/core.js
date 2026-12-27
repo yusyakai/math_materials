@@ -236,9 +236,10 @@ class Plot {
       const f = (l.o.size || 1) * this.fs, ns = parse(l.t), m = measure(ns, f), H = m.up + m.dn; let best;
       const R = m.w + H + l.gap + f * 2.2, near = this.obst.filter(q => Math.abs(q[0] - l.px) < R && Math.abs(q[1] - l.py) < R);
       const pref = l.o.dir ? [l.o.dir, ...Object.keys(D).filter(k => k !== l.o.dir)] : Object.keys(D);
-      for (const far of [0, 1, 2.2]) pref.forEach((k, i) => { const [dx, dy] = D[k], g = l.gap * (dx && dy ? .72 : 1) + far * f * .8, x = l.px + dx * g + (dx > 0 ? 0 : dx < 0 ? -m.w : -m.w / 2), y = l.py + dy * g + (dy > 0 ? 0 : dy < 0 ? -H : -H / 2);
+      for (const far of [0, 1, 2.2]) if (!best || best.c > 12 + far * 10) pref.forEach((k, i) => { const [dx, dy] = D[k], g = l.gap * (dx && dy ? .72 : 1) + far * f * .8, x = l.px + dx * g + (dx > 0 ? 0 : dx < 0 ? -m.w : -m.w / 2), y = l.py + dy * g + (dy > 0 ? 0 : dy < 0 ? -H : -H / 2);
         const q = [MA.clamp(x, 2, Math.max(2, this.w - m.w - 2)), MA.clamp(y, 2, Math.max(2, this.h - H - 2))]; let c = i * 1.2 + (i ? 3 : 0) + far * 14 + 1.5 * Math.hypot(q[0] - x, q[1] - y);
         for (const b of this.boxes) { const ox = Math.min(q[0] + m.w, b[2]) - Math.max(q[0], b[0]), oy = Math.min(q[1] + H, b[3]) - Math.max(q[1], b[1]); if (ox > 0 && oy > 0) c += b[4] * (40 + ox * oy * .6); }
+        if (best && c >= best.c) return;
         for (const [ox, oy] of near) if (ox > q[0] - 1 && ox < q[0] + m.w + 1 && oy > q[1] && oy < q[1] + H) c += 2.6;
         if (!best || c < best.c) best = { c, x: q[0], y: q[1] }; });
       this._emit(ns, f, best.x, best.y + m.up, m, l.o);
@@ -292,7 +293,7 @@ MA.mount = (el, t, nav) => {
   const stop = () => { if (timer) { root.clearInterval(timer); timer = 0; $$('.play').forEach(b => { b.textContent = '▶'; }); } };
   $$('.ctl').forEach(c => { const p = P[c.dataset.k];
     if (c.classList.contains('range')) { const st = p.step || .1; c.querySelector('input').addEventListener('input', e => { stop(); set({ [p.key]: +e.target.value }); }); c.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { stop(); set({ [p.key]: s[p.key] + st * +b.dataset.d }); }));
-      c.querySelector('.play').addEventListener('click', e => { const was = e.target.textContent === '■'; stop(); if (was) return; e.target.textContent = '■'; if (s[p.key] >= p.max) set({ [p.key]: p.min }); const n = Math.round((p.max - p.min) / st), dt = MA.clamp(7000 / n, 40, 900); timer = root.setInterval(() => { if (s[p.key] >= p.max - 1e-9) return stop(); set({ [p.key]: s[p.key] + st }); }, dt); }); }
+      c.querySelector('.play').addEventListener('click', e => { const was = e.target.textContent === '■'; stop(); if (was) return; e.target.textContent = '■'; if (s[p.key] >= p.max) set({ [p.key]: p.min }); const n = Math.round((p.max - p.min) / st), dt = MA.clamp(7000 / n, 40, 900); timer = root.setInterval(() => { const v0 = s[p.key]; if (v0 >= p.max - 1e-9) return stop(); set({ [p.key]: v0 + st }); if (s[p.key] <= v0) stop(); }, dt); }); }
     else if (c.classList.contains('choice')) c.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { stop(); const o = p.options[i]; set({ ...(p.onset ? p.onset(o[0], s) : {}), [p.key]: o[0] }); }));
     else c.querySelector('input').addEventListener('change', e => set({ [p.key]: e.target.checked })); });
   figs.forEach((f, i) => { f.addEventListener('pointerdown', e => { const d = e.target.closest('.hd'); if (!d) return; e.preventDefault(); stop(); drag = { i, j: +d.dataset.j, id: e.pointerId, d }; d.setPointerCapture(e.pointerId); });

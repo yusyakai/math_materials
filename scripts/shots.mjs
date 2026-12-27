@@ -6,7 +6,11 @@ const PW = process.env.PW_DIR || '/tmp/pw', req = createRequire(path.join(PW, 'x
 const args = process.argv.slice(2), idx = args.includes('--index'), ids = args.includes('--all') ? published() : args.filter(a => !a.startsWith('--'));
 const out = path.join(ROOT, '.shots'); fs.mkdirSync(out, { recursive: true }); const tmp = `.preview/${process.pid}`;
 execFileSync('node', [path.join(ROOT, 'scripts/build.mjs'), ...(ids.length ? ids : published())], { env: { ...process.env, OUT: tmp }, stdio: 'ignore' });
-const base = path.join(ROOT, tmp), b = await chromium.launch({ executablePath: process.env.CHROME || await spart.executablePath(), args: spart.args, headless: true });
+// 同時に動くブラウザは2つまで（並行作業で重くならないように、空くのを待つ）
+const alive = f => { try { process.kill(+fs.readFileSync(f, 'utf8'), 0); return true; } catch { return false; } }; let slot;
+for (;;) { slot = [0, 1].map(i => path.join(os.tmpdir(), `math-app-shots-${i}`)).find(f => { if (fs.existsSync(f) && !alive(f)) fs.rmSync(f, { force: true }); try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); return true; } catch { return false; } }); if (slot) break; await new Promise(r => setTimeout(r, 400)); }
+process.on('exit', () => fs.rmSync(slot, { force: true }));
+const base = path.join(ROOT, tmp), b = await chromium.launch({ executablePath: process.env.CHROME || await spart.executablePath(), args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--hide-scrollbars', '--force-color-profile=srgb'], headless: true });
 const problems = []; const V = [['phone', 390, 844, 2], ['pc', 1366, 768, 1], ['hd', 1920, 1080, 1]];
 const inspect = () => { if (document.querySelector(".index")) return document.documentElement.scrollWidth > innerWidth + 1 ? ["一覧が横にはみ出す"] : []; // ページ内：はみ出し・図中の文字の重なり・小さすぎる文字
   const r = [], de = document.documentElement; if (de.scrollWidth > de.clientWidth + 1) r.push(`横にはみ出し ${de.scrollWidth}>${de.clientWidth}`);

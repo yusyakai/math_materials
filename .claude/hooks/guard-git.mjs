@@ -6,6 +6,6 @@ const deny = m => { console.error(m); process.exit(2); };
 if (new RegExp(git + 'push\\b').test(cmd)) deny('git push はこのプロジェクトでは禁止です。');
 if (new RegExp(git + 'commit\\b').test(cmd)) {
   if (/--no-verify|\s-n\b|core\.hooksPath/.test(cmd)) deny('検査を飛ばす commit は禁止です。');
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), r = spawnSync('npm', ['test', '--silent'], { cwd: root, encoding: 'utf8' });
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), r = spawnSync('node', ['scripts/test-gate.mjs'], { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) deny('テストが失敗しているので commit を拒否しました。\n' + (r.stdout + r.stderr).slice(-3000));
 }
