@@ -1,0 +1,27 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('mC-dot');
+const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
+const len = v => Math.hypot(v[0], v[1]), ip = (a, b) => (len(a) ** 2 + len(b) ** 2 - len([b[0] - a[0], b[1] - a[1]]) ** 2) / 2; // 余弦定理：3辺の長さだけから内積を出す
+/** b に最も近い、直線 O+c(a/|a|) 上の点の c（三分探索） */
+const foot = (a, b) => { const L = len(a), d = c => Math.hypot(b[0] - c * a[0] / L, b[1] - c * a[1] / L); let l = -20, h = 20; for (let i = 0; i < 90; i++) { const x = l + (h - l) / 3, y = h - (h - l) / 3; d(x) < d(y) ? h = y : l = x; } return (l + h) / 2; };
+const shoelace = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+const all = f => { for (const dir of ['tilt', 'flat']) for (const k of MA.range(1, 5, .5)) { for (const r of MA.range(0, 5, .5)) for (const th of MA.range(0, 180, 5)) f(m.polar(dir, k, r, th), { dir, k, r, th }); for (const p of MA.range(-4, 4, .5)) for (const h of MA.range(-4, 4, .5)) f(m.at(dir, k, p, h), { dir, k, p, h }); } };
+test('内積：影×|a|・成分・余弦定理・長方形の面積が一致（全目盛り）', () => all((q, s) => {
+  const at = JSON.stringify(s), v = ip(q.a, q.b); near(q.dot, v, 1e-9, at); near(q.comp, v, 1e-9, at); near(len(q.a), s.k, 1e-12, at);
+  near(-Math.sign(q.p) * Math.abs(shoelace(q.rect)), -v, 1e-9, '面積 ' + at);
+  if (s.r !== undefined) { near(len(q.b), s.r, 1e-12, at); near(q.dot, s.k * s.r * Math.cos(s.th * Math.PI / 180), 1e-9, at); if (s.r) near(q.th, s.th, 1e-9, at); }
+}));
+test('正射影：最も近い点の探索と一致', () => { for (const dir of ['tilt', 'flat']) for (const r of [0, 1, 2.5, 5]) for (const th of MA.range(0, 180, 15)) { const q = m.polar(dir, 3, r, th), c = foot(q.a, q.b); near(q.p, c, 1e-6, `${dir} ${r} ${th}`); near(q.H[0], c * q.a[0] / 3, 1e-6, 'H'); near(q.H[1], c * q.a[1] / 3, 1e-6, 'H'); } });
+test('場合分け：角の大小と符号。零ベクトルは角なし', () => all((q, s) => {
+  if (s.r === 0 || (s.p === 0 && s.h === 0)) { assert.equal(q.kind, 3); assert.equal(q.th, null); assert.equal(q.dot, 0); return; }
+  const hyp2 = len([q.b[0] - q.a[0], q.b[1] - q.a[1]]) ** 2, d = len(q.a) ** 2 + len(q.b) ** 2 - hyp2; // 三平方の定理との大小
+  assert.equal(q.kind, Math.abs(d) < 1e-9 ? 1 : d > 0 ? 0 : 2, JSON.stringify(s));
+}));
+test('垂線の上で動かしても内積は一定、a の向きを変えても一定', () => { for (const p of MA.range(-4, 4, .5)) for (const h of MA.range(-4, 4, .5)) for (const dir of ['tilt', 'flat']) { const q = m.at(dir, 3.5, p, h), o = m.at('flat', 3.5, p, 0); near(ip(q.a, q.b), ip(o.a, o.b), 1e-9, `${p} ${h}`); } });
+test('ドラッグ：図の点から操作の値へ戻せる', () => { for (const mode of ['polar', 'perp']) for (const dir of ['tilt', 'flat']) for (const x of t.params.find(q => q.key === (mode === 'polar' ? 'th' : 't')) && [-1, 0, 2]) { const s = { ...MA.initState(t), mode, dir, th: 60 + 30 * x, t: x }, h = t.plots[0].handles(s)[1], n = MA.fix(t, { ...s, ...h.move(h.x, h.y, s) }); for (const k of ['th', 'r', 't', 'p']) assert.equal(n[k], s[k], `${mode} ${k}`); } });
+test('練習1 大きさ6と5、120°', () => { const a = [6, 0], b = [-2.5, 5 * Math.sqrt(3) / 2]; near(len(b), 5, 1e-12, '|b|'); near(foot(a, b), -5 / 2, 1e-6, '影'); near(ip(a, b), -15, 1e-9, '内積'); });
+test('練習2 なす角45°', () => { near(Math.atan2(3, 1) - Math.atan2(1, 2), Math.PI / 4, 1e-12, '偏角の差'); near(ip([2, 1], [1, 3]), 5, 1e-9, '内積'); });
+test('練習3 平行と垂直に分ける', () => { const a = [2, -1], b = [7, 4], c = foot(a, b) / len(a); near(c * 2, 4, 1e-6, 'x'); near(-c, -2, 1e-6, 'y'); assert.deepEqual([4 + 3, -2 + 6], b); near(len([2 - 3, -1 - 6]) ** 2, 5 + 45, 1e-9, '三平方で垂直'); });
+test('練習4 鈍角の範囲', () => { const ang = x => { let d = Math.abs(Math.atan2(-2, x) - Math.atan2(3, 1)) * 180 / Math.PI; return d > 180 ? 360 - d : d; };
+  for (let i = -120; i <= 120; i++) { const x = i / 12, T = ang(x); assert.equal(T > 90 + 1e-9 && T < 180 - 1e-9, x < 6 && i !== -8, `x=${x} θ=${T}`); } near(ang(-2 / 3), 180, 1e-9, 'x=-2/3'); });
+test('練習5 内積20で最小の大きさ', () => { let best = [Infinity]; for (let i = -4000; i <= 4000; i++) { const x = i / 200, y = 20 - 3 * x, L = Math.hypot(x, y); if (L < best[0]) best = [L, x, y]; } near(best[1], 6, 1e-9, 'x'); near(best[2], 2, 1e-9, 'y'); near(best[0], 2 * Math.sqrt(10), 1e-9, '大きさ'); near(ip([3, 1], [6, 2]), 20, 1e-9, '内積'); });
