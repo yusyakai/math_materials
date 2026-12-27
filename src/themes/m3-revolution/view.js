@@ -143,8 +143,8 @@ MA.define({
   formula: s => `$S(x)=${T[s.f].S}$<br>$V(x)=\\displaystyle\\int_0^x S(t)\\,dt=${T[s.f].V}$`,
   readout: s => { const q = M.F[s.f], x = X(s), S = M.S(s.f, x), V = M.V(s.f, x), d = Math.min(q.dx, x), rows = [
     [q.ring ? '外・内の半径' : '半径', q.ring ? `外 $x${eq(q.f(x))}$、内 $x^2${eq(q.g(x))}$` : `$f\\left(${xt(s)}\\right)${eq(q.f(x))}$`, C.accent],
-    ['断面積', `$S(x)${eq(q.s(x))}\\,\\pi${S ? `\\fallingdotseq ${val(S)}` : ''}$`, C.max],
-    ['$0$ から $x$ までの体積', `$V(x)${eq(q.v(x))}\\,\\pi${V ? `\\fallingdotseq ${val(V)}` : ''}$`, C.main],
+    ['断面積', `$S(x)${S ? eq(q.s(x)) + "\\,\\pi" : "=0"}${S ? `\\fallingdotseq ${val(S)}` : ''}$`, C.max],
+    ['$0$ から $x$ までの体積', `$V(x)${V ? eq(q.v(x)) + "\\,\\pi" : "=0"}${V ? `\\fallingdotseq ${val(V)}` : ''}$`, C.main],
     ['全体の体積', `$V(${T[s.f].end})=${T[s.f].W}\\fallingdotseq ${val(M.V(s.f, q.b))}$`]];
     if (s.v === 'c' && q.ring) rows.splice(2, 0, ['破線の円', `半径 $x-x^2${eq(q.f(x) - q.g(x))}$、面積 約 $${val(PI * (q.f(x) - q.g(x)) ** 2)}$`, C.sub]);
     if (s.v === 'g') rows.push(['最後の薄い1枚', `$S(x)\\varDelta x${eq(S * d)}$、体積の増え方 約 $${val(V - M.V(s.f, x - d))}$`, C.max]);
