@@ -1,0 +1,28 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('m2-exp-log');
+const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
+const A = MA.range(.2, 4, .1), P = MA.range(-2, 3, .25), KS = MA.range(.5, 5, .5), XS = MA.range(-1, 7, .25);
+/** 別の方法：a^(j/4) を、平方根を2回とった数のかけ算だけで求める（** も log も使わない） */
+const power = (a, p) => { const r = Math.sqrt(Math.sqrt(a)), n = Math.round(Math.abs(p) * 4); let v = 1; for (let i = 0; i < n; i++) v *= r; return p < 0 ? 1 / v : v; };
+/** 別の方法：log_a x を ∫(1/t)dt の比（シンプソンの公式）で求める */
+const area = (x, n = 2000) => { const h = (x - 1) / n; let s = 1 + 1 / x; for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) / (1 + i * h); return s * h / 3; };
+const lg = (a, x) => area(x) / area(a), is1 = a => Math.abs(a - 1) < 1e-9;
+test('a^p がかけ算の繰り返しと一致し、P と Q は y=x に関して対称（全目盛り）', () => { for (const a of A) for (const p of P) {
+  const r = m.pair(a, p), v = power(a, p); near(r.v, v, 1e-9 * Math.max(1, v), `${a}^${p}`);
+  // y=x への対称移動を、方向ベクトル (1,1)/√2 への正射影で計算し直す
+  const d = (p + v) / Math.SQRT2, F = [d / Math.SQRT2, d / Math.SQRT2]; near(r.Q[0], 2 * F[0] - p, 1e-9 * Math.max(1, v), 'Qx'); near(r.Q[1], 2 * F[1] - v, 1e-9 * Math.max(1, v), 'Qy'); near(r.M[0], F[0], 1e-9 * Math.max(1, v), '中点');
+} });
+test('log_a x が面積の比と一致。底1・真数0以下では値なし（全目盛り）', () => { for (const a of A) for (const x of [...XS, ...KS]) { const y = m.log(a, x); if (is1(a) || x <= 0) assert.equal(y, null, `${a} ${x}`); else near(y, lg(a, x), 1e-6 * (1 + Math.abs(y)), `log_${a} ${x}`); } });
+test('Q は対数のグラフの上にある', () => { for (const a of A.filter(a => !is1(a))) for (const p of P) near(m.log(a, m.pair(a, p).v), p, 1e-9, `${a} ${p}`); });
+test('大小と不等式の解が、値を直接くらべた結果と一致（全目盛り・境界 x=k, a=1 を含む）', () => { for (const a of A) for (const k of KS) { const S = m.solve(a, k); if (is1(a)) { assert.equal(S, null); continue; } for (const x of XS) {
+  const c = m.compare(a, x, k); if (x <= 0) { assert.equal(c, null); continue; }
+  const d = lg(a, x) - lg(a, k), e = Math.abs(d) < 1e-6 ? 0 : Math.sign(d); assert.equal(c, e, `a=${a} x=${x} k=${k}`); assert.equal(x > S.lo && (S.hi === null || x < S.hi), e === 1, `解 a=${a} x=${x} k=${k}`);
+} } });
+test('境目：a=1 の両側で向きが反転する', () => { assert.deepEqual([.9, 1, 1.1].map(a => m.kind(a)), [0, 1, 2]); assert.equal(m.compare(.9, 5, 3), -1); assert.equal(m.compare(1.1, 5, 3), 1); assert.equal(m.compare(1, 5, 3), null); });
+test('画面の「大小」と「場合分けの現在地」が計算と一致', () => { for (const a of A) for (const x of XS) { const s = { ...MA.initState(t), view: 'ineq', a, x }, r = t.readout(s)[2][1]; assert.equal(t.cases(s).findIndex(c => c.on), is1(a) ? 1 : a < 1 ? 0 : 2); if (is1(a) || x <= 0) assert.match(r, /比べられない/); else assert.ok(r.includes(x === 3 ? '=' : lg(a, x) > lg(a, 3) ? '>' : '<'), `${a} ${x} ${r}`); } });
+const G = MA.range(-9, 12, .01);
+test('練習1 大小', () => { const o = (b, n) => [['5', lg(b, 5)], ['7', lg(b, 7)], ['n', n]].sort((p, q) => p[1] - q[1]).map(v => v[0]).join(); assert.equal(o(3, 2), '5,7,n'); assert.equal(o(1 / 3, -2), 'n,7,5'); near(lg(3, 9), 2, 1e-6, ''); near(lg(1 / 3, 9), -2, 1e-6, ''); });
+test('練習2 方程式の解は x=3 だけ', () => { const f = x => Math.log2(x - 1) + Math.log2(x + 5) - 4; assert.deepEqual([...G.filter(x => Math.abs(f(x)) < 1e-9)], [3]); let n = 0; const H = G.filter(x => x > 1); for (let i = 1; i < H.length; i++) if (f(H[i - 1]) <= 0 && f(H[i]) > 0) n++; assert.equal(n, 1); assert.equal((-7 - 1) * (-7 + 5), 16); assert.ok(Number.isNaN(f(-7))); });
+test('練習3 底が1より小さい不等式', () => { const L = x => x > 1e-12 ? -Math.log2(x) : NaN; for (const x of G) assert.equal(L(2 * x - 1) > L(x + 4) + 1e-12, x > .5 && x < 5, `x=${x}`); });
+test('練習4 けた数', () => { assert.equal(String(5n ** 40n).length, 28); near(40 * (1 - .3010), 27.96, 1e-9, ''); assert.ok(10n ** 27n < 5n ** 40n && 5n ** 40n < 10n ** 28n); });
+test('練習5 底が文字の不等式', () => { for (const a of [.2, .5, .9, 1.1, 2, 7]) { const L = x => x > 1e-12 ? Math.log(x) / Math.log(a) : NaN; for (const x of G) assert.equal(2 * L(x - 1) < L(7 - x) - 1e-9, a > 1 ? x > 1 && x < 3 : x > 3 && x < 7, `a=${a} x=${x}`); } });
