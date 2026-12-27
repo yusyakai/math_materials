@@ -11,9 +11,7 @@ MA.math['mB-geometric-sum'] = (() => {
   /** 和：r≠1 は (ar^n − a)/(r − 1)、r=1 は na */
   const sum = (a, r, n) => { if (R(r) === 2) return [n * a, 1]; const [p, q] = rest(a, r, n); return red(2 * p, q * (R(r) - 2)); };
   const times = (r, [p, q]) => red(R(r) * p, 2 * q);
-  /** 公比による棒の並び方：0 長くなる / 1 同じ / 2 短くなる / 3 向きが交互 */
-  const type = r => r < 0 ? 3 : r < 1 ? 2 : r === 1 ? 1 : 0;
   /** 図の縮尺：a, ar, …, ar^n を高さ 1 に入れる。up 上側、down 下側の割合 */
   const fit = (a, r, n) => { const v = terms(a, r, n + 1).map(([p, q]) => p / q), hi = Math.max(0, ...v), lo = Math.max(0, ...v.map(x => -x)); return { u: 1 / (hi + lo), up: hi / (hi + lo), down: lo / (hi + lo) }; };
-  return { term, terms, rest, sum, times, type, fit };
+  return { term, terms, rest, sum, times, fit };
 })();

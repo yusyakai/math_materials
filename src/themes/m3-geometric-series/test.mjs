@@ -16,7 +16,7 @@ test('残りは、後ろの項を直接足したものと一致し、全体の r
 test('長方形の角が1直線上に並び、|r|<1 ではその直線と横軸の交点が和', () => { for (const a of as.slice(1)) for (const r of rs) { const B = m.boxes(a, r, 20), P = B.map(b => [b.x0, b.t]), [p, q] = P;
   P.forEach(c => { const cr = (q[0] - p[0]) * (c[1] - p[1]) - (q[1] - p[1]) * (c[0] - p[0]); assert.ok(Math.abs(cr) <= 1e-7 * Math.max(1, Math.abs(c[0]), Math.abs(c[1])), `r=${r}`); });
   B.forEach(b => near(b.x1 - b.x0, b.t, 1e-7, '横の長さ')); if (m.conv(a, r)) near(p[0] - p[1] * (q[0] - p[0]) / (q[1] - p[1]), m.total(a, r), 1e-8, '交点'); } });
-test('解説：調和級数は 2^k 項で 1+k/2 以上', () => { let s = 0, n = 0; for (let k = 0; k <= 16; k++) { while (n < 2 ** k) s += 1 / ++n; assert.ok(s >= 1 + k / 2 - 1e-9); } });
+test('参考：調和級数は 2^k 項で 1+k/2 以上', () => { let s = 0, n = 0; for (let k = 0; k <= 16; k++) { while (n < 2 ** k) s += 1 / ++n; assert.ok(s >= 1 + k / 2 - 1e-9); } });
 test('練習1 和 18/5 と発散', () => { near(-4 / 6, 8 / 3 / -4, 1e-12, '公比'); near(add(6, -2 / 3, 200), 18 / 5, 1e-12, '和'); near(2 / -Math.SQRT2, -Math.SQRT2, 1e-12, '公比'); assert.ok(Math.abs(add(1, -Math.SQRT2, 60)) > 1e8); });
 test('練習2 13/55 の割り算の筆算で 0.2363636…', () => { let r = 13, d = ''; for (let i = 0; i < 13; i++) { r *= 10; d += Math.floor(r / 55); r %= 55; } assert.equal(d, '2363636363636'); });
 test('練習3 収束する x と和', () => { for (const x of MA.range(-1, 5, .05)) { const v = add(x, 3 - x, 3000), w = add(x, 3 - x, 3001), c = Number.isFinite(v) && Math.abs(v - w) < 1e-9; assert.equal(c, x === 0 || (x > 2 && x < 4), `x=${x}`); if (c) near(v, x === 0 ? 0 : x / (x - 2), 1e-8, `x=${x}`); } });

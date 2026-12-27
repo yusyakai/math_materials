@@ -1,9 +1,11 @@
 (() => {
 const { C, num } = MA, M = MA.math['mA-triangle-centers'], { mix, len } = M;
 const S = s => M.make(s.eq ? M.EQ : [s.x, s.y]);
-const N = ['A', 'B', 'C'], rm = t => `\\mathrm{${t}}`, side = v => ['BC', 'CA', 'AB'][v], MID = ['L', 'M', 'N'];
+const N = ['A', 'B', 'C'], rm = t => `\\mathrm{${t}}`, side = v => ['BC', 'CA', 'AB'][v];
 const col = { G: C.main, O: C.min, I: C.max, H: C.sub }, JP = { G: '重心', O: '外心', I: '内心', H: '垂心' }, KEY = { g: 'G', o: 'O', i: 'I', h: 'H' };
 const deg = v => `${num(v, 1)}^\\circ`;
+/** いちばん大きい角 */
+const big = r => { const i = r.ang.indexOf(Math.max(...r.ang)); return [`$\\angle\\mathrm{${N[i]}}$`, r.kind === 'right' ? '$90^\\circ$' : `約 $${deg(r.ang[i])}$`]; };
 /** 中心の場所を言葉で */
 const place = (k, r) => k === 'G' || k === 'I' || r.kind === 'acute' ? '三角形の内部' : r.kind === 'right' ? (k === 'O' ? `斜辺 $${rm(side(r.v))}$ の中点` : `直角の頂点 $${rm(N[r.v])}$`) : k === 'O' ? `三角形の外部（辺 $${rm(side(r.v))}$ の向こう側）` : `三角形の外部（頂点 $${rm(N[r.v])}$ の先）`;
 /** 線分の中ほどに、等しい長さの印を n 本つける */
@@ -14,7 +16,6 @@ function lines(g, r, m) {
   if (m === 'g') {
     [C.main, C.min, C.gold].forEach((c, i) => g.poly([G, ...opp(i)], { fill: c, fop: .13, color: 'none' }));
     P.forEach((p, i) => { g.seg(p, G, { color: C.main, w: 4 }).seg(G, r.mids[i], { color: C.max, w: 4 }); tick(g, opp(i)[0], r.mids[i], i + 1, C.gray); tick(g, r.mids[i], opp(i)[1], i + 1, C.gray); });
-    g.text(...mix(P[0], G, .5), '2', { color: C.main, bold: true, dir: 'e', gap: 7 * g.u, size: 1.1 }).text(...mix(G, r.mids[0], .5), '1', { color: C.max, bold: true, dir: 'e', gap: 7 * g.u, size: 1.1 });
   }
   if (m === 'o') {
     g.circle(O, r.R, { color: C.min, w: 3 });
@@ -22,15 +23,15 @@ function lines(g, r, m) {
     P.forEach(p => g.seg(O, p, { color: C.gold, w: 3.4 }));
   }
   if (m === 'i') {
-    g.circle(I, r.r, { color: C.max, w: 3, fill: C.max, fop: .08 });
-    P.forEach((p, i) => { g.seg(p, r.bis[i], { color: C.max, w: 1.8, dash: true }).seg(p, I, { color: C.max, w: 2.6 }); const [q, t] = opp(i); [[q, I], [I, t]].forEach(([u, w], j) => g.angle(p, u, w, { r: 27 + j * 4, color: [C.accent, C.main, C.min][i], w: 2.6 })); });
-    r.touch.forEach((q, i) => g.seg(I, q, { color: C.gold, w: 3.2 }).angle(q, I, opp(i)[1], { right: true, color: C.gold, r: 17 }));
+    g.circle(I, r.r, { color: C.max, w: 1.8, fill: C.max, fop: .06 });
+    P.forEach((p, i) => { g.seg(p, I, { color: C.max, w: 2.6 }); const [q, t] = opp(i); [[q, I], [I, t]].forEach(([u, w], j) => g.angle(p, u, w, { r: 27 + j * 4, color: [C.accent, C.main, C.min][i], w: 2.6 })); });
+    g.angle(I, r.B, r.C, { r: 34, color: C.sub, w: 5 });
   }
   if (m === 'h') P.forEach((p, i) => { const f = r.feet[i], [q, t] = opp(i), atV = len(p, f) < 1e-9 || P.some(z => len(z, f) < 1e-9), d = M.sub(t, q), n = [f[0] - d[1], f[1] + d[0]];
     if (r.kind === 'obtuse') { const e = len(f, q) < len(f, t) ? q : t; if (i !== r.v) g.seg(e, f, { color: C.gray, w: 2, dash: true }); }
     g.line(f, n, { color: C.sub, w: 1.6, dash: true }).seg(p, f, { color: C.sub, w: 3.6 });
     if (!atV) { const far = len(f, q) > len(f, t) ? q : t; g.angle(f, p, far, { right: true, color: C.sub, r: 20 }); } });
-  if (m === 'all') { g.circle(O, r.R, { color: C.min, w: 1.6, op: .55 }).circle(I, r.r, { color: C.max, w: 1.6, op: .6 }); if (!r.same) g.secret(() => g.line(O, H, { color: C.gold, w: 1.6, dash: true }).seg(O, H, { color: C.gold, w: 5 })); } // 一直線に並ぶことが発問の答え
+  if (m === 'all') { g.circle(O, r.R, { color: C.min, w: 1.6, op: .55 }).circle(I, r.r, { color: C.max, w: 1.6, op: .6 }); if (!r.same) g.secret(() => g.seg(O, H, { color: C.gold, w: 2.4, dash: true })); } // 一直線に並ぶことが問題の答え
 }
 /** 4つの中心の名前。オイラー線の片側に O,G,H、反対側に I。近いときは間をあけて引き出し線でつなぐ */
 function names(g, r) {
@@ -49,7 +50,7 @@ function draw(g, s) {
   g.poly(P, { fill: C.main, fop: m === 'g' ? 0.02 : .07, color: 'none' });
   if (m !== 'g') g.poly(P, { color: C.ink, w: 4 }); lines(g, r, m); if (m === 'g') g.poly(P, { color: C.ink, w: 4 });
   if (r.kind === 'right') g.angle(P[r.v], P[(r.v + 1) % 3], P[(r.v + 2) % 3], { right: true, color: C.accent, r: 28, w: 3 });
-  if (m === 'g') r.mids.forEach((q, i) => { g.pt(...q, { r: 4.5, color: C.gray, ...(i ? { label: MID[i], dir: ['', 'e', 'w'][i] } : {}) }); if (!i) g.text(...q, 'L', { fixed: true, anchor: 'm', dy: g.fs, color: C.gray }); });
+  if (m === 'g') r.mids.forEach((q, i) => { g.pt(...q, { r: 4.5, color: C.gray }); if (!i) g.text(...q, 'L', { fixed: true, anchor: 'm', dy: g.fs, color: C.gray }); });
   P.forEach((p, i) => { const on = showH && r.kind === 'right' && r.v === i; g.pt(...p, { r: i ? 6 : 9.5, color: i ? C.ink : C.accent });
     if (i) { g.text(...p, on ? `${N[i]}=H` : N[i], { fixed: true, anchor: i === 1 ? 'r' : 'l', dx: (i === 1 ? -5 : 5) * g.u, dy: g.fs * .95, color: on ? C.sub : C.ink, bold: true, size: 1.15 }); return; }
     // A の名前は重心と反対の側へ。垂心が A の先に出るときは横へよける
@@ -58,16 +59,24 @@ function draw(g, s) {
   if (m === 'all') { names(g, r); for (const k of ['O', 'G', 'I', 'H']) g.pt(...r[k], { r: r.same ? 8 : 7, color: r.same ? C.accent : col[k] }); }
   else { const k = KEY[m], on = k === 'H' && r.kind === 'right'; g.pt(...r[k], { r: 8.5, color: col[k], ...(on ? {} : { label: `${JP[k]} ${k}`, bold: true, size: 1.1, dir: k === 'O' && r.kind === 'right' ? 's' : 'e' }) }); }
 }
-const cse = (m, k) => { const both = m === 'all', o = both || m === 'o', h = both || m === 'h';
-  if (!o && !h) return `${JP[KEY[m]]}は三角形の内部`;
-  if (k === 'acute') return `${both ? '外心も垂心も' : o ? '外心は' : '垂心は'}三角形の内部`; if (k === 'obtuse') return `${both ? '外心も垂心も' : o ? '外心は' : '垂心は'}三角形の外部`;
-  return [o && '外心は斜辺の中点', h && '垂心は直角の頂点'].filter(Boolean).join('、'); };
+const cse = (m, k) => { const o = m !== 'h', h = m !== 'o';
+  if (k === 'right') return [o && '外心は斜辺の中点', h && '垂心は直角の頂点'].filter(Boolean).join('、');
+  return `${o && h ? '外心も垂心も' : o ? '外心は' : '垂心は'}三角形の${k === 'acute' ? '内部' : '外部'}`; };
+const PROB = {
+  all: '$\\triangle\\mathrm{ABC}$ の重心 $\\mathrm{G}$、外心 $\\mathrm{O}$、内心 $\\mathrm{I}$、垂心 $\\mathrm{H}$ のうち、三角形の外部に出るものはどれか。どんな三角形のときか。',
+  g: '$\\triangle\\mathrm{ABC}$ の重心を $\\mathrm{G}$、直線 $\\mathrm{AG}$ と辺 $\\mathrm{BC}$ の交点を $\\mathrm{L}$ とする。$\\mathrm{AG}:\\mathrm{GL}$ と $\\triangle\\mathrm{GBC}:\\triangle\\mathrm{ABC}$ を求めよ。',
+  o: '$\\triangle\\mathrm{ABC}$ の外心 $\\mathrm{O}$ が、三角形の内部、辺の上、外部にあるのは、それぞれどんな三角形のときか。',
+  i: '$\\triangle\\mathrm{ABC}$ の内心を $\\mathrm{I}$ とする。$\\angle\\mathrm{BIC}$ を $\\angle\\mathrm{A}$ を用いて表せ。',
+  h: '$\\triangle\\mathrm{ABC}$ の垂心 $\\mathrm{H}$ が、三角形の内部、頂点、外部にあるのは、それぞれどんな三角形のときか。'
+};
 MA.define({
   id: 'mA-triangle-centers', subject: 'A', unit: '図形の性質',
   title: '三角形の重心・外心・内心・垂心',
   lead: '頂点 $\\mathrm{A}$ を動かして、4つの中心のうち<b>三角形の外へ出ていくもの</b>と、その境目を見つけよう。',
+  problem: s => PROB[s.mode],
+  vary: '頂点 $\\mathrm{A}$ の位置（$\\mathrm{B}$、$\\mathrm{C}$ は動かない）',
   params: [
-    { key: 'mode', type: 'choice', label: '見る中心', init: 'all', options: [['g', '重心'], ['o', '外心'], ['i', '内心'], ['h', '垂心'], ['all', '4つ全部']] },
+    { key: 'mode', type: 'choice', pick: true, label: '中心', init: 'all', options: [['g', '重心'], ['o', '外心'], ['i', '内心'], ['h', '垂心'], ['all', '4つ']] },
     { key: 'x', label: '$\\mathrm{A}$ の左右', name: 'Aの左右', min: -6, max: 6, step: .5, init: -3, marks: [[-5, 'Bの上'], [0, '中央'], [5, 'Cの上']], when: s => !s.eq },
     { key: 'y', label: '$\\mathrm{A}$ の高さ', name: 'Aの高さ', min: 3, max: 9, step: .5, init: 5, marks: [3, 4, 5, 9], when: s => !s.eq },
     { key: 'eq', type: 'toggle', label: '正三角形にする', init: false },
@@ -76,37 +85,18 @@ MA.define({
   plots: [{ ratio: .98, view: { x: [-6.9, 6.9], y: [-5.15, 9.85], equal: true, pad: [8, 6, 8, 6] }, draw,
     handles: s => { const { A } = S(s); return [{ x: A[0], y: A[1], name: '頂点A', move: (x, y) => ({ x, y, eq: false }) }]; } }],
   thumb: { mode: 'o', x: -3, y: 7 },
-  formula: s => { const r = S(s);
-    if (s.mode === 'g') return '$\\mathrm{AG}:\\mathrm{GL}=\\mathrm{BG}:\\mathrm{GM}=\\mathrm{CG}:\\mathrm{GN}=2:1$';
-    if (s.mode === 'o') return `$\\mathrm{OA}=\\mathrm{OB}=\\mathrm{OC}=${num(r.R)}$`;
-    if (s.mode === 'i') return `$S=\\dfrac12 r(a+b+c)$`;
-    if (s.mode === 'h') return `$${N.map((v, i) => r.kind === 'right' && r.v === i ? '' : `${rm(v + 'H')}\\perp${rm(side(i))}`).filter(Boolean).join(',\\ ')}$`;
-    return r.same ? '4つの中心がすべて一致' : `$\\mathrm{OG}:\\mathrm{GH}=${num(len(r.O, r.G))}:${num(len(r.G, r.H))}=1:2$`; },
-  readout: s => { const r = S(s), m = s.mode, w = ['$\\angle\\mathrm{A},\\ \\angle\\mathrm{B},\\ \\angle\\mathrm{C}$（四捨五入）', `$${r.ang.map(deg).join(',\\ ')}$`, C.accent];
-    if (m === 'all') return [w, ...['G', 'I', 'O', 'H'].map(k => [`${JP[k]} $\\mathrm{${k}}$`, place(k, r), col[k]])];
-    const k = KEY[m], o = [w, [`${JP[k]}の場所`, place(k, r), col[k]]];
-    if (m === 'g') o.push(['$\\mathrm{AG},\\ \\mathrm{GL}$', `$${num(len(r.A, r.G))},\\ ${num(len(r.G, r.mids[0]))}$`, C.main], ['$\\triangle\\mathrm{GBC},\\ \\triangle\\mathrm{GCA},\\ \\triangle\\mathrm{GAB}$', `どれも $${num(r.S / 3)}$（全体 $${num(r.S)}$ の $\\frac13$）`, C.gold]);
-    if (m === 'o') o.push(['外接円の半径 $R$', `$${num(r.R)}$`, C.gold], ['$\\angle\\mathrm{A}$ に対する弧 $\\mathrm{BC}$ の中心角', `$${deg(2 * r.ang[0])}$（$\\angle\\mathrm{A}$ の2倍、四捨五入）`, C.min]);
-    if (m === 'i') o.push(['内接円の半径 $r$', `$${num(r.r)}$`, C.gold], ['面積 $S$ と3辺の和', `$S=${num(r.S)},\\ a+b+c=${num(2 * r.s)}$`, C.gray], ['$\\angle\\mathrm{BIC}$', `$${deg(90 + r.ang[0] / 2)}$（$90^\\circ+\\frac12\\angle\\mathrm{A}$、四捨五入）`, C.max]);
-    if (m === 'h') o.push(['$\\angle\\mathrm{BHC}$', r.kind === 'right' && r.v > 0 ? `決まらない（$\\mathrm{H}$ が $\\mathrm{${N[r.v]}}$ に重なる）` : `$${deg(M.ang(r.H, r.B, r.C))}$`, C.sub]);
-    return o; },
-  cases: s => { const r = S(s); return [['acute', '鋭角三角形'], ['right', '直角三角形'], ['obtuse', '鈍角三角形']].map(([k, t]) => ({ when: t, then: cse(s.mode, k), on: r.kind === k })); },
-  questions: [
-    { q: '頂点 $\\mathrm{A}$ をまっすぐ下げて $\\angle\\mathrm{A}$ を大きくしていく。4つの中心のうち、三角形の外へ出るものはどれだろう。「結果をかくす」を押し、動かす前に予想して、理由も考えよう。', set: { mode: 'all', x: -3, y: 7, eq: false, r: false },
-      a: '外へ出るのは<b>外心と垂心</b>。重心を決める中線と、内心を決める角の二等分線は、頂点から向かいの辺までがいつも三角形の中にあるので、交点も中にある。一方、辺の垂直二等分線や、頂点から下ろした垂線は、三角形の外で交わることがある。', show: { mode: 'all', x: -3, y: 3, eq: false, r: false } },
-    { q: '外心がちょうど辺 $\\mathrm{BC}$ の上に乗るとき、$\\angle\\mathrm{A}$ は何度だろう。そうなる $\\mathrm{A}$ をいくつか見つけると、どんな線の上に並ぶだろう。', set: { mode: 'o', x: -3, y: 7, eq: false, r: false },
-      a: '$\\angle\\mathrm{A}=90^\\circ$。外心が $\\mathrm{BC}$ 上にあると $\\mathrm{OA}=\\mathrm{OB}=\\mathrm{OC}$ から $\\mathrm{BC}$ は外接円の直径になる。よって $\\mathrm{A}$ は<b>$\\mathrm{BC}$ を直径とする円</b>の上に並ぶ（左右 $\\pm3$ で高さ $4$、中央で高さ $5$ など）。円の内側なら $\\angle\\mathrm{A}$ は鈍角。$\\mathrm{B},\\mathrm{C}$ を通る縦の線は、$\\angle\\mathrm{B}$ や $\\angle\\mathrm{C}$ が直角になる所。', show: { mode: 'all', x: -3, y: 4, eq: false, r: true } },
-    { q: '「結果をかくす」を押し（図の太い線も消える）、「4つ全部」で $\\mathrm{A}$ をいろいろ動かそう。$\\mathrm{O}$、$\\mathrm{G}$、$\\mathrm{H}$ の並び方に、いつも変わらないことが2つある。何だろう。', set: { mode: 'all', x: 4, y: 7, eq: false, r: false },
-      a: '3点は<b>一直線上</b>に並び、$\\mathrm{OG}:\\mathrm{GH}=1:2$（この直線をオイラー線という）。鈍角三角形で $\\mathrm{O}$ と $\\mathrm{H}$ が外へ出ても成り立つ。内心 $\\mathrm{I}$ は、ふつうはこの直線の上にない。', show: { mode: 'all', x: -2, y: 3, eq: false, r: false } },
-    { q: '4つの中心のうち2つがぴったり重なるのは、どんな三角形のときだろう。二等辺三角形では足りないだろうか。', set: { mode: 'all', x: 0, y: 7, eq: false, r: false },
-      a: '<b>正三角形</b>のときだけで、このとき4つとも重なる。$\\mathrm{AB}=\\mathrm{AC}$ の二等辺三角形では、$\\mathrm{A}$ からの中線・垂線・二等分線と $\\mathrm{BC}$ の垂直二等分線が1本に重なるので、4点は対称軸の上に並ぶ。しかし、ほかの頂点からの線は重ならないので、正三角形でなければ4点は別々の位置にある。', show: { mode: 'all', eq: true, r: false } }
+  readout: s => { const r = S(s), m = s.mode, rt = r.kind === 'right' && !r.v;
+    if (m === 'g') return [['$\\mathrm{AG}:\\mathrm{GL}$', '$2:1$', C.main], ['$\\triangle\\mathrm{GBC}:\\triangle\\mathrm{ABC}$', '$1:3$', C.gold]];
+    if (m === 'i') return [['$\\angle\\mathrm{A}$', rt ? '$90^\\circ$' : `約 $${deg(r.ang[0])}$`, C.accent], ['$\\angle\\mathrm{BIC}$', `$90^\\circ+\\frac12\\angle\\mathrm{A}$（${rt ? '' : '約 '}$${deg(90 + r.ang[0] / 2)}$）`, C.sub]];
+    if (m === 'all') return [['重心・内心', '三角形の内部', C.main], ...['O', 'H'].map(k => [`${JP[k]} $\\mathrm{${k}}$`, place(k, r), col[k]])];
+    const k = KEY[m], b = big(r); return [[`最大の角 ${b[0]}`, b[1], C.accent], [`${JP[k]} $\\mathrm{${k}}$`, place(k, r), col[k]]]; },
+  cases: s => { if (s.mode === 'g' || s.mode === 'i') return { groups: [] }; const r = S(s); return { groups: [{ title: 'どんな三角形か（現在地）', items: [['acute', '鋭角三角形'], ['right', '直角三角形'], ['obtuse', '鈍角三角形']].map(([k, t]) => ({ when: t, then: cse(s.mode, k), on: r.kind === k })) }] }; },
+  points: [
+    '重心：中線の交点（中線を $2:1$ に分ける）。垂心：頂点から対辺に下ろした垂線の交点。',
+    '外心：辺の垂直二等分線の交点（3頂点から等距離）。内心：角の二等分線の交点（3辺から等距離）。',
+    '重心と内心はいつも内部。外心と垂心は、鋭角三角形で内部、鈍角三角形で外部。',
+    '直角三角形では、外心は斜辺の中点、垂心は直角の頂点。'
   ],
-  explain: `<h3>4つの中心は「何が等しい点か」で覚える</h3>
-<table><tr><th>中心</th><th>決める3本の線</th><th>性質</th></tr><tr><td>重心 $\\mathrm{G}$</td><td>中線</td><td>中線を $2:1$ に分ける</td></tr><tr><td>外心 $\\mathrm{O}$</td><td>辺の垂直二等分線</td><td>3<b>頂点</b>までの距離が等しい（外接円）</td></tr><tr><td>内心 $\\mathrm{I}$</td><td>角の二等分線</td><td>3<b>辺</b>までの距離が等しい（内接円）</td></tr><tr><td>垂心 $\\mathrm{H}$</td><td>頂点から対辺への垂線</td><td>3本の垂線の交点</td></tr></table>
-<h3>外へ出る境目が直角になるわけ</h3><p>$\\angle\\mathrm{A}=90^\\circ$ のとき $\\mathrm{BC}$ は外接円の直径なので、外心は斜辺 $\\mathrm{BC}$ の中点。また、$\\mathrm{AB}$ と $\\mathrm{AC}$ がそのまま垂線になるので、垂心は $\\mathrm{A}$。$\\angle\\mathrm{A}$ が鈍角になると、外心は辺 $\\mathrm{BC}$ の向こう側へ、垂心は頂点 $\\mathrm{A}$ の先へ出る。</p>
-<h3>角と面積の関係</h3><ul><li>鋭角三角形では $\\angle\\mathrm{BOC}=2\\angle\\mathrm{A}$（中心角は円周角の2倍）。</li><li>$\\angle\\mathrm{BIC}=180^\\circ-\\dfrac{\\angle\\mathrm{B}+\\angle\\mathrm{C}}2=90^\\circ+\\dfrac{\\angle\\mathrm{A}}2$。</li><li>三角形を $\\mathrm{I}$ で3つに分けると、高さはどれも $r$。3辺の長さを $a,b,c$ とすると $S=\\dfrac12r(a+b+c)$。</li></ul>
-<h3>$\\mathrm{O},\\mathrm{G},\\mathrm{H}$ が一直線に並ぶわけ</h3><p>$\\mathrm{BC}$ の中点を $\\mathrm{L}$ とすると、$\\mathrm{AH}$ と $\\mathrm{OL}$ はどちらも $\\mathrm{BC}$ に垂直で平行、しかも $\\mathrm{AH}=2\\mathrm{OL}$ となる（外接円の直径 $\\mathrm{CD}$ をとると、$\\mathrm{DB}\\perp\\mathrm{BC}$、$\\mathrm{DA}\\perp\\mathrm{AC}$ から四角形 $\\mathrm{AHBD}$ は平行四辺形で、中点連結定理より $\\mathrm{AH}=\\mathrm{DB}=2\\mathrm{OL}$）。$\\mathrm{AG}:\\mathrm{GL}=2:1$ と合わせると、$\\triangle\\mathrm{GAH}$ と $\\triangle\\mathrm{GLO}$ は相似で相似比は $2:1$。よって $\\mathrm{G}$ は線分 $\\mathrm{OH}$ の上にあり、$\\mathrm{OG}:\\mathrm{GH}=1:2$（正三角形では3点が一致し、$\\angle\\mathrm{A}=90^\\circ$ のときは $\\mathrm{H}=\\mathrm{A}$、$\\mathrm{O}=\\mathrm{L}$ となって中線 $\\mathrm{AL}$ そのもの）。</p>
-<h3>つまずきやすい所</h3><ul><li>外心は「頂点から等距離」、内心は「辺から等距離」。二等分するのが<b>辺</b>か<b>角</b>かを取りちがえない。</li><li>$2:1$ に分けるのは重心だけ。頂点の側が $2$。</li><li>垂心は辺の<b>延長</b>に下ろした垂線で決まることがある。鈍角三角形では辺を延ばしてかく。</li></ul>`,
   exercises: [
     { level: '基本', q: '面積が $54$ の三角形 $\\mathrm{ABC}$ で、辺 $\\mathrm{BC}$ の中点を $\\mathrm{L}$、重心を $\\mathrm{G}$ とする。$\\mathrm{AL}=12$ のとき、$\\mathrm{AG}$ の長さと、$\\triangle\\mathrm{GBC}$、$\\triangle\\mathrm{ABG}$ の面積を求めよ。', hint: '$\\mathrm{AG}:\\mathrm{GL}=2:1$。高さが同じ三角形の面積の比は、底辺の比。',
       a: '$\\mathrm{AG}=12\\times\\dfrac23=8$。<br>$\\triangle\\mathrm{GBC}:\\triangle\\mathrm{ABC}=\\mathrm{GL}:\\mathrm{AL}=1:3$ より $\\triangle\\mathrm{GBC}=18$。<br>$\\triangle\\mathrm{ABL}=27$、$\\triangle\\mathrm{ABG}:\\triangle\\mathrm{ABL}=2:3$ より $\\triangle\\mathrm{ABG}=18$。' },

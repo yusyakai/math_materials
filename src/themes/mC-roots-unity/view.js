@@ -17,26 +17,25 @@ const lim = R => R <= 1.1 ? 1.7 : R <= 1.33 ? 2.1 : R <= 1.6 ? 2.35 : R <= 2.1 ?
 
 function drawOne(g, s) {
   const { n, z, deg } = S(s), P = M.path(n, s.k, s.m), a = 360 * s.k / n, now = P[s.m];
-  g.grid({ step: [.5, .5] }).axes({ xticks: false, yticks: false }).circle(O, 1, { color: C.gray, w: 1.8 });
+  g.axes({ xticks: false, yticks: false }).circle(O, 1, { color: C.gray, w: 1.8 });
   if (n > 2) g.poly(z, { fill: C.main, fop: .07, color: C.main, w: 2, dash: true });
   if (s.sum) z.forEach(q => g.arrow(O, inner(O, q, g, 6), { color: C.sub, w: 2, op: .65 }));
   for (let i = 1; i <= s.m; i++) if (P[i] !== P[i - 1]) g.arrow(z[P[i - 1]], inner(z[P[i - 1]], z[P[i]], g, i === s.m ? 9 : 7), { color: C.max, w: i === s.m ? 5 : 3.2, op: i === s.m ? 1 : .7, head: i === s.m ? 4.6 : 5.4 });
-  if (s.m && s.k) { const p = P[s.m - 1]; g.seg(O, z[p], { color: C.accent, w: 1.8, dash: true }).seg(O, z[now], { color: C.accent, w: 1.8 }); spin(g, .27, deg[p], a, num(a, 1) + '°', C.accent); }
-  const last = {}; P.forEach((j, i) => { if (i) last[j] = i; });
-  z.forEach((q, j) => { const on = j in last, t = (j ? `z_{${j}}` : '1') + (on ? `=z${last[j] > 1 ? `^{${last[j]}}` : ''}` : j === s.k && j ? '=z' : ''), c = on || !j ? C.max : j === s.k ? C.main : C.gray;
+  if (s.m && s.k) { const p = P[s.m - 1]; g.seg(O, z[p], { color: C.accent, w: 1.8, dash: true }).seg(O, z[now], { color: C.accent, w: 1.8 }); spin(g, .27, deg[p], a, `arg z_{${s.k}}`, C.accent); }
+  const seen = new Set(s.m ? P.slice(1) : []);
+  z.forEach((q, j) => { const on = seen.has(j), t = (j ? `z_{${j}}` : '1') + (s.m > 1 && j === now ? `=z^{${s.m}}` : j === s.k && j ? '=z' : ''), c = on || !j ? C.max : j === s.k ? C.main : C.gray;
     g.pt(q[0], q[1], { color: c, r: j === now ? 9.5 : 6.5, open: !on && j > 0 }); name(g, q, deg[j], t, { color: c, size: j === now || !j ? 1.12 : 1 }); });
 }
 function drawAlpha(g, s) {
-  const { n, z, deg, R } = S(s), L = lim(R), st = L > 3.5 ? 2 : 1, t = MA.range(-4, 4, st).filter(v => v && Math.abs(v) < L), far = s.r > L * .93, A = M.polar(far ? L * .93 : s.r, s.th);
-  g.grid({ step: [1, 1] }).axes({ xticks: t.map(v => [v, num(v)]), yticks: t.map(v => [v, (Math.abs(v) === 1 ? (v < 0 ? '-' : '') : v) + 'i']) });
-  if (R > 1.02) g.circle(O, 1, { color: C.light, w: 1.8, dash: true });
+  const { n, z, deg, R } = S(s), L = lim(R), far = s.r > L * .93, A = M.polar(far ? L * .93 : s.r, s.th);
+  g.axes({ xticks: false, yticks: false });
   g.circle(O, R, { color: C.gray, w: 1.8 });
   if (n > 2) g.poly(z, { fill: C.main, fop: .1, color: C.main, w: 3.4 }); else g.seg(z[0], z[1], { color: C.main, w: 3.4 });
   if (s.sum) z.forEach(q => g.arrow(O, inner(O, q, g, 6), { color: C.sub, w: 2, op: .65 }));
   g.arrow(O, A, { color: C.gold, w: 2.6, dash: true });
   if (far) g.text(A[0], A[1], 'α の向き', { color: C.gold, bold: true }); else g.pt(A[0], A[1], { color: C.gold, r: 6, label: 'α', bold: true });
   g.seg(O, z[0], { color: C.accent, w: 3 }); if (s.k) g.seg(O, z[s.k], { color: C.max, w: 4.5 });
-  if (s.th) { spin(g, R * .3, 0, s.th, 'arg α', C.gold); spin(g, R * .56, 0, s.th / n, 'arg α÷' + n, C.accent); }
+  if (s.th) { spin(g, R * .3, 0, s.th, 'arg α', C.gold); spin(g, R * .56, 0, s.th / n, 'arg α÷n', C.accent); }
   if (s.k) g.arc(O, R, rad(deg[0]), rad(deg[s.k]), { color: C.max, w: 5.5 });
   z.forEach((q, j) => { const on = j === s.k, c = on ? C.max : j ? C.main : C.accent; g.pt(q[0], q[1], { color: c, r: on ? 10 : 7 }); name(g, q, deg[j], `z_{${j}}`, { color: c, size: on ? 1.2 : 1, gap: 1.1 }); });
 }
@@ -44,7 +43,6 @@ function drawAlpha(g, s) {
 const box = s => { const p = M.chain(S(s).z), f = i => { const v = p.map(q => q[i]), a = Math.min(...v), b = Math.max(...v); return [(a + b) / 2, (b - a) / 2]; }; return { p, x: f(0), y: f(1) }; };
 function drawSum(g, s) {
   const { z } = S(s), { p } = box(s), n = s.n, cs = [C.max, C.main, C.min], sh = n === 2 ? 9 * g.u / g.kx : 0;
-  g.grid({ step: [1, 1] });
   z.forEach((v, j) => { const h = Math.hypot(...v), d = [-v[1] / h * sh, v[0] / h * sh], a = [p[j][0] + d[0], p[j][1] + d[1]], b = [p[j + 1][0] + d[0], p[j + 1][1] + d[1]], c = j === n - 1 && n % 3 === 1 ? C.sub : cs[j % 3];
     g.arrow(a, b, { color: c, w: 4 }); g.text((a[0] + b[0]) / 2 + v[1] / h * 12 * g.u / g.kx * (n === 2 ? -1 : 1), (a[1] + b[1]) / 2 - v[0] / h * 12 * g.u / g.kx * (n === 2 ? -1 : 1), `z_{${j}}`, { fixed: true, color: c, bold: true }); });
   g.pt(0, 0, { color: C.ink, r: 7 }); g.text(0, 0, '0', { bold: true, dir: 's' });
@@ -53,8 +51,11 @@ MA.define({
   id: 'mC-roots-unity', subject: 'C', unit: '複素数平面',
   title: '1 の n 乗根と正多角形',
   lead: '$z^n=1$ の解を1つ選んで<b>くり返しかけ</b>、いつ $1$ に戻るかを調べよう。',
+  problem: s => isA(s) ? '$n$ は $2$ 以上の整数、$\\alpha$ は $0$ でない複素数とする。方程式 $z^n=\\alpha$ を解け。'
+    : '$z^n=1\\ (n\\geqq 2)$ の解を、偏角の小さい順に $z_0(=1),$ $z_1,$ $\\cdots,$ $z_{n-1}$ とする。$z=z_k$ のとき、$z^m=1$ となる最小の自然数 $m$ を求めよ。',
+  vary: s => isA(s) ? '$n$（$2$〜$12$）、解の番号 $k$、$|\\alpha|$（$1$〜$16$）、$\\arg\\alpha$（$0^\\circ$〜$360^\\circ$）' : '$n$（$2$〜$12$）、解の番号 $k$、かけた回数 $m$',
   params: [
-    { key: 'mode', type: 'choice', label: '方程式', init: 'one', options: [['one', '$z^n=1$'], ['alpha', '$z^n=\\alpha$']] },
+    { key: 'mode', type: 'choice', pick: true, label: '方程式', init: 'one', options: [['one', '$z^n=1$'], ['alpha', '$z^n=\\alpha$']] },
     { key: 'n', label: '$n$', name: 'n', min: 2, max: 12, step: 1, init: 8, marks: [3, 4, 6, 8, 12] },
     { key: 'k', label: '解の番号 $k$', name: 'k', min: 0, max: 11, step: 1, init: 3, marks: [0, 3, 6, 9] },
     { key: 'm', label: 'かけた回数 $m$', name: 'かけた回数', min: 0, max: 12, step: 1, init: 3, marks: [0, 4, 8, 12], when: s => !isA(s) },
@@ -70,42 +71,25 @@ MA.define({
       handles: s => { const o = S(s), q = o.z[s.k]; return [{ x: q[0], y: q[1], name: '解の番号', move: (x, y, t) => ({ k: M.nearest(x, y, t.n, isA(t) ? t.th : 0) }) }]; } },
     { ratio: .7, when: s => s.sum, title: '$z_0+z_1+\\cdots$ を順につなぐ', view: s => { const b = box(s), R = S(s).R, w = Math.max(b.x[1], R * .6) + R * .32, h = Math.max(b.y[1], R * .5) + R * .32; return { x: [b.x[0] - w, b.x[0] + w], y: [b.y[0] - h, b.y[0] + h], equal: true }; }, draw: drawSum }
   ],
-  formula: s => isA(s) ? `$z^{${s.n}}=\\alpha,\\ \\ \\alpha${val(s.r ** 2, s.th, M.polar(s.r, s.th))}$` : `$z^{${s.n}}=1,\\ \\ z=z_{${s.k}}=${trig(360 * s.k / s.n)}$`,
   readout: s => {
     const o = S(s), d = o.deg[s.k], v = `$z_{${s.k}}${val(o.R ** 2, d, o.z[s.k])}$`;
-    if (isA(s)) { const R = MA.round(o.R, 3), q = Math.round(o.R ** 2), ex = Math.abs(o.R ** 2 - q) < 1e-7; return [
-      ['半径', `$\\sqrt[${s.n}]{${s.r}}${ex ? '=' + MA.sqrtTex(q) : '\\fallingdotseq ' + num(R, 3)}$`, C.gray],
-      ['$z_0$ の偏角', `$${s.th}${DEG}\\div${s.n}${degEq(o.deg[0])}${ang(o.deg[0])}$`, C.accent],
-      [`$z_{${s.k}}$ の偏角`, `$(${s.th}${DEG}+360${DEG}\\times${s.k})\\div${s.n}${degEq(d)}${ang(d)}$`, C.max],
-      ['選んだ解', v, C.max], ['実数の解', ['なし（実軸の上に頂点がない）', '$1$ 個', '$2$ 個'][M.reals(s.n, s.th)], C.main]]; }
-    const t = s.k * s.m, turn = Math.floor(t / s.n), rest = 360 * (t % s.n) / s.n;
-    return [['選んだ解', v, C.main], ['1回の回転', `$360${DEG}\\times${s.k}\\div${s.n}${degEq(d)}${ang(d)}$`, C.accent],
-      [`$${s.m}$ 回かけた点`, `$z^{${s.m}}=${t % s.n ? `z_{${t % s.n}}` : '1'}$`, C.max],
-      ['回った角の合計', `$${ang(360 * t / s.n)}$${turn ? `（$${turn}$ 周${rest ? `と $${ang(rest)}$` : 'ちょうど'}）` : ''}`, C.accent]];
+    if (isA(s)) { const q = Math.round(o.R ** 2), ex = Math.abs(o.R ** 2 - q) < 1e-7, R = ex ? MA.sqrtTex(q) : `\\sqrt[${s.n}]{${s.r}}`; return [
+      ['いまの $\\alpha$', `$\\alpha${val(s.r ** 2, s.th, M.polar(s.r, s.th))}$`, C.gold],
+      [`$z_{${s.k}}$ の極形式`, `$${R === '1' ? trig(d) : `${R}\\,(${trig(d)})`}$`, C.max], ['選んだ解', v, C.max]]; }
+    const t = s.k * s.m % s.n;
+    return [['選んだ解', v, C.main], [`いまの $z^{${s.m}}$`, `$${t ? `z_{${t}}` : '1'}$`, C.max], ['初めて $1$ に戻る', `$m=${M.order(s.n, s.k)}$`, C.accent]];
   },
   cases: s => {
-    const { n, k } = s;
     if (isA(s)) return { groups: [] };
-    const d = M.gcd(n, k), p = M.order(n, k), i = !k ? 2 : d === 1 ? 0 : 1;
-    return { groups: [{ title: `$k$ と $n$ の最大公約数で分ける（いまは $${d}$）`, items: [['$1$（互いに素）', i ? '全部の頂点を通って $1$ に戻る' : `$${n}$ 回目に初めて $1$。全部の頂点を通る`], ['$2$ 以上（$k\\neq0$）', i === 1 ? `$${n}\\div${d}=${p}$ 回目に初めて $1$。通る頂点は $${p}$ 個` : '一部の頂点だけを通って $1$ に戻る'], ['$k=0$', '$z=1$ なので動かない']].map(([when, then], j) => ({ when, then, on: j === i })) }] };
+    const d = M.gcd(s.n, s.k);
+    return { groups: [{ title: '$k$ と $n$ の最大公約数を $d$ とする', items: [{ when: '$d=1$', then: '$m=n$。全部の頂点を通る', on: d === 1 }, { when: '$d\\geqq 2$', then: '$m=n\\div d$。一部の頂点だけを通る', on: d > 1 }] }] };
   },
-  questions: [
-    { q: '$n=8$ で $z=z_3$ を選び、$1$ に $z$ を何回もかけていく。初めて $1$ に戻るまでに、<b>通らない頂点</b>はあるだろうか。「結果をかくす」を押してから、続きを頭の中でかいて予想しよう。', set: { mode: 'one', n: 8, k: 3, m: 2, sum: false },
-      a: 'ない。8個すべてを1回ずつ通り、8回目に初めて $1$ に戻る。$m$ 回で回った角は $135^\\circ\\times m=360^\\circ\\times\\dfrac{3m}{8}$。これが何周かちょうどになるのは $3m$ が $8$ の倍数のときで、最小の $m$ は $8$。このとき、ちょうど3周している。', show: { mode: 'one', n: 8, k: 3, m: 8, sum: false } },
-    { q: '$n=12$ で、くり返しかけると<b>全部の頂点</b>を通る $k$ は、$1$ のほかにどれだろう。「結果をかくす」を押し、先に全部挙げてから確かめ、そうなる $k$ とならない $k$ のちがいを説明しよう。', set: { mode: 'one', n: 12, k: 1, m: 12, sum: false },
-      a: '$k=5,\\ 7,\\ 11$。$12$ と互いに素な番号である。$k$ と $12$ に公約数 $d\\geqq2$ があると、$\\dfrac{12}{d}$ 回で $\\dfrac{k}{d}$ 周（整数）になり、途中で $1$ に戻ってしまう。例えば $k=8$ は $d=4$ なので、3回で戻って正三角形になる。', show: { mode: 'one', n: 12, k: 8, m: 3, sum: false } },
-    { q: '$z^5=1$ の5つの解をぜんぶたすと、いくつになるだろう。$\\cos72^\\circ$ などの値を使わずに、図の形だけから説明しよう。', set: { mode: 'one', n: 5, k: 1, m: 0, sum: false },
-      a: '$0$。5つの矢印を順につなぐと、向きが $72^\\circ$ ずつ変わる同じ長さの矢印なので、正五角形を1周して出発点に戻る。<br>別の見方：正五角形を $72^\\circ$ 回しても頂点全体は同じ。だから和 $S$ は $z_1S=S$ をみたし、$z_1\\neq1$ より $S=0$。', show: { mode: 'one', n: 5, k: 1, m: 0, sum: true } },
-    { q: '$z^3=\\alpha$ で、$\\alpha$ の偏角を $0^\\circ$ から $360^\\circ$ まで1周させる。その間に、解がつくる正三角形は<b>何度回る</b>だろう。1周後の三角形は、はじめの三角形とどんな関係だろうか。', set: { mode: 'alpha', n: 3, r: 8, th: 0, k: 0, sum: false },
-      a: '$120^\\circ$。解の偏角は $\\arg\\alpha$ の $\\dfrac13$ なので、$\\alpha$ が1周しても三角形は $\\dfrac13$ 周しか回らない。1周すると $\\alpha$ はもとの数に戻り、三角形も頂点が1つずつずれて<b>ぴったり重なる</b>。解が3つあるのは、この「$120^\\circ$ ずれた3つの向き」がどれも3倍すると同じ向きになるから。', show: { mode: 'alpha', n: 3, r: 8, th: 360, k: 0, sum: false } }
+  points: [
+    '$z^n=1$ の解：$z_k=\\cos\\dfrac{360^\\circ k}{n}+i\\sin\\dfrac{360^\\circ k}{n}$。単位円を $n$ 等分する点。',
+    '$k$ と $n$ の最大公約数を $d$ とすると、$z_k$ は $n\\div d$ 回かけて初めて $1$ に戻る。',
+    '$z^n=\\alpha$ の解：$|z|=\\sqrt[n]{|\\alpha|}$、偏角 $\\dfrac{\\arg\\alpha+360^\\circ k}{n}$（$k=0,\\ 1,\\ \\cdots,\\ n-1$）。',
+    '$z^n=1$ の解の和は $0$（$n\\geqq 2$）。'
   ],
-  explain: `<h3>「$n$ 回かけて $1$」を回転で読む</h3><p>$z^n=1$ なら $|z|^n=1$ なので $|z|=1$。解はすべて単位円の上にある。$z=\\cos\\theta+i\\sin\\theta$ とおくと、ド・モアブルの定理から $z^n=\\cos n\\theta+i\\sin n\\theta$。これが $1$ になるのは、$n$ 回の回転がちょうど何周かになるとき、つまり $n\\theta=360^\\circ\\times k$ のとき。</p>
-<p>$$z_k=\\cos\\frac{360^\\circ\\times k}{n}+i\\sin\\frac{360^\\circ\\times k}{n}\\quad(k=0,1,\\dots,n-1)$$</p><p>偏角が $\\dfrac{360^\\circ}{n}$ ずつ増えるので、$1$ を頂点の1つとする<b>正 $n$ 角形</b>になる（$n\\geqq3$）。弧度法では $\\dfrac{2\\pi k}{n}$。</p>
-<h3>何回目に初めて $1$ に戻るか</h3><p>$k$ と $n$ の最大公約数を $d$ とすると、$\\dfrac nd$ 回目。$d=1$ なら全部の頂点を通り、$k=1,\\ n-1$ で正 $n$ 角形、そのほかで星形になる。</p>
-<h3>$z^n=\\alpha$ の解き方</h3><ol><li>$\\alpha$ を極形式にする：$\\alpha=r(\\cos\\varphi+i\\sin\\varphi)$</li><li>大きさ：$|z|^n=r$ から $|z|=\\sqrt[n]{r}$（円の半径）</li><li>偏角：$n\\theta=\\varphi+360^\\circ\\times k$ から $\\theta=\\dfrac{\\varphi}{n}+\\dfrac{360^\\circ}{n}\\times k$</li></ol>
-<p>最初の頂点の偏角が $\\dfrac{\\varphi}{n}$、あとは $\\dfrac{360^\\circ}{n}$ ずつ回す。例：$z^3=8i$ は半径 $2$、偏角 $30^\\circ,150^\\circ,270^\\circ$ で、$z=\\sqrt3+i,\\ -\\sqrt3+i,\\ -2i$。</p>
-<h3>解の和は $0$</h3><p>$z^n-1=(z-1)(z^{n-1}+\\cdots+z+1)$ なので、$1$ でない解はどれも $1+z+z^2+\\cdots+z^{n-1}=0$ をみたす。図では、矢印が正 $n$ 角形を1周して閉じることにあたる。</p>
-<h3>つまずきやすい所</h3><ul><li>$360^\\circ\\times k$ を<b>たす前に</b> $n$ でわると、解が1つしか出ない。たしてから全体を $n$ でわる。</li><li>半径は $r\\div n$ ではなく $\\sqrt[n]{r}$。</li><li>$\\alpha=-16$ の偏角は $180^\\circ$。負の数も「大きさ $16$、向き $180^\\circ$」とみる。</li><li>$1$ が解になるのは $\\alpha=1$ のときだけ。$\\alpha$ が実数でなければ、正多角形は実軸の上に頂点をもたない。</li></ul>`,
   exercises: [
     { level: '基本', q: '$w=\\cos50^\\circ+i\\sin50^\\circ$ とする。$w^m=1$ となる最小の自然数 $m$ を求めよ。', hint: '$50^\\circ\\times m$ が $360^\\circ$ の倍数になればよい。',
       a: '$50m$ が $360$ の倍数、つまり $5m$ が $36$ の倍数。$5$ と $36$ は互いに素なので、最小の $m$ は $36$（5周して戻る）。' },

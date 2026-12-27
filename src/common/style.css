@@ -77,9 +77,8 @@ summary{cursor:pointer;display:inline-block;background:#eef2ff;border:1.5px soli
 summary::before{content:"＋ "}details[open]>summary::before{content:"− "}
 .hint summary{background:#f8fafc;border-color:#cbd5e1;color:#475569}
 details>div{border-left:4px solid #a5b4fc;padding:.3rem .2rem .3rem .9rem;margin-top:.4rem}
-.explain h3{font-size:1.05rem;margin:.9rem 0 .2rem}.explain h3:first-child{margin-top:0}
-.explain p{margin:.3rem 0}.explain ul,.explain ol{display:block;margin:.3rem 0;padding-left:1.4rem}
-.explain table,details table{border-collapse:collapse;margin:.4rem 0}.explain td,.explain th,details td,details th{border:1px solid var(--line);padding:.25rem .7rem;text-align:center}
+.explain ul{margin:.2rem 0;padding-left:1.4rem;font-size:1.05rem}
+details table{border-collapse:collapse;margin:.4rem 0}details td,details th{border:1px solid var(--line);padding:.25rem .7rem;text-align:center}
 details table,section .q table{border-collapse:collapse}section .q td,section .q th{border:1px solid var(--line);padding:.2rem .6rem;text-align:center}
 .lv{float:right;font-size:.8rem;color:var(--mute);border:1px solid var(--line);border-radius:1rem;padding:0 .7rem;margin-left:.5rem}
 .katex{font-size:1.12em}.katex-display{margin:.5em 0;overflow-x:auto;overflow-y:hidden;padding:.1em 0}
@@ -111,4 +110,4 @@ details table,section .q table{border-collapse:collapse}section .q td,section .q
 /* 1366×768 などの低い画面：操作と結果を1画面に収める */
 @media(min-width:900px) and (max-height:820px){.top{padding-top:.3rem;padding-bottom:.3rem}main{padding-top:.3rem}.problem{margin-bottom:.4rem;padding:.25rem .8rem .3rem}.pb{line-height:1.6}.vary{line-height:1.5}aside{padding:.45rem .8rem}.ctl{margin-bottom:.12rem}.sl{padding-bottom:1rem}input[type=range]{height:32px}input[type=range]::-webkit-slider-runnable-track{height:7px}.sl i{top:21px}.formula{margin:.2rem 0;padding:.2rem .6rem}.readout{margin:.25rem 0;gap:.12rem}.cases h3{margin:.2rem 0 .05rem}.cases ol{gap:.14rem}}
 /* スマホ：解説や解答の表が画面からはみ出さないように */
-@media(max-width:600px){.explain table,details table,section .q table{display:block;max-width:100%;overflow-x:auto}.explain td,.explain th,details td,details th{padding:.2rem .38rem}details td .katex{white-space:nowrap}}
+@media(max-width:600px){details table,section .q table{display:block;max-width:100%;overflow-x:auto}details td,details th{padding:.2rem .38rem}details td .katex{white-space:nowrap}}

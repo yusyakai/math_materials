@@ -16,33 +16,34 @@ const curve = (g, s, mir, o) => {
 const bands = (g, s, mir) => {
   const bar = (axisX, a, b, color) => axisX ? g.seg([a, 0], [b, 0], { color, w: 8, op: .8 }) : g.seg([0, a], [0, b], { color, w: 8, op: .8 });
   const lim = ax => ax ? [g.x0, g.x1] : [g.y0, g.y1], dx = !mir, L = lim(dx), W = lim(!dx), at = (ax, v) => ax ? [v, 0] : [0, v];
-  if (F(s)) { bar(dx, ...L, DOM); bar(!dx, ...W, RAN); g.pt(...at(dx, 1), { color: DOM, r: 7, open: true }); g.pt(...at(!dx, s.p), { color: RAN, r: 7, open: true }); }
-  else { const lo = M.low(s.fn, s.c); bar(dx, ...(s.fn === 'R' ? [s.c, L[1]] : [L[0], s.c]), DOM); bar(!dx, lo, W[1], RAN); g.pt(...at(dx, s.c), { color: DOM, r: 6 }); g.pt(...at(!dx, lo), { color: RAN, r: 6 }); }
+  if (F(s)) { bar(dx, ...L, DOM); bar(!dx, ...W, RAN); g.pt(...at(dx, 1), { color: DOM, r: 7, open: true, label: '1', bold: true }); g.pt(...at(!dx, s.p), { color: RAN, r: 7, open: true, label: 'p', bold: true }); }
+  else { const lo = M.low(s.fn, s.c); bar(dx, ...(s.fn === 'R' ? [s.c, L[1]] : [L[0], s.c]), DOM); bar(!dx, lo, W[1], RAN); g.pt(...at(dx, s.c), { color: DOM, r: 6, label: 'c', bold: true, dir: dx ? 's' : 'w' }); g.pt(...at(!dx, lo), { color: RAN, r: 6 }); }
 };
 const asym = (g, s, mir) => { if (F(s)) { const o = { color: C.gray, w: 1.8, dash: true }; mir ? g.vline(s.p, o).hline(1, o) : g.vline(1, o).hline(s.p, o); } };
 
 function drawF(g, s) {
   const H = M.hits(s.fn, q(s), s.k);
-  g.grid({ step: [1, 1] }).axes(); asym(g, s, false); bands(g, s, false);
+  g.axes({ xticks: false, yticks: false }); asym(g, s, false); bands(g, s, false);
   if (!F(s)) g.fn(x => (x - 1) ** 2, { color: FAINT, w: 2, dash: true });
   curve(g, s, false, { color: C.main, w: 5 });
+  g.text(F(s) ? 3.4 : s.fn === 'R' ? (s.c + g.x1) / 2 + .4 : (g.x0 + s.c) / 2, 0, '定義域', { color: DOM, bold: true, dir: 's', size: .85 }).text(0, F(s) ? g.y1 * .55 : (M.low(s.fn, s.c) + g.y1) / 2 + .3, '値域', { color: RAN, bold: true, dir: 'w', size: .85 });
   if (!s.same) g.hline(s.k, { color: C.max, w: 3 });
   if (!F(s)) g.pt(s.c, (s.c - 1) ** 2, { color: C.main, r: 6 });
   if (s.same) return;
   H.forEach(x => g.pt(x, s.k, { color: C.max, r: 9 }));
-  g.text(g.x1 - .1, s.k, `y=${num(s.k)}`, { color: C.max, bold: true, fixed: true, anchor: 'r', dy: s.k > 4.5 || s.k < 0 ? 15 * g.u : -11 * g.u });
+  g.text(g.x1 - .1, s.k, 'y=k', { color: C.max, bold: true, fixed: true, anchor: 'r', dy: s.k > 4.5 || s.k < 0 ? 15 * g.u : -11 * g.u });
 }
 function drawG(g, s) {
   const H = M.hits(s.fn, q(s), s.k), w = M.twice(s.fn, q(s)), S = s.same ? M.shared(s.fn, q(s)) : null;
   if (w) g.secret(() => g.vband(0, w, { fill: C.max, fop: .13 }));
-  g.grid({ step: [1, 1] }).axes(); asym(g, s, true); bands(g, s, true);
+  g.axes({ xticks: false, yticks: false }); asym(g, s, true); bands(g, s, true);
   g.line([0, 0], [1, 1], { color: C.gray, w: 2, dash: true });
   curve(g, s, false, S ? { color: C.main, w: S === 'all' ? 9 : 4 } : { color: FAINT, w: 2.4 });
   curve(g, s, true, { color: C.min, w: S === 'all' ? 3.5 : 5 });
   if (!F(s)) g.pt((s.c - 1) ** 2, s.c, { color: C.min, r: 6 });
-  if (S) { if (S !== 'all') S.forEach(p => g.pt(...p, { color: C.ink, r: 8, label: `(${num(p[0])}, ${num(p[1])})`, bold: true, dir: p[0] > p[1] ? 'se' : p[0] < p[1] ? 'nw' : 'e' })); else g.text(3.2, 4.4, '全部重なる', { bold: true, color: C.ink, dir: 'e' }); }
+  if (S) { if (S !== 'all') S.forEach(p => g.pt(...p, { color: C.ink, r: 8 })); else g.text(3.2, 4.4, '全部重なる', { bold: true, color: C.ink, dir: 'e' }); }
   else { g.vline(s.k, { color: C.max, w: 3 }); H.forEach(x => g.pt(s.k, x, { color: C.max, r: 9 }));
-    g.text(s.k, g.y0 + .1, `x=${num(s.k)}`, { color: C.max, bold: true, fixed: true, anchor: s.k > 4 || s.k < 0 ? 'r' : 'l', dx: (s.k > 4 || s.k < 0 ? -8 : 8) * g.u, dy: -10 * g.u }); }
+    g.text(s.k, g.y0 + .1, 'x=k', { color: C.max, bold: true, fixed: true, anchor: s.k > 4 || s.k < 0 ? 'r' : 'l', dx: (s.k > 4 || s.k < 0 ? -8 : 8) * g.u, dy: -10 * g.u }); }
   const m = g.y1 < 4 ? 1.7 : 4.7; g.text(m, m, 'y=x', { color: C.gray, dir: 'nw' });
 }
 const low = s => num(M.low(s.fn, s.c));
@@ -52,48 +53,39 @@ MA.define({
   id: 'm3-inverse', subject: '3', unit: '関数',
   title: '逆関数とグラフ',
   lead: 'グラフを $y=x$ で折り返す。その曲線が<b>関数のグラフになる</b>のは、もとの定義域をどう選んだときだろう。',
+  problem: s => F(s) ? '$p$ は定数とする。関数 $y=\\dfrac{2}{x-1}+p$ の逆関数を求めよ。また、逆関数がもとの関数と一致するような $p$ の値を求めよ。'
+    : `$c$ は定数とする。関数 \${y=(x-1)^2}\\ ({x${op(s)} c})$ が逆関数をもつような $c$ の値の範囲と、そのときの逆関数を求めよ。`,
+  vary: s => `${F(s) ? '$p$（漸近線 $y=p$ の位置）' : '$c$（定義域の端）'}を $-1$ から $3$ まで${s.same ? '' : '、$k$（線の位置）'}`,
   params: [
-    { key: 'fn', type: 'choice', label: 'もとの関数', init: 'R', options: [['R', '二次関数 x≧c'], ['L', '二次関数 x≦c'], ['F', '分数関数']] },
-    { key: 'c', label: '定義域の端 $c$', name: 'c', min: -1, max: 3, step: .25, init: -.5, marks: [0, 1, 2], when: s => !F(s) },
+    { key: 'fn', type: 'choice', pick: true, label: '関数', init: 'R', options: [['R', '$x\\geqq c$'], ['L', '$x\\leqq c$'], ['F', '分数関数']] },
+    { key: 'c', label: '$c$', name: 'c', min: -1, max: 3, step: .25, init: -.5, marks: [0, 1, 2], when: s => !F(s) },
     { key: 'p', label: '$p$', name: 'p', min: -1, max: 3, step: .5, init: 2, marks: [0, 1, 2], when: F },
-    { key: 'k', label: '調べる線の位置 $k$', name: 'k', min: -1, max: 5, step: .5, init: 1, marks: [0, 1, 4], when: s => !s.same },
+    { key: 'k', label: '$k$', name: 'k', min: -1, max: 5, step: .5, init: 1, marks: [0, 1, 4], when: s => !s.same },
     { key: 'same', type: 'toggle', label: '逆関数との共有点を示す', init: false }
   ],
   layout: 'row',
   plots: [
-    { ratio: .57, title: '<b style="color:#1d4ed8">もとのグラフ</b>と横の線 $y=k$', view, draw: drawF,
+    { ratio: .52, title: '<b style="color:#1d4ed8">もとのグラフ</b>と横の線 $y=k$', view, draw: drawF,
       handles: s => [...(F(s) ? [] : [{ x: s.c, y: (s.c - 1) ** 2, name: '定義域の端を動かす', move: x => ({ c: r4(x) }) }]), ...(s.same ? [] : [{ x: 4.6, y: s.k, name: '横の線を動かす', move: (x, y) => ({ k: r2(y) }) }])] },
-    { ratio: .57, title: '<b style="color:#0b7a75">$y=x$ で折り返した曲線</b>と縦の線 $x=k$', view: viewG, draw: drawG,
+    { ratio: .52, title: '<b style="color:#0b7a75">$y=x$ で折り返した曲線</b>と縦の線 $x=k$', view: viewG, draw: drawG,
       handles: s => s.same ? [] : [{ x: s.k, y: -1, name: '縦の線を動かす', move: x => ({ k: r2(x) }) }] }
   ],
-  formula: s => F(s) ? `$y=\\dfrac{2}{x-1}${s.p === 0 ? '' : MA.signed(s.p)}$` : `$y=(x-1)^2\\quad(x${op(s)} ${num(s.c)})$`,
   readout: s => {
-    const H = M.hits(s.fn, q(s), s.k), D = v => F(s) ? `$${v}\\neq 1$` : `$${v}${op(s)} ${num(s.c)}$`, V = v => F(s) ? `$${v}\\neq ${num(s.p)}$` : `$${v}\\geqq ${low(s)}$`, S = M.shared(s.fn, q(s));
+    const H = M.hits(s.fn, q(s), s.k), S = M.shared(s.fn, q(s));
     return [
-      ['もとのグラフ', `定義域 ${D('x')}、値域 ${V('y')}`, C.main],
-      ['折り返した曲線', `$x$ の範囲 ${V('x')}、$y$ の範囲 ${D('y')}`, C.min],
+      ['もとの値域', F(s) ? `$y\\neq ${num(s.p)}$` : `$y\\geqq ${low(s)}$`, RAN],
       s.same ? ['共有点', S === null ? '逆関数がないので調べない' : S === 'all' ? '2つのグラフは同じ' : S.length ? S.map(p => `$(${num(p[0])},\\ ${num(p[1])})$`).join('、') : 'なし', C.ink]
-        : ['線との交点', H.length ? `<b>${H.length}個</b>（折り返した曲線で $y=${H.map(x => num(x)).join(',\\ ')}$）` : '<b>0個</b>', C.max],
+        : ['線との交点', `<b>${H.length}個</b>`, C.max],
       ['逆関数', M.inj(s.fn, q(s)) ? `$${invTex(s)}$` : 'なし', C.min]];
   },
   cases: s => F(s) ? [{ when: '$p\\neq 1$', then: '逆関数は、もとと<b>ちがう</b>関数', on: s.p !== 1 }, { when: '$p=1$', then: '逆関数が、もとと<b>同じ</b>関数', on: s.p === 1 }]
     : [{ when: `$c${s.fn === 'R' ? '<' : '>'}1$`, then: '逆関数は<b>ない</b>（$y$ が2つある $x$ が残る）', on: !M.inj(s.fn, s.c) }, { when: `$c${op(s)} 1$`, then: `逆関数が<b>ある</b>：$y=1${sg(s)}\\sqrt{x}\\ \\ (x\\geqq (c-1)^2)$`, on: M.inj(s.fn, s.c) }],
-  questions: [
-    { q: '$y=(x-1)^2\\ (x\\geqq c)$ のグラフを $y=x$ で折り返す。$c$ を $-1$ から大きくしていくと、折り返した曲線が関数のグラフになるのはいつからだろう。関数とは「$x$ を決めると $y$ がただ1つに決まるもの」だったことを使って、「結果をかくす」を押し、動かす前に予想しよう。', set: { fn: 'R', c: -1, k: 1, same: false },
-      a: '$c\\geqq1$ のとき。$c<1$ だと、放物線の頂点の左右に<b>同じ高さの点の組</b>が残る。折り返すと、それは同じ $x$ の上に並ぶ2点になり、$y$ が1つに決まらない（色をつけた帯の所）。$c$ が頂点の $x$ 座標 $1$ に来ると帯が消える。', show: { fn: 'R', c: 1, k: 1, same: false } },
-    { q: '$c=0$ のとき、折り返した図で縦の線 $x=4$ と曲線の交点は1個だけである。このことから「折り返した曲線は関数のグラフだ」と言ってよいだろうか。「結果をかくす」を押してから考えよう。', set: { fn: 'R', c: 0, k: 4, same: false },
-      a: '言えない。1本の線で1個でも足りず、<b>どの縦の線でも</b>1個以下でなければならない。$c=0$ では $0<k\\leqq1$ のとき交点が2個ある。もとのグラフで「どの横の線とも1個以下」かを見ても同じことが分かる。', show: { fn: 'R', c: 0, k: .5, same: false } },
-    { q: '$c=1$ から $c=2$、さらに $c=3$ へ動かすと、折り返した曲線の<b>端の点</b>はどこへ移るだろう。また $c=2$ のとき、逆関数を「$y=1+\\sqrt{x}\\ (x\\geqq0)$」と答えると、どこが正しくないだろう。「結果をかくす」を押してから考えよう。', set: { fn: 'R', c: 1, k: 1, same: false },
-      a: '端の点は $(0,\\ 1)\\to(1,\\ 2)\\to(4,\\ 3)$ と移る。もとの端 $(c,\\ (c-1)^2)$ の座標を入れかえた点だからである。$c=2$ のとき、もとの値域は $y\\geqq1$ なので、逆関数の定義域は $x\\geqq1$。式だけなら $x\\geqq0$ で計算できるが、<b>定義域はもとの値域</b>で決まる。軸の上の太線の色が2つの図で入れかわっている。', show: { fn: 'R', c: 2, k: 1, same: false } },
-    { q: '$y=f(x)$ と $y=f^{-1}(x)$ のグラフは $y=x$ に関して対称である。では、2つのグラフの共有点は、いつも直線 $y=x$ の上にあるだろうか。$y=(x-1)^2\\ (x\\leqq1)$ で予想してから確かめよう。', set: { fn: 'L', c: 1, k: 1, same: false },
-      a: 'いつもとは限らない。この関数では $f(0)=1,\\ f(1)=0$ なので、$(0,\\ 1)$ と $(1,\\ 0)$ はどちらも両方のグラフの上にある。$y=x$ の上の共有点は、$(x-1)^2=x$ を $x\\leqq1$ で解いた $x=\\dfrac{3-\\sqrt5}{2}$ の1点だけ。このようなことは<b>減少</b>する関数で起こりうる。', show: { fn: 'L', c: 1, same: true } }
+  points: [
+    `逆関数がある ⇔ $x$ と $y$ が<b>1対1</b> ⇔ どの横の線 $y=k$ とも交点が1個以下`,
+    `求め方：値域を調べる → $x$ について解く → $x$ と $y$ を入れかえ、定義域をつける`,
+    `逆関数の<b>定義域は、もとの値域</b>。逆関数の値域は、もとの定義域。`,
+    `$y=f(x)$ と $y=f^{-1}(x)$ のグラフは、直線 $y=x$ に関して対称。`
   ],
-  explain: `<h3>逆にたどれるのは「1対1」のとき</h3><p>関数 $y=f(x)$ の逆関数は、$y$ の値から<b>もとの $x$ を1つに決める</b>対応。違う $x$ が同じ $y$ になっていると、もとの $x$ を1つに選べない。図では、横の線 $y=k$ が2点で交わることにあたる。$y=x$ で折り返すと、横の線は縦の線 $x=k$ に変わる。</p>
-<ul><li>どの横の線とも<b>1個以下</b>で交わる　⇔　折り返した曲線が関数のグラフ　⇔　逆関数がある</li><li>1対1でない関数も、定義域を狭めれば逆関数を作れる。$y=(x-1)^2$ は頂点を境に、$x\\geqq1$ なら $y=1+\\sqrt{x}$、$x\\leqq1$ なら $y=1-\\sqrt{x}$。</li></ul>
-<h3>求め方：$y=(x-1)^2\\ (x\\geqq2)$ の場合</h3><ol><li>もとの<b>値域</b>を調べる：$y\\geqq1$</li><li>$x$ について解く：$x-1=\\pm\\sqrt{y}$ で、$x\\geqq2$ だから $x=1+\\sqrt{y}$</li><li>$x$ と $y$ を入れかえ、定義域をつける：$y=1+\\sqrt{x}\\ (x\\geqq1)$</li></ol>
-<table><tr><th></th><th>もとの関数 $f$</th><th>逆関数 $f^{-1}$</th></tr><tr><td>定義域</td><td>$x\\geqq2$</td><td>$x\\geqq1$</td></tr><tr><td>値域</td><td>$y\\geqq1$</td><td>$y\\geqq2$</td></tr></table>
-<h3>分数関数では漸近線も入れかわる</h3><p>$y=\\dfrac{2}{x-1}+p$ の漸近線は $x=1$ と $y=p$。折り返すと $x=p$ と $y=1$ になり、逆関数は $y=\\dfrac{2}{x-p}+1$。$p=1$ のときは、もとの関数と逆関数が同じになる。</p>
-<h3>つまずきやすい所</h3><ul><li>$\\pm\\sqrt{\\phantom{x}}$ のどちらを選ぶかは、もとの<b>定義域</b>で決める。</li><li>逆関数の定義域は、もとの値域。求めた式の形だけからは決まらないことがある。</li><li>$f^{-1}(x)$ は $\\dfrac{1}{f(x)}$ ではない。$f^{-1}(f(x))=x$、$f(f^{-1}(x))=x$ となる関数のこと。</li><li>$f$ が<b>増加</b>関数なら、$f$ と $f^{-1}$ の共有点は必ず $y=x$ の上にある。もし $(a,\\ b)$ が共有点で $a<b$ なら、$f(a)=b,\\ f(b)=a$ から $f(a)>f(b)$ となり、増加に反する（$a>b$ でも同じ）。</li></ul>`,
   exercises: [
     { level: '基本', q: '関数 $y=2x-6\\ (1\\leqq x\\leqq4)$ の逆関数を求めよ。定義域も書け。', hint: '先に、もとの関数の値域を求める。',
       a: '<p>値域は $-4\\leqq y\\leqq2$。$x$ について解くと $x=\\dfrac{y}{2}+3$。</p><p>$x$ と $y$ を入れかえて $y=\\dfrac{x}{2}+3\\ (-4\\leqq x\\leqq2)$。</p>' },

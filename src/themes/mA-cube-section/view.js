@@ -1,6 +1,6 @@
 (() => {
 const { C, num } = MA, M = MA.math['mA-cube-section'], S = M.S, V = M.vert();
-const EL = 27 * Math.PI / 180, AX = [C.max, C.min, C.main], AXN = ['橙', '緑', '青']; // 面の向き（AEHDとBFGC／ABFEとDCGH／ABCDとEFGH）ごとの色
+const EL = 27 * Math.PI / 180, AX = [C.max, C.min, C.main], AXN = ['赤', '緑', '青']; // 面の向き（AEHDとBFGC／ABFEとDCGH／ABCDとEFGH）ごとの色
 const R3 = s => M.solve(s.p, s.q, s.r);
 const cam = s => { const az = (45 + s.t) * Math.PI / 180, c = MA.cam(az, EL); return { at: ([a, b, h]) => c([S / 2 - a, S / 2 - b, S / 2 - h]).slice(0, 2), d: [Math.cos(EL) * Math.cos(az), Math.cos(EL) * Math.sin(az), Math.sin(EL)] }; };
 /** 面 [軸,側] が見えるか */
@@ -35,69 +35,54 @@ const drawSolid = (g, s) => {
   for (const k of 'pqr') { const [x, y] = P(RAY[k].map(z => z * s[k])); g.pt(x, y, { r: 7.5, color: C.accent, label: NAME[k], bold: true, dir: x < -.5 ? 'nw' : x > .5 ? 'ne' : 'w' }); }
 };
 
-/** 長さの表示。全部が (k√n) か (k√n)/2 の形のときだけ根号、そうでなければ小数にそろえる */
-const root = l => { for (const m of [1, 2]) { const q = (l * m) ** 2; if (Math.abs(q - Math.round(q)) < 1e-7) { const t = MA.sqrtTex(q), n = +(t.match(/\\sqrt\{(\d+)\}/) || [0, 1])[1]; if (n < 60) return m === 1 ? t : `\\frac{${t}}{2}`; } } return null; };
-const lens = r => { const t = r.edges.map(e => root(e.l)); return t.every(Boolean) ? t : r.edges.map(e => num(e.l)); };
-const flatView = s => { const r = R3(s), F = M.flat(r.P, r.Q, r.R), p = [r.P, r.Q, r.R].map(F), x = p.map(q => q[0]), y = p.map(q => q[1]); return { x: [Math.min(...x), Math.max(...x)], y: [Math.min(...y), Math.max(...y)], equal: true, pad: [44, 48, 40, 48] }; };
+const flatView = s => { const r = R3(s), F = M.flat(r.P, r.Q, r.R), p = [r.P, r.Q, r.R].map(F), x = p.map(q => q[0]), y = p.map(q => q[1]); return { x: [Math.min(...x), Math.max(...x)], y: [Math.min(...y), Math.max(...y)], equal: true, pad: [30, 36, 34, 36] }; };
 const drawFlat = (g, s) => {
-  const r = R3(s), F = M.flat(r.P, r.Q, r.R), T = [r.P, r.Q, r.R].map(F), ps = r.ps.map(F), o = [0, 1].map(i => ps.reduce((t, p) => t + p[i], 0) / r.n), L = lens(r);
+  const r = R3(s), F = M.flat(r.P, r.Q, r.R), T = [r.P, r.Q, r.R].map(F), ps = r.ps.map(F), o = [0, 1].map(i => ps.reduce((t, p) => t + p[i], 0) / r.n);
   if (r.out) g.poly(T, { color: C.gold, w: 1.7 });
   g.poly(ps, { fill: C.gold, fop: .3, color: 'none' });
-  r.edges.forEach((e, i) => { const a = F(e.a), b = F(e.b), k = e.face[0]; g.seg(a, b, { color: AX[k], w: 5.5 }); if (r.par.includes(k)) { const [u, v] = dirOf(r, k).map(F); chev(g, a, b, k + 1, [v[0] - u[0], v[1] - u[1]], { color: AX[k] }); }
-    let nx = b[1] - a[1], ny = a[0] - b[0]; const l = Math.hypot(nx, ny), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if ((m[0] - o[0]) * nx + (m[1] - o[1]) * ny < 0) { nx = -nx; ny = -ny; }
-    if (e.face[1] && Math.hypot(T[k][0] - m[0], T[k][1] - m[1]) * g.kx < g.fs * 3.4) { nx = -nx; ny = -ny; } // 切り落とした角が小さいときは、点の名前に重ならないよう内側に書く
-    if (l * g.kx > g.fs * 1.7) g.text(...m, L[i], { fixed: true, anchor: 'm', dx: nx / l * g.fs * (L[i].length > 4 ? 1.95 : 1.6), dy: -ny / l * g.fs * (/frac/.test(L[i]) ? 1.6 : 1.25), color: AX[k], bold: true }); });
+  r.edges.forEach(e => { const a = F(e.a), b = F(e.b), k = e.face[0]; g.seg(a, b, { color: AX[k], w: 5.5 }); if (r.par.includes(k)) { const [u, v] = dirOf(r, k).map(F); chev(g, a, b, k + 1, [v[0] - u[0], v[1] - u[1]], { color: AX[k] }); } });
   ps.forEach(p => g.pt(...p, { r: 4.5, color: C.ink }));
   [['P', T[0], 'e'], ['Q', T[1], 'w'], ['R', T[2], 's']].forEach(([n, p, dir]) => g.pt(...p, { r: 6.5, color: C.accent, label: n, bold: true, dir }));
   for (const k of r.thru) if (!r.ps.some(p => p === V[k]) || ![r.P, r.Q, r.R].some(p => M.len(M.sub(p, V[k])) < 1e-7)) { const p = F(V[k]); g.text(...p, k, { gap: 8, color: '#334155', dir: Math.abs(p[0] - o[0]) < .5 ? (p[1] > o[1] ? 'n' : 's') : p[0] > o[0] ? 'e' : 'w' }); }
 };
-const slider = (k, to, on) => ({ key: k, label: `$\\mathrm{A${NAME[k]}}$`, name: 'A' + NAME[k], min: 1, max: 12, step: .5, init: { p: 9, q: 8, r: 4 }[k], marks: [1, [6, to], 9, 12], when: on });
+const slider = (k, to, on) => ({ key: k, label: `$\\mathrm{A${NAME[k]}}$`, name: 'A' + NAME[k], min: 1, max: 12, step: .5, init: { p: 9, q: 8, r: 4 }[k], marks: [[6, to], 9, 12], when: on });
 const all = v => ({ p: v, q: v, r: v });
 
 MA.define({
   id: 'mA-cube-section', subject: 'A', unit: '図形の性質（空間図形）',
   title: '立方体の切り口',
   lead: '1辺 $6$ の立方体を、半直線 $\\mathrm{AB},\\ \\mathrm{AD},\\ \\mathrm{AE}$ 上の点 $\\mathrm{P},\\ \\mathrm{Q},\\ \\mathrm{R}$ を通る平面で切る。点を動かして、切り口が<b>何角形</b>になるかを見よう。',
+  problem: '1辺の長さが $6$ の立方体 $\\mathrm{ABCD\\text{-}EFGH}$ を、半直線 $\\mathrm{AB},\\ \\mathrm{AD},\\ \\mathrm{AE}$ 上の点 $\\mathrm{P},\\ \\mathrm{Q},\\ \\mathrm{R}$（$\\mathrm{A}$ 以外）を通る平面で切る。切り口は何角形か。',
+  vary: '$\\mathrm{AP},\\ \\mathrm{AQ},\\ \\mathrm{AR}$ の長さ（$1$〜$12$）',
   params: [
+    { key: 'mv', type: 'choice', label: '動かす点', init: 'p', options: [['p', '$\\mathrm{P}$'], ['q', '$\\mathrm{Q}$'], ['r', '$\\mathrm{R}$'], ['all', '3点とも']] },
+    slider('p', 'B', s => s.mv === 'p' || s.mv === 'all'), slider('q', 'D', s => s.mv === 'q'), slider('r', 'E', s => s.mv === 'r'),
     { key: 'ex', type: 'choice', label: '例', init: 'free', options: [['free', '自由'], ['tri', '正三角形'], ['iso', '台形'], ['rhomb', 'ひし形'], ['hex', '正六角形']],
       onset: (v, s) => { const [p, q, r] = EXS[v] || [9, 8, 4]; return { p, q, r, mv: s.mv === 'all' && (p !== q || q !== r) ? 'r' : s.mv }; } },
-    { key: 'mv', type: 'choice', label: '動かす点', init: 'p', options: [['p', '$\\mathrm{P}$'], ['q', '$\\mathrm{Q}$'], ['r', '$\\mathrm{R}$'], ['all', '3点をそろえて']] },
-    slider('p', 'B', s => s.mv === 'p' || s.mv === 'all'), slider('q', 'D', s => s.mv === 'q'), slider('r', 'E', s => s.mv === 'r'),
     { key: 't', label: '見る向き', name: '見る向き', min: -180, max: 180, step: 5, init: -15, marks: [[-180, 'G側'], [-90, ''], [0, 'A側'], [90, ''], [180, 'G側']], show: v => `${v}^{\\circ}` }
   ],
   // 「例」は3点の位置から決める（位置を動かしたら「自由」に戻る）。そろえるときは P に合わせる
   normalize: s => { const o = s.mv === 'all' ? { q: s.p, r: s.p } : {}, w = { ...s, ...o }; o.ex = ['tri', 'iso', 'rhomb', 'hex'].find(k => 'pqr'.split('').every((c, i) => w[c] === EXS[k][i])) || 'free'; return o; },
   layout: 'row',
   plots: [
-    { ratio: .74, title: '見取り図（破線は見えない線）', view: solidView, draw: drawSolid, handles: s => { const c = cam(s), O = c.at(V.A); return [...'pqr'].map(k => { const e = c.at(RAY[k]), d = [e[0] - O[0], e[1] - O[1]], z = d[0] ** 2 + d[1] ** 2, at = c.at(RAY[k].map(v => v * s[k])); return { x: at[0], y: at[1], name: '点' + NAME[k], move: (x, y, n) => { const v = ((x - O[0]) * d[0] + (y - O[1]) * d[1]) / z; return n.mv === 'all' ? all(v) : { [k]: v, mv: k }; } }; }); } },
-    { ratio: .7, title: '切り口を正面から見た形（数は辺の長さ）', view: flatView, draw: drawFlat }
+    { ratio: .6, title: '見取り図', view: solidView, draw: drawSolid, handles: s => { const c = cam(s), O = c.at(V.A); return [...'pqr'].map(k => { const e = c.at(RAY[k]), d = [e[0] - O[0], e[1] - O[1]], z = d[0] ** 2 + d[1] ** 2, at = c.at(RAY[k].map(v => v * s[k])); return { x: at[0], y: at[1], name: '点' + NAME[k], move: (x, y, n) => { const v = ((x - O[0]) * d[0] + (y - O[1]) * d[1]) / z; return n.mv === 'all' ? all(v) : { [k]: v, mv: k }; } }; }); } },
+    { ratio: .42, title: '切り口を正面から見た形', view: flatView, draw: drawFlat }
   ],
   thumb: { p: 9, q: 9, r: 9, t: -15 }, thumbPlot: 0,
-  formula: s => `$\\mathrm{AP}=${num(s.p)},\\quad \\mathrm{AQ}=${num(s.q)},\\quad \\mathrm{AR}=${num(s.r)}$`,
-  readout: s => { const r = R3(s), a = root(r.area), v = r.thru, k = KIND[r.kind], n = NG[r.n] + '角形'; return [
-    ['切り口', k === n ? n : `${n}（${k}）`, C.gold],
-    ['平行な辺', r.par.length ? `${r.par.length}組（${r.par.map(i => AXN[i] + 'どうし').join('、')}）` : 'なし'],
-    ['通る頂点', v.length ? `$${v.map(k => `\\mathrm{${k}}`).join(',\\ ')}$` : 'なし'],
-    ['切り口の面積', a ? `$${a.replace('\\frac', '\\dfrac')}${Number.isInteger(MA.round(r.area, 6)) ? '' : `\\fallingdotseq ${num(r.area)}`}$` : `約 $${num(r.area)}$`]]; },
+  readout: s => { const r = R3(s), k = KIND[r.kind], n = NG[r.n] + '角形'; return [
+    ['$\\mathrm{AP},\\ \\mathrm{AQ},\\ \\mathrm{AR}$', '$' + [s.p, s.q, s.r].map(v => num(v)).join(',\\ ') + '$', C.accent],
+    ['切り口', k === n ? n : n + '（' + k + '）', C.gold],
+    ['平行な辺', r.par.length ? r.par.length + '組（' + r.par.map(i => AXN[i] + 'どうし').join('、') + '）' : 'なし']]; },
   cases: s => { const r = R3(s), sp = r.touch, k = sp ? 4 : r.out; return [
     ['3点とも辺の上（$6$ 以下）', '三角形'], ['1点だけ延長上（$6$ より大）', '四角形（平行1組）'], ['2点が延長上', '五角形（平行2組）'], ['3点とも延長上', '六角形（平行3組）'],
     ['2点以上が $12$', sp ? `面の対角線の端を通る。いまは${NG[r.n]}角形` : '頂点を通り、角の数が減る']
   ].map(([when, then], i) => ({ when, then, on: i === k })); },
-  questions: [
-    { q: '3点を $\\mathrm{AP}=\\mathrm{AQ}=\\mathrm{AR}$ にそろえたまま、$5$ から $12$ まで動かす。切り口の形はどのように変わっていくだろう。「結果をかくす」を押し、形の名前を順にあげて予想しよう。', set: { mv: 'all', ...all(5) },
-      a: '正三角形 → 六角形 → 正三角形。$6$ までは正三角形が大きくなり、$\\triangle\\mathrm{BDE}$ を過ぎると3つの角が立方体の外に出て切り落とされ、六角形になる。ちょうど $9$ で正六角形。$12$ では元の三角形の辺がなくなり、逆向きの正三角形 $\\mathrm{CFH}$ になる。', show: { mv: 'all', ...all(9) } },
-    { q: '図の中で、同じ色の2本の辺は平行に見える。見る向きや点の位置を変えても、必ず平行だろうか。面の名前を使って理由を説明しよう。', set: { p: 9, q: 8, r: 4, t: 30 },
-      a: 'いつも平行。同じ色の辺は、向かい合う面（たとえば面 $\\mathrm{ABCD}$ と面 $\\mathrm{EFGH}$）と切る平面との交線。2本は同じ平面の上にあり、平行な2つの面の上にあるので交わらない。同じ平面上で交わらない2直線は平行である。', show: { p: 9, q: 8, r: 4, t: -40 } },
-    { q: '正五角形の切り口は作れるだろうか。七角形の切り口はどうだろう。理由も考えよう。', set: { p: 9, q: 9, r: 5 },
-      a: 'どちらも作れない。切り口の辺は1つの面に多くて1本なので、辺は多くて6本。五角形では、6つの面のうち5つを使うので、向かい合う面の組が必ず2組入り、平行な辺が2組できる。正五角形には平行な辺がないから、正五角形にはならない。', show: { p: 9, q: 9, r: 5, t: 0 } },
-    { q: '$\\mathrm{AP}=\\mathrm{AQ}=12,\\ \\mathrm{AR}=6$ の切り口は、4辺の長さが等しい。これは正方形だろうか。計算する前に予想し、確かめ方を考えよう。', set: { p: 12, q: 12, r: 6, t: -30 },
-      a: '正方形ではなく、ひし形。対角線を比べるとよい。1本は $\\mathrm{EC}=6\\sqrt3$（立方体の対角線）、もう1本は辺 $\\mathrm{BF},\\ \\mathrm{DH}$ の中点を結ぶ線分で、$\\mathrm{BD}$ と等しく $6\\sqrt2$。長さがちがうので正方形でない。', show: { p: 12, q: 12, r: 6, t: 0 } }
+  points: [
+    '同じ面の上の2点を結ぶ。<b>向かい合う面</b>の切り口は平行。',
+    '結べる2点がなければ、直線を<b>延長</b>して交点をとる。',
+    '延長上の点が1つふえると、角が1つ切り落とされて辺が1本ふえる。',
+    '切り口の辺は1つの面に1本まで。だから<b>六角形</b>まで。'
   ],
-  explain: `<h3>切り口をかく3つの決まり</h3><ul><li><b>同じ面の上の2点は結べる。</b>切り口の辺は、立方体の面と切る平面との交線だから、面の上にしかない。</li><li><b>向かい合う面の切り口は平行。</b>平行な2平面にほかの平面が交わってできる2本の交線は平行になる。</li><li><b>結べる2点がなくなったら、延長する。</b>同じ面の上にある直線どうしを延ばし、交点を見つけると、となりの面に進める。</li></ul>
-<h3>切り口は $\\triangle\\mathrm{PQR}$ から角を切り取った形</h3><p>$\\mathrm{P}$ が辺 $\\mathrm{AB}$ の延長上に出ると、$\\triangle\\mathrm{PQR}$ の角 $\\mathrm{P}$ が立方体の外にはみ出し、面 $\\mathrm{BFGC}$ で切り落とされる。角が1つ切れると辺が1本ふえる。だから、延長上の点が $0,\\ 1,\\ 2,\\ 3$ 個のとき、三角形、四角形、五角形、六角形となる。</p>
-<p>切り落とす面 $\\mathrm{BFGC}$ は面 $\\mathrm{AEHD}$ と平行なので、新しい辺は $\\mathrm{QR}$ と平行。切り落とした小さい三角形は $\\triangle\\mathrm{PQR}$ と相似で、相似比は $\\mathrm{PB}:\\mathrm{PA}$。面積もここから求められる。</p>
-<h3>この動かし方の特別な位置</h3><table><tr><th>$\\mathrm{AP},\\ \\mathrm{AQ},\\ \\mathrm{AR}$</th><th>切り口</th></tr><tr><td>$6,\\ 6,\\ 6$</td><td>正三角形 $\\mathrm{BDE}$</td></tr><tr><td>$6,\\ 6,\\ 12$</td><td>等脚台形（頂点は $\\mathrm{B},\\ \\mathrm{D}$ と、$\\mathrm{EF},\\ \\mathrm{EH}$ の中点）</td></tr><tr><td>$12,\\ 12,\\ 6$</td><td>ひし形（$\\mathrm{C},\\ \\mathrm{E}$ と、$\\mathrm{BF},\\ \\mathrm{DH}$ の中点）</td></tr><tr><td>$9,\\ 9,\\ 9$</td><td>正六角形（6本の辺の中点）</td></tr><tr><td>$12,\\ 12,\\ 12$</td><td>正三角形 $\\mathrm{CFH}$</td></tr></table>
-<h3>つまずきやすい所</h3><ul><li>見えている3点をそのまま結んでも、切り口とは限らない。線分が立方体の<b>内部</b>を通っていたら、それは切り口の辺ではない。</li><li>見取り図では長さや角がゆがむ。形を答えるときは、辺の長さや対角線を三平方の定理で求めて確かめる。</li><li>正方形や長方形の切り口は、切る平面が立方体のどれかの辺に平行なときにできる。ここでの3点の置き方では、平面はどの辺とも平行にならない。</li></ul>`,
   exercises: [
     { level: '基本', q: '1辺の長さが $4$ の立方体 $\\mathrm{ABCD\\text{-}EFGH}$ を、3点 $\\mathrm{B},\\ \\mathrm{D},\\ \\mathrm{E}$ を通る平面で切る。切り口の形と面積を求めよ。', hint: '3つの辺はどれも正方形の面の対角線。',
       a: '$\\mathrm{BD}=\\mathrm{DE}=\\mathrm{EB}=4\\sqrt2$ だから正三角形。面積は $\\dfrac{\\sqrt3}{4}\\times(4\\sqrt2)^2=8\\sqrt3$' },

@@ -261,15 +261,14 @@ MA.panel = (t, s) => { let h = ''; if (t.formula) h += `<div class="formula">${M
 
 /** 画面のいちばん上に出す問題文と、動かす値の説明。選んだ設定で問題が変わるときは関数にする */
 const of = (v, s) => typeof v === 'function' ? v(s) : v;
-MA.problem = (t, s) => t.problem ? `<p class="pb"><b class="tag">問題</b>${MA.html(of(t.problem, s))}</p><p class="vary"><b class="tag">動かす値</b>${MA.html(of(t.vary, s))}</p>` : `<p class="pb">${MA.html(t.lead)}</p>`;
+MA.problem = (t, s) => `<p class="pb"><b class="tag">問題</b>${MA.html(of(t.problem, s))}</p><p class="vary"><b class="tag">動かす値</b>${MA.html(of(t.vary, s))}</p>`;
 
 /* ---------- 画面 ---------- */
 const SUBJ = MA.SUBJ = [['1', '数学Ⅰ'], ['A', '数学Ａ'], ['2', '数学Ⅱ'], ['B', '数学Ｂ'], ['3', '数学Ⅲ'], ['C', '数学Ｃ']];
 MA.subjName = k => SUBJ.find(s => s[0] === k)[1];
-MA.body = t => { // 発問・解説・練習。Nodeの検査でも使う
+MA.body = t => { // 要点・練習。Nodeの検査でも使う
   const st = (s, l) => s ? `<button class="set" type="button" data-set='${JSON.stringify(s)}'>${l}</button>` : '';
-  return `<section class="qs"><h2>発問例</h2><ol>${t.questions.map(q => `<li><div class="q">${MA.html(q.q)} ${st(q.set, '図をこの状態にする')}</div><details class="ans"><summary>答えと考え方</summary><div>${MA.html(q.a)} ${st(q.show, '図で確かめる')}</div></details></li>`).join('')}</ol></section>
-<section class="ex"><h2>要点</h2><details class="ans"><summary>要点を開く</summary><div class="explain">${t.points ? `<ul>${t.points.map(x => `<li>${MA.html(x)}</li>`).join('')}</ul>` : MA.html(t.explain)}</div></details></section>
+  return `<section class="ex"><h2>要点</h2><details class="ans"><summary>要点を開く</summary><div class="explain"><ul>${t.points.map(x => `<li>${MA.html(x)}</li>`).join('')}</ul></div></details></section>
 <section class="pr"><h2>練習問題</h2><ol>${t.exercises.map(q => `<li><span class="lv">${q.level || '基本'}</span><div class="q">${MA.html(q.q)}</div>${q.hint ? `<details class="ans hint"><summary>ヒント</summary><div>${MA.html(q.hint)}</div></details>` : ''}<details class="ans"><summary>解答</summary><div>${MA.html(q.a)} ${st(q.show, '図で確かめる')}</div></details></li>`).join('')}</ol></section>`; };
 
 MA.mount = (el, t, nav) => {

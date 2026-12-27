@@ -25,6 +25,10 @@ test('s+t=k：全目盛りで kOA, kOB の終点を通り AB に平行（k=0 を
     near((v[1][0] - v[0][0]) * d[1] - (v[1][1] - v[0][1]) * d[0], 0, 1e-9, '平行'); near(cross(...v, add(A, k, B, 0)), 0, 1e-9, "A'"); near(cross(...v, add(A, 0, B, k)), 0, 1e-9, "B'");
     for (const s of all('s')) for (const u of all('t')) assert.equal(m.inside(c, s, u), geo('line', v, add(A, s, B, u)), `k=${k} s=${s} t=${u}`); }
 });
+test("線分 s+t=k, s≧0, t≧0：全目盛りで線分 A'B' の内外と一致し、k=0 は点 O だけ", () => {
+  for (const [A, B] of ABs.filter((_, i) => i % 7 === 0)) for (const k of all('k')) { const c = m.cond('ks', k), v = [add(A, k, B, 0), add(A, 0, B, k)]; c.st.forEach((p, i) => { const q = m.at(A, B, ...p); near(q[0], v[i][0], 1e-12, 'x'); near(q[1], v[i][1], 1e-12, 'y'); });
+    for (const s of all('s')) for (const u of all('t')) { const X = add(A, s, B, u); assert.equal(m.inside(c, s, u), k ? geo('seg', v, X) : Math.hypot(...X) < E, `k=${k} s=${s} t=${u}`); } }
+});
 test('線分 s+t=k（0≦k≦1）を集めると三角形 OAB とちょうど一致', () => {
   const key = (s, u) => `${Math.round(s * 20)},${Math.round(u * 20)}`, sw = new Set(); for (let k = 0; k <= 20; k++) for (let i = 0; i <= k; i++) sw.add(key(i / 20, (k - i) / 20));
   const c = m.cond('tri'), tr = new Set(); for (let i = -10; i <= 30; i++) for (let j = -10; j <= 40; j++) if (m.inside(c, i / 20, j / 20)) tr.add(key(i / 20, j / 20));
