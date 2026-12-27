@@ -1,0 +1,25 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('m3-mean-value');
+const near = (a, b, e, msg = '') => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
+/** 別の方法：導関数の式を使わず、左右の差分商がそろう所だけを「接線の傾き」とし、傾きの差の符号変化を二分法で追う */
+const slope = (f, x, h = 1e-5) => (f(x + h) - f(x - h)) / (2 * h);
+const smooth = (f, x, h = 1e-5) => Math.abs((f(x + h) - f(x)) - (f(x) - f(x - h))) / h < 1e-2;
+function bisect(f, a, b, n = 997) {
+  const M = (f(b) - f(a)) / (b - a), g = x => slope(f, x) - M, out = [], e = (b - a) * 2e-4, X = i => a + e + (b - a - 2 * e) * i / n;
+  for (let i = 0; i < n; i++) { let l = X(i), r = X(i + 1), gl = g(l); if (gl * g(r) > 0) continue; for (let k = 0; k < 40; k++) { const c = (l + r) / 2, v = g(c); if (gl * v <= 0) r = c; else { l = c; gl = v; } } const c = (l + r) / 2; if (smooth(f, c)) out.push(c); }
+  return out;
+}
+const src = { cubic: x => x * x * x / 3 - x, exp: x => Math.E ** x, log: x => Math.log2(x) * Math.LN2, sqrt: x => x ** .5, abs: x => Math.max(x, -x) };
+for (const k of Object.keys(src)) test(`解いた式の c が二分法の c と一致：${k}（b の全目盛り）`, () => {
+  const { a, b0, b1 } = m.T[k];
+  for (const b of MA.range(b0, b1, .1)) { const r = m.solve(k, b), z = bisect(src[k], a, b); assert.equal(r.cs.length, z.length, `個数 b=${b} ${r.cs} / ${z}`); r.cs.forEach((c, i) => { near(c, z[i], 1e-4, `b=${b}`); assert.ok(c > a && c < b); near(r.df(c), r.m, 1e-9); }); if (k !== 'abs') assert.ok(r.cs.length >= 1); }
+});
+test('境目：3次関数は b=1 で直線ABがBで接し、個数が2から1へ', () => { const r = m.solve('cubic', 1); near(r.df(1), r.m, 1e-12); assert.equal(r.cs.length, 1); assert.equal(m.solve('cubic', 1.1).cs.length, 2); assert.equal(m.solve('cubic', .9).cs.length, 1); });
+test('差 F は両端で0、細かい刻みで調べた最大・最小が c（または角）の値と一致', () => { for (const k of Object.keys(src)) for (const b of MA.range(m.T[k].b0, m.T[k].b1, .1)) { const r = m.solve(k, b); near(r.F(r.a), 0, 1e-12); near(r.F(b), 0, 1e-12); let lo = 0, hi = 0; for (let i = 0; i <= 3000; i++) { const x = r.a + (b - r.a) * i / 3000, v = src[k](x) - (src[k](r.a) * (b - x) + src[k](b) * (x - r.a)) / (b - r.a); lo = Math.min(lo, v); hi = Math.max(hi, v); } near(lo, r.Fmin, 2e-3, `${k} ${b}`); near(hi, r.Fmax, 2e-3, `${k} ${b}`); } });
+test('どの b でも、すべての c はスライダーの目盛りで「平行」と出る。|x| では出ない', () => { for (const k of Object.keys(src)) { const p = t.params.find(p => p.key === 'c_' + k); for (const b of MA.range(m.T[k].b0, m.T[k].b1, .1)) { const r = m.solve(k, b), hits = new Set(MA.range(p.min, p.max, p.step).filter(c => c < b - 1e-9).map(c => m.hit(r.cs, c)).filter(v => v !== null)); assert.equal(hits.size, r.cs.length, `${k} b=${b}`); } } });
+test('c は b を超えない（b を小さくすると c も下がる）', () => { const s = MA.fix(t, { ...MA.initState(t), b_cubic: -1, c_cubic: 2 }); near(s.c_cubic, -1.05, 1e-9); });
+test('練習1', () => { const z = bisect(x => x ** 3 - 2 * x, -1, 2); assert.equal(z.length, 1); near(z[0], 1, 1e-4); });
+test('練習2', () => { const z = bisect(x => 1 / x, 2, 8); assert.equal(z.length, 1); near(z[0], 4, 1e-4); });
+test('練習3', () => { for (let n = 1; n <= 200; n++) { let I = 0; for (let i = 0; i < 200; i++) I += 1 / (n + (i + .5) / 200) / 200; assert.ok(1 / (n + 1) < I && I < 1 / n); near(I, Math.log(n + 1) - Math.log(n), 1e-5); } });
+test('練習4', () => { assert.equal(bisect(x => Math.abs(x - 1), 0, 3).length, 0); const z = bisect(x => Math.abs(x * x - 1), 0, 3); assert.equal(z.length, 1); near(z[0], 7 / 6, 1e-4); });
+test('練習5', () => { for (const x of [1e3, 1e4, 1e5]) near(x * (Math.log(2 * x + 5) - Math.log(2 * x + 1)), 2, 4 / x, x); });
