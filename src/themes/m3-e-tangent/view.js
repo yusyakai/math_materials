@@ -57,7 +57,7 @@ MA.define({
       g.grid({ step: [1, .2] }).axes({ x: 'x', y: '差', xticks: [[-1, '-1'], [1, '1'], [2, '2']], yticks: [[-.2, '-0.2'], [.2, '0.2'], [.4, '0.4'], [.6, '0.6']] });
       if (q !== null) g.area(d, () => 0, Math.min(0, q), Math.max(0, q), { fill: C.min, fop: .35 });
       g.fn(d, { w: 5, n: 400 });
-      if (q !== null) { g.text(q / 2, d(q / 2), '曲線が下', { color: C.min, bold: true, dir: 's', gap: 10 }); g.pt(q, 0, { color: C.min, r: 8, label: Math.abs(q) > .1 ? 'Q' : undefined, bold: true, dir: q > 0 ? 'ne' : 'nw' }); }
+      if (q !== null) { g.secret(() => g.text(q / 2, d(q / 2), '曲線が下', { color: C.min, bold: true, dir: 's', gap: 10 })); g.pt(q, 0, { color: C.min, r: 8, label: Math.abs(q) > .1 ? 'Q' : undefined, bold: true, dir: q > 0 ? 'ne' : 'nw' }); }
       g.pt(0, 0, { color: C.accent, r: 9, label: 'A', bold: true, dir: 'ne' });
     } },
     { ratio: .6, when: s => s.mode === 'rate', title: '横軸 $h$：<b style="color:#8a6100">直線ABの傾き</b>', view: { x: [-1.2, 1.2], y: [-.4, 3.9] }, draw(g, s) {
@@ -69,7 +69,7 @@ MA.define({
     } },
     { ratio: .6, when: s => s.mode === 'seq', title: '横軸 $n$：底 $\\left(1+\\frac1n\\right)^n$', view: { x: [-1.6, 21.5], y: [1.82, 2.88] }, draw(g, s) {
       g.grid({ step: [5, .2] }).axes({ x: 'n', y: '', origin: [0, 1.9], xticks: [[1, '1'], [5, '5'], [10, '10'], [15, '15'], [20, '20']], yticks: [[2, '2'], [2.2, '2.2'], [2.4, '2.4'], [2.6, '2.6'], [2.8, '2.8']] });
-      g.hline(M.E, { color: C.max, dash: true, w: 3 }).text(3, M.E, 'e', { color: C.max, bold: true, dir: 'n', gap: 6, size: 1.2 });
+      g.secret(() => g.hline(M.E, { color: C.max, dash: true, w: 3 }).text(3, M.E, 'e', { color: C.max, bold: true, dir: 'n', gap: 6, size: 1.2 }));
       for (let n = 1; n <= 20; n++) g.pt(n, M.base(n), { color: n <= s.n ? C.main : '#a9b4c9', r: 4.5 });
       g.seg([s.n, 1.9], [s.n, M.base(s.n)], { color: C.gray, dash: true, w: 2 }).pt(s.n, M.base(s.n), { color: C.accent, r: 9, label: n3(M.base(s.n)), bold: true, dir: 'se' });
     } }
@@ -95,11 +95,11 @@ MA.define({
   questions: [
     { q: '$y=2^x$ と $y=3^x$ の、点 $\\mathrm{A}(0,1)$ での接線は、直線 $y=x+1$ より急だろうか、ゆるやかだろうか。予想してから確かめ、傾きがちょうど $1$ になる底を小数第2位の幅まではさみこもう。そのような底が<b>1つしかない</b>といえるのはなぜか。', set: { mode: 'line', pick: 'free', a: 2 },
       a: '$a=2$ ではゆるやか（傾き約 $0.693$）、$a=3$ では急（約 $1.099$）。$a=2.70$ で約 $0.993$、$a=2.72$ で約 $1.0006$ なので、求める底は $2.70$ と $2.72$ の間にある。<br>底を大きくすると、曲線は A の右で高く、左で低くなり、A での傾きは増え続ける。だから $1$ を通るのは1回だけ。この底が $e=2.71828\\cdots$。', show: { mode: 'line', pick: 'e' } },
-    { q: '$a$ を $2$ から $4$ まで大きくすると、直線 $y=x+1$ との共有点 Q はどう動くだろう。Q が A に重なるとき、直線と曲線の関係はどうなっているか。2枚目の図の色のついた部分にも注目しよう。', set: { mode: 'line', pick: 'free', a: 2 },
+    { q: '$a$ を $2$ から $4$ まで大きくすると、直線 $y=x+1$ との共有点 Q はどう動くだろう。Q が A に重なるとき、直線と曲線の関係はどうなっているか。「結果をかくす」を押し、2枚目の図の色のついた部分にも注目して考えよう。', set: { mode: 'line', pick: 'free', a: 2 },
       a: 'Q は $(1,2)$ から左へ進み、$a=e$ で A に重なり、A の左側へぬけて $a=4$ で $\\left(-\\frac12,\\frac12\\right)$ に来る。<br>$a\\ne e$ では、A と Q の間で曲線が直線の<b>下</b>へもぐる。重なった瞬間はもぐる部分が消え、直線は曲線に接する。このとき $e^x\\geqq x+1$ がすべての $x$ で成り立つ。', show: { mode: 'line', pick: 'e' } },
     { q: '$y=e^x$ の接点 P を右へ $1$ 動かすと、接線と $x$ 軸の交点 T はどれだけ動くだろう。P を動かして、P と T の位置に<b>いつも</b>成り立つ関係を見つけ、三角形をかいて理由を考えよう。', set: { mode: 'touch', t: -1, tri: false },
       a: 'T もちょうど $1$ 動く。T はいつも P の真下 H の $1$ つ左にある。<br>接線の傾きは $\\dfrac{\\mathrm{PH}}{\\mathrm{TH}}$。$y=e^x$ では「傾き＝高さ PH」だから $\\mathrm{TH}=1$。逆にいうと、$1$ つ左の点と結ぶだけで接線がひける。', show: { mode: 'touch', t: 1, tri: true } },
-    { q: '底を $a=\\left(1+\\frac1n\\right)^n$ にすると、曲線 $y=a^x$ は直線 $y=x+1$ 上のどの点を通るだろう。$n$ を大きくしたときの点 Q の行き先から、$a$ が近づく値を説明しよう。$n=-2$ とした底なら $e$ より大きいか、小さいか。', set: { mode: 'seq', n: 1 },
+    { q: '底を $a=\\left(1+\\frac1n\\right)^n$ にすると、曲線 $y=a^x$ は直線 $y=x+1$ 上のどの点を通るだろう。$n$ を大きくしたときの点 Q の行き先から、$a$ が近づく値を説明しよう。$n=-2$ とした底なら $e$ より大きいか、小さいか。「結果をかくす」を押してから考えよう。', set: { mode: 'seq', n: 1 },
       a: '$x=\\frac1n$ を代入すると $a^{\\frac1n}=1+\\frac1n$ なので、$\\mathrm{Q}\\left(\\frac1n,\\ 1+\\frac1n\\right)$ を通る。$n\\to\\infty$ で Q は A に近づき、交わる直線は接線に変わるから、$a$ は $e$ に近づく。Q が A の右にある間は $a<e$。<br>$n=-2$ なら $a=\\left(\\frac12\\right)^{-2}=4$ で、Q は A の左の $\\left(-\\frac12,\\frac12\\right)$。だから $e$ より大きい。', show: { mode: 'seq', n: 20 } }
   ],
   explain: `<h3>$e$ は「A での傾きが1になる底」</h3><p>$y=a^x$ の点 $(0,1)$ での接線の傾きは、2点を結ぶ直線の傾きの極限 $\\displaystyle\\lim_{h\\to0}\\frac{a^h-1}{h}$。この値は底で決まり、$a$ が大きいほど大きい。ちょうど $1$ になる底を $e$ と定めるので、</p><p>$$\\lim_{h\\to0}\\frac{e^h-1}{h}=1$$</p>

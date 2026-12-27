@@ -38,7 +38,7 @@ MA.define({
         const f = g.fs, X = g.w - 8, T = (t, y, o) => g.text(g.ux(X), g.uy(y), t, { fixed: true, anchor: 'r', ...o });
         T(ox(r.seq), f * 1.05, { color: C.max, bold: true, size: 1.3 });
         T(r.seq.map(v => fr(v ? r.a : r.q, r.b)).join('·'), f * 3.05, { color: C.ink });
-        T(`= ${fr(r.one, r.den)}`, f * 5.3, { color: C.max, bold: true });
+        T(`= ${fr(r.one, r.den)}`, f * 5.3, { color: C.max, bold: true, secret: true });
         g.text(g.ux(X), 0, '成功 →', { fixed: true, anchor: 'r', dy: Math.max(rad(n) * g.ky + 12 * u, 38 * u), size: .8, color: '#334155' });
         g.text(0, n, '失敗 ↑', { fixed: true, anchor: 'm', dy: -Math.max(rad(0) * g.ky + 12 * u, 20 * u), size: .8, color: '#334155' });
       } },
@@ -50,7 +50,7 @@ MA.define({
           g.rect(i - W, 0, 2 * W, v, { fill: on ? C.max : C.main, fop: on ? .22 : .2, color: on ? C.max : C.main, w: on ? 2.4 : 1.4 });
           if (on) g.rect(i - W, (s.j - 1) * t, 2 * W, one, { fill: C.max, fop: .95, color: 'none' });
           for (let q = 1; q < c; q++) if (t * g.ky > 4) g.seg([i - W, q * t], [i + W, q * t], { color: on ? C.max : C.main, w: 1 });
-          g.text(i, v, dec(v), { fixed: true, dy: -g.fs * .75, size: .86, bold: on, color: on ? C.max : C.main });
+          g.text(i, v, dec(v), { fixed: true, dy: -g.fs * .75, size: .86, secret: true, bold: on, color: on ? C.max : C.main });
           g.text(i, 0, String(i), { fixed: true, dy: g.fs * .85, size: .95, bold: on, color: on ? C.max : C.ink }); });
         g.seg([g.x0, 0], [g.x1, 0], { color: C.ink, w: 2 }).text(r.n / 2, 0, '成功の回数 k', { fixed: true, dy: g.fs * 2.3, size: .85, color: '#334155' });
       } }
@@ -71,9 +71,9 @@ MA.define({
       a: '<b>同じ</b>。どちらも $\\frac13$ を2回、$\\frac23$ を2回かけるので $\\frac{4}{81}$。道が違うと<b>かける順番</b>だけが変わり、積は変わらない。同じ点に着く6本は、どれも右へ2つ・上へ2つ進む道だから。', show: { p: '1/3', n: 4, k: 2, j: 5 } },
     { q: '硬貨（$p=\\frac12$）を4回投げる。「○○○○」も「○×○×」も確率は同じ $\\frac1{16}$ なのに、「4回とも表」はめずらしく、「2回だけ表」はよく起こる。なぜだろう。', set: { p: '1/2', n: 4, k: 4, j: 1 },
       a: '着く道の<b>本数</b>が違うから。4回とも表の道は1本、2回だけ表の道は6本ある。「特定の並びになる確率」と「回数だけを決めたときの確率」は別のもの。', show: { p: '1/2', n: 4, k: 2, j: 2, c: true } },
-    { q: '$p=\\frac13,\\ n=4$ のとき、1本の道として最も確率が高いのはどの道だろう。その道が着く点は、棒グラフの頂上と同じだろうか。', set: { p: '1/3', n: 4, k: 4, j: 1 },
+    { q: '$p=\\frac13,\\ n=4$ のとき、1本の道として最も確率が高いのはどの道だろう。「結果をかくす」を押し、かけ算で確かめよう。その道が着く点は、棒グラフの頂上と同じだろうか。', set: { p: '1/3', n: 4, k: 4, j: 1 },
       a: '1本では「××××」の $\\frac{16}{81}$ が最大（失敗のほうが起こりやすいから）。しかし頂上は $k=0$ ではなく<b>$k=1$</b>。「○が1回」の道は1本 $\\frac{8}{81}$ と半分だが、4本あるので合計 $\\frac{32}{81}$ になる。確率の大きさは「1本の確率」と「本数」の<b>両方</b>で決まる。', show: { p: '1/3', n: 4, k: 1, j: 1 } },
-    { q: '$n=5$ にして $p$ を4つとも試すと、棒グラフの頂上にどんな共通点があるだろう。それは $n=6$ でも成り立つだろうか。', set: { p: '1/2', n: 5, k: 0, j: 1 },
+    { q: '「結果をかくす」を押し、$n=5$ にして $p$ を4つとも試すと、棒グラフの頂上にどんな共通点があるだろう。それは $n=6$ でも成り立つだろうか。', set: { p: '1/2', n: 5, k: 0, j: 1 },
       a: '$n=5$ では、どの $p$ でも<b>同じ高さの頂上が2つ並ぶ</b>。$n=6$ では並ばない。となりの棒との比は $\\dfrac{P(k)}{P(k-1)}=\\dfrac{n-k+1}{k}\\cdot\\dfrac{p}{1-p}$ で、これが $1$ になるのは $k=(n+1)p$ のとき。$n=5$ では $6p$ が $1,2,3,4$ と整数になり、$n=6$ では $7p$ が整数にならない。', show: { p: '1/3', n: 5, k: 2, j: 1 } }
   ],
   explain: `<h3>1本の道の確率は、着く点だけで決まる</h3><p>各回の試行は独立なので、道の確率は1歩ごとの確率の積になる。点 $(k,\\ n-k)$ に着く道は、右へ $k$ 回、上へ $n-k$ 回進む。どの順に進んでも $p$ を $k$ 回、$1-p$ を $n-k$ 回かけるから</p><p>$$\\text{1本の道の確率}=p^k(1-p)^{n-k}$$</p>

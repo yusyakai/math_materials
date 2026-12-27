@@ -24,7 +24,7 @@ function plane(g, s) {
   g.pt(0, 0, { r: 4, color: C.ink });
   g.pt(...p.P, { r: 10, color: p.sg ? col : C.sub, label: 'P', bold: true });
   const t = p.sg > 0 ? ['r>0', 'θ の側'] : p.sg ? ['r<0', 'θ の反対側'] : ['r=0', 'P は極 O'];
-  g.text(g.x0, g.y0, t[0], { fixed: true, anchor: 'l', dx: .2 * f, dy: -2 * f, bold: true, color: p.sg ? col : C.sub }).text(g.x0, g.y0, t[1], { fixed: true, anchor: 'l', dx: .2 * f, dy: -.7 * f, bold: true, color: p.sg ? col : C.sub });
+  g.secret(g => g.text(g.x0, g.y0, t[0], { fixed: true, anchor: 'l', dx: .2 * f, dy: -2 * f, bold: true, color: p.sg ? col : C.sub }).text(g.x0, g.y0, t[1], { fixed: true, anchor: 'l', dx: .2 * f, dy: -.7 * f, bold: true, color: p.sg ? col : C.sub }));
 }
 function graph(g, s) {
   const p = M.point(s.k, s.n, s.th), at = t => [t, M.rOf(s.k, s.n, t)], col = p.sg < 0 ? NEG : p.sg ? POS : C.sub;
@@ -59,11 +59,11 @@ MA.define({
     if (s.k === 'rose') out.push(['できた葉', `$${q.count}$ 枚（$${q.times}$ 回なぞった）`, C.gold]); return out; },
   cases: s => { const q = M.point(s.k, s.n, s.th).sg; return [{ when: '$r>0$', then: '$\\theta$ の向きに $r$ 進む', on: q > 0 }, { when: '$r=0$', then: '極 $\\mathrm O$', on: q === 0 }, { when: '$r<0$', then: '$\\theta$ と反対の向きに $|r|$ 進む', on: q < 0 }]; },
   questions: [
-    { q: '$r=4\\sin2\\theta$ と $r=4\\sin3\\theta$ で、$\\theta$ を $0^\\circ$ から $360^\\circ$ まで動かす。葉はそれぞれ何枚できるだろう。動かす前に予想しよう。', set: rose(2, { th: 0, all: false }),
+    { q: '$r=4\\sin2\\theta$ と $r=4\\sin3\\theta$ で、$\\theta$ を $0^\\circ$ から $360^\\circ$ まで動かす。葉はそれぞれ何枚できるだろう。「結果をかくす」を押し、動かす前に予想しよう。', set: rose(2, { th: 0, all: false }),
       a: '$n=2$ では <b>4枚</b>、$n=3$ では <b>3枚</b>。$n$ を大きくしたのに、葉は減る。$n=4$ なら8枚、$n=5$ なら5枚になる。', show: rose(3, { th: 360 }) },
-    { q: '$r=4\\sin3\\theta$ で $\\theta=90^\\circ$（真上の向き）のとき、点 $\\mathrm P$ は図のどこにあるだろう。右の（スマホでは下の）グラフで $r$ の符号を考えてから確かめよう。', set: rose(3, { th: 60, all: false }),
+    { q: '$r=4\\sin3\\theta$ で $\\theta=90^\\circ$（真上の向き）のとき、点 $\\mathrm P$ は図のどこにあるだろう。右の（スマホでは下の）グラフで $r$ の符号を考え、予想してから動かそう。', set: rose(3, { th: 60, all: false }),
       a: '$r=4\\sin270^\\circ=-4$ なので、真上と反対の<b>真下へ $4$</b> 進んだ点。$60^\\circ<\\theta<120^\\circ$ では $r<0$ で、$\\theta$ の向きは上でも、葉は下にできる。', show: rose(3, { th: 90 }) },
-    { q: '$n=3$ のとき、$\\theta$ が $180^\\circ$ をこえると葉は増えない。何が起きているのだろう。$n=2$ ではどう違うか、式でも説明しよう。', set: rose(3, { th: 180 }),
+    { q: '$n=3$ のとき、$\\theta$ が $180^\\circ$ をこえると葉は増えない。何が起きているのだろう。「結果をかくす」を押してから動かして調べよう。$n=2$ ではどう違うか、式でも説明しよう。', set: rose(3, { th: 180 }),
       a: '<b>同じ葉をもう一度なぞっている</b>。$\\sin3(\\theta+\\pi)=-\\sin3\\theta$ なので、半回転すると $r$ の符号が変わる。向きも符号も逆だから、点は元の場所に戻る。$n=2$ では $\\sin2(\\theta+\\pi)=\\sin2\\theta$ で符号が変わらず、点は極の反対側に移って新しい葉ができる。', show: rose(3, { th: 231 }) },
     { q: '円 $r=4\\cos\\theta$ は、$\\theta$ を $0^\\circ$ から何度まで動かすと完成するだろう。また、円が左半分の平面に出てこないのはなぜだろう。', set: { k: 'circle', th: 45, all: false },
       a: '<b>$180^\\circ$</b> で完成する。$90^\\circ<\\theta\\leqq180^\\circ$ では $\\theta$ は左を向くが、$r<0$ なので点は右側にとられ、円の下半分を描く。$x=r\\cos\\theta=4\\cos^2\\theta\\geqq0$ なので、左側には出ない。', show: { k: 'circle', th: 135, all: true } }

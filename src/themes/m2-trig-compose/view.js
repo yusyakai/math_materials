@@ -50,7 +50,7 @@ function drawW(g, s) {
   }
   if (on && R) {
     const same = Math.abs(z.max.v - z.min.v) < 1e-9;
-    if (!same) { for (const t of z.max.at) g.pt(t, z.max.v, { color: C.main, r: 9, label: `最大 ${vt(z.max.v)}`, bold: true, dir: 'n' }); for (const t of z.min.at) g.pt(t, z.min.v, { color: C.main, r: 9, open: true, label: `最小 ${vt(z.min.v)}`, bold: true, dir: 's' }); }
+    if (!same) g.secret(() => { for (const t of z.max.at) g.pt(t, z.max.v, { color: C.main, r: 9, label: `最大 ${vt(z.max.v)}`, bold: true, dir: 'n' }); for (const t of z.min.at) g.pt(t, z.min.v, { color: C.main, r: 9, open: true, label: `最小 ${vt(z.min.v)}`, bold: true, dir: 's' }); });
   }
   g.pt(th, 0, { color: C.gold, r: 6 }); if (on) g.pt(th, A + B, { color: CR, r: 7 });
 }
@@ -92,7 +92,7 @@ MA.define({
       a: '$\\mathrm{P}$ は縦の直線の上を下りる。$\\mathrm{OP}$ は $2\\sqrt2$ から縮み、$b=0$ で最短の $2$ になり、また $2\\sqrt2$ まで伸びる。だから $r$ は<b>減ってから増える</b>。一方 $\\mathrm{OP}$ の向き $\\alpha$ は $\\dfrac{\\pi}{4}$ から $-\\dfrac{\\pi}{4}$ まで減り続けるので、波は<b>右へ動き続ける</b>。', show: { form: 'free', a: 2, b: -2, n: 2, mode: 'all' } },
     { q: '$\\mathrm{P}$ が $(2,\\ 2)$ のときも $(-2,\\ -2)$ のときも $\\dfrac{b}{a}=1$ である。では、2つの波は同じだろうか。', set: { form: 'free', a: 2, b: 2, n: 2, mode: 'all' },
       a: '同じではない。$\\alpha$ は $\\dfrac{\\pi}{4}$ と $-\\dfrac{3\\pi}{4}$ で、$\\pi$ だけちがう。高さは等しいが、山と谷が入れかわった波になる。$\\tan\\alpha=\\dfrac{b}{a}$ だけでは $\\alpha$ は決まらず、$\\mathrm{P}$ がどの象限にあるかを見る必要がある。', show: { form: 'free', a: -2, b: -2, n: 2, mode: 'all' } },
-    { q: '$\\theta$ を $0\\leqq\\theta\\leqq\\pi$ に限ると、最大値が $r$ に届くときと届かないときがある。$\\mathrm{P}$ がどこにあれば届くだろう。', set: { form: 'free', a: 2, b: 1.5, n: 2, mode: 'rng' },
+    { q: '$\\theta$ を $0\\leqq\\theta\\leqq\\pi$ に限ると、最大値が $r$ に届くときと届かないときがある。$\\mathrm{P}$ がどこにあれば届くだろう。「結果をかくす」を押してから考えよう。', set: { form: 'free', a: 2, b: 1.5, n: 2, mode: 'rng' },
       a: '$\\mathrm{P}$ が $y$ 軸より右か、$y$ 軸の上（$a\\geqq0$）のとき届く。$\\mathrm{Q}$ は $\\mathrm{P}$ から左回りに<b>半周</b>だけ動く。右側から出発すれば円のいちばん上を通るが、左側から出発すると通らない。このとき最大になるのは範囲の端で、最大値は $|b|$ になる。', show: { form: 'free', a: -2, b: 1.5, n: 2, mode: 'rng' } }
   ],
   explain: `<h3>足した波は、回る点の高さ</h3><p>点 $\\mathrm{P}(a,\\ b)$ を、原点のまわりに $\\theta$ だけ回した点を $\\mathrm{Q}$ とする。$\\mathrm{OP}=r$、$\\mathrm{OP}$ の向きの角を $\\alpha$ とすると、$\\mathrm{Q}$ の向きは $\\theta+\\alpha$ なので、高さは $r\\sin(\\theta+\\alpha)$。加法定理で開くと</p>

@@ -61,15 +61,15 @@ MA.define({
       g.axes({ x: deg ? 'x°' : 'x', y: '', xticks: tk, yticks: deg ? [[.01, '0.01']] : [[.5, '0.5']] });
       if (!far(s)) [[-2 * q, deg ? '-180' : '-π', 'nw'], [2 * q, deg ? '180' : 'π', 'ne']].forEach(([p, l, d]) => g.pt(p, 0, { r: 3.5, color: C.main }).text(p, 0, l, { dir: d, gap: 7 * g.u, size: .9 }));
       if (far(s)) for (const a of [1, -1]) for (const b of [1, -1]) g.fn(t => a / Math.abs(t), { from: b > 0 ? .78 : -31, to: b > 0 ? 31 : -.78, color: C.gray, w: 2, dash: true });
-      else g.seg([g.x0, L], [g.x1, L], { color: C.gold, w: 2.6, dash: true }).fn(t => M.bounds(s.u, t)[0], { from: -q, to: q, color: C.sub, w: 2.6, dash: true });
+      else g.secret(() => g.seg([g.x0, L], [g.x1, L], { color: C.gold, w: 2.6, dash: true }).fn(t => M.bounds(s.u, t)[0], { from: -q, to: q, color: C.sub, w: 2.6, dash: true }));
       g.fn(f, { from: far(s) ? g.x0 : -xe * .87, to: far(s) ? xe * .92 : xe * .87, w: 4.5, n: far(s) ? 700 : 300 });
       if (far(s)) g.text(9, 1 / 9, 'y=\\frac{1}{|x|}', { color: C.gray, bold: true, dir: 'ne', gap: 22 * g.u });
-      else { g.text(xe * .8, L, deg ? 'y=\\frac{π}{180}' : 'y=1', { color: C.gold, bold: true, dir: deg ? 's' : 'n', gap: 5 }).seg([-xe * .58, L * .7], [-q * Math.acos(.7) / (PI / 2), L * .7], { color: C.sub, w: 1.4 }).text(-xe * .6, L * .7, deg ? 'y=\\frac{π}{180}cos x°' : 'y=cos x', { fixed: true, anchor: 'r', color: C.sub, bold: true }).text(q * 1.5, f(q * 1.5), deg ? 'y=\\frac{sin x°}{x}' : 'y=\\frac{sin x}{x}', { color: C.main, bold: true, dir: 'ne', gap: 10 * g.u }); }
+      else { g.secret(() => g.text(xe * .8, L, deg ? 'y=\\frac{π}{180}' : 'y=1', { color: C.gold, bold: true, dir: deg ? 's' : 'n', gap: 5 }).seg([-xe * .58, L * .7], [-q * Math.acos(.7) / (PI / 2), L * .7], { color: C.sub, w: 1.4 }).text(-xe * .6, L * .7, deg ? 'y=\\frac{π}{180}cos x°' : 'y=cos x', { fixed: true, anchor: 'r', color: C.sub, bold: true })); g.text(q * 1.5, f(q * 1.5), deg ? 'y=\\frac{sin x°}{x}' : 'y=\\frac{sin x}{x}', { color: C.main, bold: true, dir: 'ne', gap: 10 * g.u }); }
       if (v !== null) g.seg([x, 0], [x, v], { color: C.accent, w: 2, dash: true }).pt(x, v, { color: C.accent, r: 8 });
       g.pt(0, L, { color: v === null ? C.max : C.main, r: v === null ? 9 : 6, open: true });
       if (v === null) g.text(0, L, 'x=0 の値はない', { fixed: true, anchor: 'm', color: C.max, bold: true, dy: -g.fs * 1.2 });
-      else if (Math.abs(x) < xe * .19) g.text(x, L, sig(v), { fixed: true, anchor: far(s) ? 'l' : x > 0 ? 'l' : 'r', color: C.accent, bold: true, dx: (x > 0 || far(s) ? 1 : -1) * g.fs * .4, dy: -g.fs * .95 });
-      else g.text(x, v, sig(v), { color: C.accent, bold: true, dir: x > 0 ? 'e' : 'w', gap: 14 * g.u });
+      else if (Math.abs(x) < xe * .19) g.text(x, L, sig(v), { secret: true, fixed: true, anchor: far(s) ? 'l' : x > 0 ? 'l' : 'r', color: C.accent, bold: true, dx: (x > 0 || far(s) ? 1 : -1) * g.fs * .4, dy: -g.fs * .95 });
+      else g.text(x, v, sig(v), { secret: true, color: C.accent, bold: true, dir: x > 0 ? 'e' : 'w', gap: 14 * g.u });
     },
     handles: s => { const x = X(s), v = M.ratio(s.u, x); return v === null ? [] : [{ x, y: v, name: 'xを動かす', move: a => s.u === 'rad' ? { x: MA.clamp(a, -1, 1) } : { d: MA.clamp(a, -60, 60) } }]; } }
   ],
@@ -87,7 +87,7 @@ MA.define({
   questions: [
     { q: '$x$ を $0.8\\to0.3\\to0.05$ と小さくしていく。そのたびに弧が同じくらいの大きさに見えるまで<b>拡大</b>したら、垂線 BH・弧 AB・接線 AT はどんな図に見えるだろう。動かす前に、$x=0.05$ の図をかいて予想しよう。', set: { u: 'rad', x: .8, z: true },
       a: '3本がほとんど重なって、<b>1本の縦の線分</b>に見える。弧はまっすぐに近づき、左右のすき間 AH は、縦の長さに比べてずっと小さくなる。3つの長さはどれも $0$ に近づくが、<b>長さの比は $1$ に近づく</b>。これが $\\dfrac{\\sin x}{x}\\to1$ の図での意味。', show: { u: 'rad', x: .05, z: true } },
-    { q: '$x\\to0$ のとき、$\\dfrac{\\sin x}{x}$ は $1$ より大きい側から近づくか、小さい側から近づくか。$x$ が負の側から近づくときはどうか。単位円の図形の大小をもとに説明しよう。', set: { u: 'rad', x: .8, z: false },
+    { q: '$x\\to0$ のとき、$\\dfrac{\\sin x}{x}$ は $1$ より大きい側から近づくか、小さい側から近づくか。$x$ が負の側から近づくときはどうか。「結果をかくす」を押し、単位円の図形の大小をもとに説明しよう。', set: { u: 'rad', x: .8, z: false },
       a: 'どちらの側からでも、$1$ より<b>小さい</b>側から近づく。$x>0$ では △OAB は扇形 OAB に含まれるので $\\dfrac12\\sin x<\\dfrac12x$、つまり $\\dfrac{\\sin x}{x}<1$。$x<0$ では図が上下に折り返されるだけで、$\\dfrac{\\sin(-x)}{-x}=\\dfrac{\\sin x}{x}$ だから比は同じ値になる。', show: { u: 'rad', x: -.8, z: false } },
     { q: '角の単位を度数法に変えても、$\\dfrac{\\sin x^\\circ}{x}$ は $1$ に近づくだろうか。単位円の図は変わらないのに、何が変わるのだろう。', set: { u: 'rad', x: .5, z: true },
       a: '$1$ ではなく $\\dfrac{\\pi}{180}\\fallingdotseq0.01745$ に近づく。図の中では「垂線 ÷ 弧」がやはり $1$ に近づくが、度数法の $x$ は<b>弧の長さではない</b>。弧の長さは $\\dfrac{\\pi}{180}x$ なので、$\\dfrac{\\sin x^\\circ}{x}=\\dfrac{\\pi}{180}\\times\\dfrac{垂線}{弧}$ となる。角を弧の長さで表す弧度法だから、極限がちょうど $1$ になる。', show: { u: 'deg', d: 10, z: true } },
