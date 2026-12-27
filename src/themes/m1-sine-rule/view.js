@@ -49,7 +49,7 @@ function drawBars(g, s) {
     const y = 2.14 - i; g.text(-.35, y + .2, k, { fixed: true, anchor: 'r', color: col, bold: true, size: 1.15 });
     if (t === null) { g.text(.2, y + .2, i ? '三角形ができない' : `a=${num(v)}`, { fixed: true, anchor: 'l', color: C.gray }); return; }
     const L = v / sn(t); g.rect(0, y, L, .4, { fill: col, fop: .1, color: col, w: 1.6, dash: true }).rect(0, y, v, .4, { fill: col, fop: .75, color: col, w: 1.6 });
-    g.text(.12, y + .6, `${k}=${num(v)}`, { fixed: true, anchor: 'l', color: col, bold: true }).text(3, y + .6, `sin ${K}=${num(sn(t), 3)}`, { fixed: true, anchor: 'l', color: C.ink }).text(L, y + .6, `${k}÷sin ${K}=${num(L)}`, { fixed: true, anchor: 'r', color: C.ink, bold: true });
+    g.text(.12, y + .6, `${k}=${num(v)}`, { fixed: true, anchor: 'l', color: col, bold: true }).text(3, y + .6, `sin ${K}=${num(sn(t), 3)}`, { fixed: true, anchor: 'l', color: C.ink }).text(L, y + .6, `${k}÷sin ${K}=${num(L)}`, { fixed: true, anchor: 'r', color: C.ink, bold: true, secret: true });
   });
 }
 const cols = [C.main, C.sub];

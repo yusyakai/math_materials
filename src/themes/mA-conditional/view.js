@@ -52,10 +52,10 @@ MA.define({
       bar(0, t, h2, SICK, .5); bar(t, 1, h2, WELL, .5); g.rect(0, h2[0], 1, h2[1] - h2[0], { color: C.ink, w: 2.5 });
       if (t > 0 && t < 1) g.seg([t, h2[0]], [t, h2[1]], { color: C.ink, w: 3 });
       const wide = v => v * g.kx > f * 4.2, my = (h2[0] + h2[1]) / 2;
-      if (wide(t)) T(t / 2, my, `${pc(t)}%`, { size: 1.3 }); if (wide(1 - t)) T((1 + t) / 2, my, `${pc(1 - t)}%`, { size: 1.3 });
+      if (wide(t)) T(t / 2, my, `${pc(t)}%`, { size: 1.3, secret: true }); if (wide(1 - t)) T((1 + t) / 2, my, `${pc(1 - t)}%`, { size: 1.3, secret: true });
       g.seg([P, h2[0] - .03], [P, h2[1] + .05], { color: C.sub, w: 3, dash: true }); T(P, h2[1] + .1, `全体では ${s.p}%`, { color: C.sub, anchor: P < .2 ? 'l' : P > .8 ? 'r' : 'm' });
       T(0, .15, `病気 ${z.a}人`, { anchor: 'l', color: SICK }); T(1, .15, `病気でない ${z.b}人`, { anchor: 'r', color: WELL });
-      if (!wide(t)) T(0, .15, `${pc(t)}%`, { dy: f * 1.45, anchor: 'l', color: SICK, size: 1.15 }); if (!wide(1 - t)) T(1, .15, `${pc(1 - t)}%`, { dy: f * 1.45, anchor: 'r', color: WELL, size: 1.15 });
+      if (!wide(t)) T(0, .15, `${pc(t)}%`, { dy: f * 1.45, anchor: 'l', color: SICK, size: 1.15, secret: true }); if (!wide(1 - t)) T(1, .15, `${pc(1 - t)}%`, { dy: f * 1.45, anchor: 'r', color: WELL, size: 1.15, secret: true });
     } }
   ],
   formula: s => `$P_{${B(s)}}(A)=P(A\\cap ${B(s)})\\div P(${B(s)})$`,
