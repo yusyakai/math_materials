@@ -76,6 +76,7 @@ details>div{border-left:4px solid #a5b4fc;padding:.3rem .2rem .3rem .9rem;margin
 .explain h3{font-size:1.05rem;margin:.9rem 0 .2rem}.explain h3:first-child{margin-top:0}
 .explain p{margin:.3rem 0}.explain ul,.explain ol{display:block;margin:.3rem 0;padding-left:1.4rem}
 .explain table,details table{border-collapse:collapse;margin:.4rem 0}.explain td,.explain th,details td,details th{border:1px solid var(--line);padding:.25rem .7rem;text-align:center}
+details table,section .q table{border-collapse:collapse}section .q td,section .q th{border:1px solid var(--line);padding:.2rem .6rem;text-align:center}
 .lv{float:right;font-size:.8rem;color:var(--mute);border:1px solid var(--line);border-radius:1rem;padding:0 .7rem;margin-left:.5rem}
 .katex{font-size:1.12em}.katex-display{margin:.5em 0;overflow-x:auto;overflow-y:hidden;padding:.1em 0}
 /* 一覧 */
