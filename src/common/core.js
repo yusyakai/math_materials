@@ -310,11 +310,11 @@ MA.mount = (el, t, nav) => {
   const ro = root.ResizeObserver ? new ResizeObserver(req) : null; if (ro) figs.forEach(f => ro.observe(f)); draw(); MA.current = { t, s, set, draw };
   return () => { stop(); if (ro) ro.disconnect(); };
 };
-MA.boot = o => { // o.id: 1テーマだけのページ / なし: 全部入り
+MA.boot = o => { // o.id: 1テーマだけのページ / なし: 全部入り / o.plain: 全部入りで、アドレスの # のあとをテーマIDだけにする（値は書き込まない）
   const el = root.document.getElementById('app'), L = root.location, H = root.history, rep = h => { try { H.replaceState(null, '', h); } catch (e) { } };
   if (o.id) return MA.mount(el, MA.themes[o.id], { home: o.home, query: () => L.hash.slice(1), replace: q => rep(q ? '#' + q : L.pathname + L.search) });
   const list = root.document.getElementById('list'); let off = null;
-  const go = () => { if (/^#sub-/.test(L.hash) && !off) return; const m = L.hash.match(/^#\/([\w-]+)\??(.*)/); if (off) { off(); off = null; } const t = m && MA.themes[m[1]]; list.hidden = !!t; el.hidden = !t; el.innerHTML = ''; root.scrollTo(0, 0); if (t) off = MA.mount(el, t, { home: '#/', query: () => m[2], replace: q => rep('#/' + t.id + (q ? '?' + q : '')) }); else root.document.title = '高校数学 動く図の教材'; };
+  const go = () => { if (/^#sub-/.test(L.hash) && !off) return; const m = L.hash.match(/^#\/?([\w-]+)\??(.*)/); if (off) { off(); off = null; } const t = m && MA.themes[m[1]]; list.hidden = !!t; el.hidden = !t; el.innerHTML = ''; root.scrollTo(0, 0); if (t) off = MA.mount(el, t, { home: o.plain ? '#list' : '#/', query: () => m[2], replace: q => o.plain || rep('#/' + t.id + (q ? '?' + q : '')) }); else root.document.title = '高校数学 動く図の教材'; };
   root.addEventListener('hashchange', go); go();
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

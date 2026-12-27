@@ -1,4 +1,4 @@
-:root{--ink:#0f172a;--mute:#475569;--line:#cbd5e1;--bg:#f1f5f9;--main:#1d4ed8;--th:30px;font-size:16px}
+:root{--ink:#0f172a;--mute:#475569;--line:#cbd5e1;--bg:#f1f5f9;--main:#1d4ed8;--th:30px;font-size:16px;color-scheme:light}
 :root.big{font-size:20px}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
