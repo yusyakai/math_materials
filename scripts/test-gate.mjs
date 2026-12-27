@@ -8,5 +8,7 @@ const pub = published(); if (new Set(pub).size !== pub.length || pub.some(i => !
 const env = { ...process.env }; for (const e in env) if (/^GIT_|^NODE_TEST/.test(e)) delete env[e];
 const run = (args, E) => new Promise(r => { let o = ''; const p = spawn('node', args, { cwd: ROOT, env: { ...env, ...E } }); p.stdout.on('data', d => { o += d; }); p.stderr.on('data', d => { o += d; }); p.on('close', c => r([c, o])); });
 const todo = ids.filter(i => { now[i] = base + hash(`src/themes/${i}`); return old[i] !== now[i]; }), Q = todo.flatMap(i => [[i, ['--test', '--test-reporter=dot', `src/themes/${i}/test.mjs`]], [i, ['--test', '--test-reporter=dot', 'tests/sweep-0.test.mjs']]]);
+// 図形ツールも同じ扱い（ツール本体・作図の共通部品・PDFの部品が変わったら走らせる）
+if (fs.existsSync(path.join(ROOT, 'src/tools/figure/model.js'))) { const k = 'tool:figure'; now[k] = hash('src/tools/figure', 'src/common/core.js', 'vendor/pdfjs'); if (old[k] !== now[k]) { todo.push(k); for (const t of fs.readdirSync(path.join(ROOT, 'src/tools/figure')).filter(x => x.endsWith('.test.mjs'))) Q.unshift([k, ['--test', '--test-reporter=dot', `src/tools/figure/${t}`]]); } }
 await Promise.all([0, 1, 2, 3].map(async () => { for (let q; (q = Q.shift());) { const [c, o] = await run(q[1], { THEME: q[0] }); if (c !== 0) { bad += `${q[0]}:\n${o.slice(-1500)}\n`; delete now[q[0]]; } } }));
-fs.writeFileSync(f, JSON.stringify(now)); if (bad) { console.error(bad); process.exit(1); } console.log(`検査合格（今回走らせた ${todo.length}、前回から変更なし ${ids.length - todo.length}）`);
+fs.writeFileSync(f, JSON.stringify(now)); if (bad) { console.error(bad); process.exit(1); } console.log(`検査合格（今回走らせた ${todo.length}、前回から変更なし ${Object.keys(now).length - todo.length}）`);

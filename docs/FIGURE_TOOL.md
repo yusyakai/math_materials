@@ -28,5 +28,7 @@
 ```
 線分 a-b の途中にほかの点が乗っていてよい（A-D-B と並ぶとき、segs は A-B の1本でも、A-D・D-B でもよい）。model.js 側がどちらも同じに扱う。
 
+追加の任意項目：labels に `meas:true`（図から測った値）と `ox, oy`（文字を手で動かした位置）。`points.def.type` は mid, foot, inter, onseg, bisfoot, incenter, circum, centroid, ortho, linecircle, touch, para, reflect, perp, oncirc など（一覧は model.js）。知らない項目は `Fig.normalize` が落とす。
+
 ## 取り込みの約束
 `FigImport.open({ onDone(fig){} })` は、最後に上の形式の図を1つ返す。自動で読めなかったものは空のまま返し、画面で直せる。実在の模試の紙面・図・文章は、リポジトリにも見本にもテストにも入れない。見本のPDFは自作する。
