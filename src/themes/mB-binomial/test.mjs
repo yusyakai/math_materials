@@ -1,0 +1,27 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('mB-binomial');
+const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
+/** 別の方法：1回ずつ試行を足す漸化式 P_{n+1}(k)=P_n(k)(1-p)+P_n(k-1)p */
+const steps = (n, p) => { let d = [1]; for (let i = 0; i < n; i++) { const e = Array(d.length + 1).fill(0); d.forEach((q, k) => { e[k] += q * (1 - p); e[k + 1] += q * p; }); d = e; } return d; };
+/** 別の方法：正規曲線の面積をシンプソンの公式で */
+const area = (a, b, mu = 0, sd = 1, N = 2000) => { const f = x => Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / Math.sqrt(2 * Math.PI * sd * sd), h = (b - a) / N; let s = f(a) + f(b); for (let i = 1; i < N; i++) s += f(a + i * h) * (i % 2 ? 4 : 2); return s * h / 3; };
+const ns = MA.range(5, 100, 1), ps = MA.range(.1, .9, .05);
+test('確率が漸化式と一致し、合計1・平均np・分散np(1-p)（全スライダー値）', () => { for (const p of ps) { let d = steps(5, p); for (const n of ns) { if (n > 5) { const e = Array(n + 1).fill(0); d.forEach((q, k) => { e[k] += q * (1 - p); e[k + 1] += q * p; }); d = e; }
+  const r = m.solve({ n, p }); let a = 0, b = 0, c = 0; r.P.forEach((q, k) => { assert.ok(Math.abs(q - d[k]) <= 1e-11 * d[k] + 1e-300, `n=${n} p=${p} k=${k}: ${q} ${d[k]}`); a += q; b += k * q; c += k * k * q; });
+  near(a, 1, 1e-12, '合計'); near(b, r.m, 1e-10, '平均'); near(c - b * b, r.sd ** 2, 1e-8, '分散'); } } });
+test('大きいnで厳密な整数計算（BigInt）と一致', () => { for (const j of [2n, 7n, 10n, 18n]) { let c = 1n; for (let k = 0n; k <= 100n; k++) { const nmr = c * j ** k * (20n - j) ** (100n - k), v = Number(nmr * 10n ** 160n / 20n ** 100n) / 1e160; near(m.pmf(100, Number(j) / 20, Number(k)) / v, 1, 1e-11, `j=${j} k=${k}`); c = c * (100n - k) / (k + 1n); } } });
+test('コインの裏表をすべて数え上げた結果と一致（n=5〜12）', () => { for (let n = 5; n <= 12; n++) for (const p of ps) { const d = Array(n + 1).fill(0); for (let b = 0; b < 2 ** n; b++) { let w = 1, k = 0; for (let i = 0; i < n; i++) if (b >> i & 1) { w *= p; k++; } else w *= 1 - p; d[k] += w; } d.forEach((q, k) => near(m.pmf(n, p, k), q, 1e-13, `n=${n} p=${p} k=${k}`)); } });
+test('範囲の確率：棒の和と、曲線の面積（数値積分）', () => { for (const n of [5, 6, 10, 25, 50, 99, 100]) for (const p of ps) { const d = steps(n, p), mu = n * p, sd = Math.sqrt(n * p * (1 - p)), R = []; for (let a = 0; a <= n; a += Math.ceil(n / 7)) for (let b = a; b <= n; b += Math.ceil(n / 6)) R.push(['f', a, b]); R.push(['f', 0, n], ['1', 0, 0]);
+  for (const [r, a, b] of R) { const s = m.solve({ n, p, r, a, b }), lo = r === '1' ? mu - sd : a, hi = r === '1' ? mu + sd : b; near(s.exact, d.reduce((q, w, k) => q + (k > lo - 1e-9 && k < hi + 1e-9 ? w : 0), 0), 1e-12, `正確 n=${n} p=${p} ${a}〜${b}`);
+    const z = [(lo - mu) / sd, (hi - mu) / sd].map(v => Math.round((v + Math.sign(v) * 1e-9) * 100) / 100); near(s.near, area(Math.max(-9, z[0]), Math.min(9, z[1])), 1.01e-4, `表 n=${n} p=${p} ${a}〜${b}`); near(s.near, area(Math.max(lo, mu - 9 * sd), Math.min(hi, mu + 9 * sd), mu, sd), 4.2e-3, `面積 n=${n} p=${p} ${a}〜${b}`); } } });
+test('1点だけの範囲は、曲線の面積が0', () => { const r = m.solve({ n: 20, p: .5, r: 'f', a: 10, b: 10 }); assert.equal(r.near, 0); near(r.exact, 184756 / 2 ** 20, 1e-13, '棒1本'); });
+test('nが増えるとゆがみが減り、pと1-pは裏返し', () => { for (const p of ps) { const g = [10, 30, 100].map(n => m.solve({ n, p }).gap); assert.ok(g[0] > g[1] && g[1] > g[2]); } for (const p of [.1, .25, .4]) for (const n of [5, 20, 77]) { const a = m.solve({ n, p }), b = m.solve({ n, p: 1 - p }); a.P.forEach((q, k) => near(q, b.P[n - k], 1e-13, '裏返し')); near(a.gap, b.gap, 1e-11, 'ずれ'); } for (const n of [5, 20, 77]) assert.ok(m.solve({ n, p: .5 }).gap < m.solve({ n, p: .1 }).gap); });
+test('範囲の端は 0≦a≦b≦n に直る', () => { for (const [n, a, b] of [[5, 100, 100], [10, 9, 3], [100, 0, 100]]) { const s = MA.fix(t, { ...MA.initState(t), r: 'f', n, a, b }); assert.ok(0 <= s.a && s.a <= s.b && s.b <= s.n); } });
+test('解説の数値：ずれの表と半整数補正', () => { const g = (n, p) => { const mu = n * p, v = mu * (1 - p), h = 1 / Math.sqrt(2 * Math.PI * v); return (Math.max(...steps(n, p).map((q, k) => Math.abs(q - h * Math.exp(-((k - mu) ** 2) / 2 / v)))) / h * 100).toFixed(1); };
+  const T = [10, 30, 100].map(n => [g(n, .5), g(n, .1)]); assert.deepEqual(T, [['2.5', '25.5'], ['0.8', '10.7'], ['0.2', '6.3']]);
+  near(steps(100, .5).slice(45, 56).reduce((a, b) => a + b), .7287, 5e-5, '正確'); near(area(45, 55, 50, 5), .6826, 1.5e-4, '補正なし'); near(area(44.5, 55.5, 50, 5), .7286, 1.5e-4, '補正あり'); });
+test('練習1 さいころ180回', () => { const d = steps(180, 1 / 3), mu = d.reduce((a, q, k) => a + k * q, 0), v = d.reduce((a, q, k) => a + (k - mu) ** 2 * q, 0); near(mu, 60, 1e-9, '平均'); near(Math.sqrt(v), 2 * Math.sqrt(10), 1e-9, '標準偏差'); });
+test('練習2 4択4問の全数え上げ', () => { let c = 0; for (let i = 0; i < 256; i++) if ([0, 2, 4, 6].filter(k => (i >> k & 3) === 0).length >= 3) c++; assert.equal(c, 13); });
+test('練習3 平均12・標準偏差3', () => { const d = steps(48, .25), mu = d.reduce((a, q, k) => a + k * q, 0); near(mu, 12, 1e-10, '平均'); near(d.reduce((a, q, k) => a + (k - mu) ** 2 * q, 0), 9, 1e-9, '分散'); let c = 0; for (let n = 13; n <= 500; n++) if (Math.abs(12 * (1 - 12 / n) - 9) < 1e-9) c++; assert.equal(c, 1); });
+test('練習4 発芽しない種', () => { near(area(72, 92, 80, 8), .7745, 1.5e-4, '近似'); near(steps(400, .2).slice(72, 93).reduce((a, b) => a + b), .7745, .04, '正確な値とも近い'); });
+test('練習5 割合が0.45〜0.55に入る確率', () => { const P = n => area(.45 * n, .55 * n, n / 2, Math.sqrt(n) / 2); assert.ok(P(385) >= .95 && P(384) < .95); });
