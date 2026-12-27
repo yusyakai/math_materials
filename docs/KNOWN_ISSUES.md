@@ -24,3 +24,15 @@
 | m3-mean-value | c が端に近いと文字が近づく |
 | mB-confidence | 母平均にほぼ接する区間が見分けにくい |
 | m3-riemann の k、mA-repeated-trials の道の番号、mC-roots-unity の k、mB-geometric-sum の打ち消す項 | スライダーの途中で値が止まる（n などで決まる上限のため） |
+| m3-sinx-x | 全体表示で x が0に近いと、A・B・T の文字が密集する（拡大表示なら読める） |
+| mC-polar-conic | e が 0.8〜1.5 のとき、θ によって P が枠の外に出る（その旨を表示） |
+| m2-exp-log | aᵖ が大きいと P・Q が枠の外に出る（値は欄に出る） |
+| mA-triangle-centers | 平たい鈍角三角形では、外接円の一部が枠で切れる |
+| mB-arithmetic-sum | n が大きいと、和の図の目盛りが途中で切り替わる |
+| m1-cosine-rule | 鋭角では図の上側が空き、三角形が小さめになる |
+| mA-shortest-path | 道が71本以上あるときは、道順を間引いて選ぶ |
+| m2-circle-line | 傾きが ±6、±10 のとき、下の図の2点がほぼ重なる |
+| mB-sigma-square | スマホで3枚並べて n=7 にすると、数字が小さい |
+| mA-ceva-menelaus | メネラウスでは三角形が小さめ。比が 5:1 どうしだと、スマホで番号が密集する |
+| m2-trig-compose | r が小さいと、左の図の文字が込み合う |
+| m2-box-volume | 最初はグラフを途中までしか描かないので、右側が空いて見える |
