@@ -6,7 +6,7 @@
 - `src/themes/<テーマID>/` テーマ1つ分（`math.js` 計算、`view.js` 図と文章、`test.mjs` 検算）
 - `src/published.json` 一覧に載せるテーマと順番（検査に合格したものだけ）
 - `scripts/` ビルドと画像検査、`tests/` 全テーマ共通の検査、`vendor/katex/` 数式表示（同梱）
-- `docs/TASKS.md` テーマの優先順と状態、`docs/DECISIONS.md` 判断の記録、`docs/RESEARCH.md` 参考にした出典
+- `docs/TASKS.md` テーマの優先順と状態、`docs/DECISIONS.md` 判断の記録、`docs/RESEARCH.md` 参考にした出典、`docs/KNOWN_ISSUES.md` 既知の弱点と未確認のこと
 
 ## 実行（Node 22以上、追加インストール不要）
 - `npm test` 全テスト（詳しい出力は `npm run test:full`）

@@ -46,7 +46,7 @@ MA.define({
         for (let k = 1; k <= (way === 'two' ? n : N); k++) { const v = t[k - 1]; index(g, k, v ? v > 0 : true, k <= n); }
         const high = g.y1 >= -g.y0, right = high === d <= 0, note = way === 'avg' ? `平均の高さ (a_{1}+a_{${n}})/2=${H / 2}` : '';
         if (note) g.text(right ? g.x1 - .1 : .4, high ? g.y1 : g.y0, note, { fixed: true, anchor: right ? 'r' : 'l', dy: (high ? .7 : -.7) * f, color: C.gold, bold: true });
-        if (seen(r.hi, n) && way !== 'two') { const e = r.hi[r.hi.length - 1] + .5; g.seg([e, g.y0 * .45], [e, g.y1 * .72], { color: C.max, w: 3, dash: true }).text(e, g.y1 * .55, a <= 0 ? '最初の項だけで最大' : 'ここまで足すと最大', { fixed: true, anchor: e > 8 ? 'r' : 'l', dx: e > 8 ? -8 : 8, color: C.max, bold: true }); }
+        if (seen(r.hi, n) && way !== 'two') { const e = r.hi[r.hi.length - 1] + .5; const low = g.y1 < .35 * (g.y1 - g.y0); if (!low || way === 'bar') g.seg([e, g.y0 * (low ? .92 : .45)], [e, g.y1 * .72], { color: C.max, w: 3, dash: true }).text(e, low ? g.y0 * .86 : g.y1 * .55, a <= 0 ? '最初の項だけで最大' : 'ここまで足すと最大', { fixed: true, anchor: e > 8 ? 'r' : 'l', dx: e > 8 ? -8 : 8, color: C.max, bold: true }); }
       } },
     { ratio: .7, title: '和 $S_n$（縦の太線は、足した項の値）',
       view: s => { const v = []; for (let k = 1; k <= Math.max(s.n, 8); k++) v.push(M.sum(s.a, s.d, k)); return { x: X, y: range(v, 1.3) }; },
