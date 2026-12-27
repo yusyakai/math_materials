@@ -1,0 +1,20 @@
+/* チェバ・メネラウス：計算だけ。比は整数の組で持つ（分母は6等分）。B(0,0), C(6,0), A(1.5,10) を固定 */
+MA.math['mA-ceva-menelaus'] = (() => {
+  const N = 6, A = [1.5, 10], B = [0, 0], C = [6, 0];
+  const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a), red = (a, b) => { const g = gcd(a, b); return [a / g, b / g]; };
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  /** チェバ：BP:PC=p:(6-p), CQ:QA=q:(6-q)。O は重み付きの重心、R は CO と AB の交点 */
+  const ceva = (p, q) => {
+    const wB = (N - p) * (N - q), wC = p * (N - q), wA = p * q, S = wA + wB + wC, g = gcd(gcd(wA, wB), wC);
+    return { P: mix(B, C, p / N), Q: mix(C, A, q / N), R: mix(A, B, wB / (wA + wB)), O: [0, 1].map(i => (wA * A[i] + wB * B[i] + wC * C[i]) / S),
+      ratios: [red(p, N - p), red(q, N - q), red(wB, wA)], area: { OAB: wC / g, OBC: wA / g, OCA: wB / g } };
+  };
+  /** メネラウス：AR:RB=r:(6-r), CQ:QA=q:(6-q)。d=0 のとき ℓ // BC で P はない */
+  const mene = (r, q) => {
+    const n = (N - q) * (N - r), m = q * r, d = n - m, Q = mix(C, A, q / N), R = mix(A, B, r / N), none = d === 0;
+    /** 補助線の点 D。P が C の側なら C を通る ℓ の平行線と AB の交点、B の側なら B を通る平行線と CA の交点（どちらも辺の上） */
+    const D = none ? null : d > 0 ? mix(A, B, r / (N - q)) : mix(A, C, (N - q) / r);
+    return { Q, R, none, D, side: none ? '' : d > 0 ? 'C' : 'B', P: none ? null : mix(B, C, n / d), ratios: [none ? null : red(n, m), red(q, N - q), red(r, N - r)] };
+  };
+  return { N, A, B, C, ceva, mene, red, mix };
+})();
