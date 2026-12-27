@@ -1,0 +1,33 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('m3-sinx-x');
+const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
+const all = [...MA.range(-1, 1, .01).map(x => ['rad', x]), ...MA.range(-60, 60).map(x => ['deg', x])];
+const D = Math.atan(1) / 45; // 1度の弧の長さ（tan45°=1 から）
+/** 別の方法：円周上の点を、角の二等分（中点を円周へ押し出す）だけで作る。三角関数は使わない */
+const mid = (p, q) => { const x = p[0] + q[0], y = p[1] + q[1], l = Math.hypot(x, y); return [x / l, y / l]; };
+/** A(1,0) から B までの弧を 2^k 等分した折れ線の長さ（刻みの2乗の誤差を消す） */
+const chord = (B, k) => { let q = B; for (let i = 0; i < k; i++) q = mid([1, 0], q); return Math.hypot(q[0] - 1, q[1]) * 2 ** k; };
+const arcLen = B => (4 * chord(B, 7) - chord(B, 6)) / 3;
+const tri = (p, q) => Math.abs(p[0] * q[1] - p[1] * q[0]) / 2;
+const nz = all.filter(([, x]) => x !== 0);
+test('B は円周上にあり、弧の長さが角（弧度）に等しい', () => { for (const [u, x] of all) { const g = m.geom(u, x), w = u === 'rad' ? x : x * D; near(Math.hypot(...g.B), 1, 1e-14, x); near(arcLen(g.B), Math.abs(w), 1e-9, `${u} ${x}`); near(g.arc, Math.abs(w), 1e-14, x); assert.equal(Math.sign(g.B[1]), Math.sign(x)); } });
+test('T は直線 OB と x=1 の交点、H は垂線の足', () => { for (const [u, x] of all) { const g = m.geom(u, x); near(g.T[1], g.B[1] / g.B[0], 1e-14, x); assert.equal(g.T[0], 1); assert.equal(g.H[0], g.B[0]); assert.equal(g.H[1], 0); near(g.tan, Math.abs(g.T[1]), 1e-14, x); near(g.sin, Math.abs(g.B[1]), 1e-14, x); } });
+test('面積：座標と数値積分で △OAB < 扇形 < △OAT、面積は長さの半分', () => { for (const [u, x] of nz) { const g = m.geom(u, x), a = tri(g.A, g.B), c = tri(g.A, g.T), y1 = Math.abs(g.B[1]), k = g.B[0] / y1;
+  let s = 0; const n = 200; for (let i = 0; i <= n; i++) { const y = y1 * i / n; s += (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * (Math.sqrt(1 - y * y) - k * y); } s *= y1 / n / 3; // 扇形を横に切って積分
+  near(a, g.sin / 2, 1e-14, x); near(s, g.arc / 2, 1e-8, x); near(c, g.tan / 2, 1e-14, x); assert.ok(a < s && s < c, `${u} ${x}`); } });
+test('比の値がテイラー展開と一致し、cos と 1 の間にある。x=0 は値なし', () => { for (const [u, x] of nz) { const w = u === 'rad' ? x : x * D; let p = 1, s = 0, c = 0, q = 1; for (let k = 0; k < 12; k++) { s += p; c += q; p *= -w * w / ((2 * k + 2) * (2 * k + 3)); q *= -w * w / ((2 * k + 1) * (2 * k + 2)); }
+  const L = u === 'rad' ? 1 : D, r = m.ratio(u, x), [lo, hi] = m.bounds(u, x); near(r, s * L, 1e-14, x); near(lo, c * L, 1e-14, x); near(hi, L, 1e-16, x); assert.ok(lo < r && r < hi, `${u} ${x}`); near(m.ratio(u, -x), r, 1e-16, x); } assert.equal(m.ratio('rad', 0), null); assert.equal(m.ratio('deg', 0), null); });
+test('両側から 1 と π/180 に近づき、0 に近いほど極限に近い', () => { for (const [u, L] of [['rad', 1], ['deg', D]]) { for (const x of [1e-4, -1e-4]) near(m.ratio(u, x), L, 1e-8, u); const v = MA.range(1, 60).map(i => m.ratio(u, u === 'rad' ? i / 60 : i)); v.forEach((r, i) => { if (i) assert.ok(r < v[i - 1]); }); } });
+test('拡大した窓に A・B・H・T がいつも入り、接線が窓の高さの7割以上を使う', () => { for (const asp of [.5, .74, 1.1, 1.36, 1.8]) for (const [u, x] of nz) { const g = m.geom(u, x), z = m.zoom(g, asp); for (const p of [g.A, g.B, g.H, g.T, g.M]) assert.ok(p[0] > z.x[0] && p[0] < z.x[1] && p[1] > z.y[0] && p[1] < z.y[1], `${u} ${x}`); assert.ok(g.tan / (z.y[1] - z.y[0]) > .7); const w = m.whole(g.sg, asp); for (const p of [g.A, g.B, g.T, [0, 0]]) assert.ok(p[0] > w.x[0] && p[0] < w.x[1] && p[1] > w.y[0] && p[1] < w.y[1], `全体 ${u} ${x}`); near((w.y[1] - w.y[0]) * z.k, z.y[1] - z.y[0], 1e-12, '倍率'); } });
+test('発問1：拡大図の左右のすき間は、角が小さいほど高さに比べて小さい', () => { let b = 9; for (const x of [.8, .3, .05, .01]) { const g = m.geom('rad', x), r = Math.hypot(g.A[0] - g.H[0], 0) / g.tan; assert.ok(r < b); b = r; } assert.ok(b < .006); });
+test('単位の切りかえで角がほぼ保たれ、符号と 0 も保たれる', () => { for (const x of MA.range(-1, 1, .01)) { const d = m.swap('deg', x); near(d * D, x, .0088, x); assert.equal(Math.sign(d), Math.sign(x)); } for (const d of MA.range(-57, 57)) { const x = m.swap('rad', d); near(x, d * D, .0051, d); assert.equal(Math.sign(x), Math.sign(d)); } assert.equal(m.swap('rad', 60), 1); });
+test('図の点をその場に動かしても値が変わらず、どこへ動かしても範囲内', () => { for (const [u, x] of nz) for (const i of [0, 1]) { const s = MA.fix(t, { ...MA.initState(t), u, [u === 'rad' ? 'x' : 'd']: x }), k = u === 'rad' ? 'x' : 'd', h = t.plots[i].handles(s)[0]; near(MA.fix(t, { ...s, ...h.move(h.x, h.y, s) })[k], x, 1e-9, `${u} ${x} 図${i}`); for (const [a, b] of [[-1, .1], [0, 0], [1, -2], [900, 5]]) assert.ok(Number.isFinite(MA.fix(t, { ...s, ...h.move(a, b, s) })[k])); } });
+/** x と x/2 の値から誤差の主な項を消して、x→0 の極限を見積もる */
+const lim0 = (f, p = 2, h = 1e-3) => (2 ** p * f(h / 2) - f(h)) / (2 ** p - 1);
+test('練習1 sin3x/x と sin2x/sin5x', () => { for (const h of [1e-3, -1e-3]) { near(lim0(x => Math.sin(3 * x) / x, 2, h), 3, 1e-9, '(1)'); near(lim0(x => Math.sin(2 * x) / Math.sin(5 * x), 2, h), 2 / 5, 1e-9, '(2)'); } });
+test('練習2 (1-cos3x)/x^2', () => { for (const h of [1e-2, -1e-2]) near(lim0(x => (1 - Math.cos(3 * x)) / (x * x), 2, h), 9 / 2, 1e-6, '極限'); });
+test('練習3 (x+tan3x)/sin2x', () => { for (const h of [1e-3, -1e-3]) near(lim0(x => (x + Math.tan(3 * x)) / Math.sin(2 * x), 2, h), 2, 1e-8, '極限'); });
+test('練習4 x→∞', () => { for (const x of [1e6, 3.3e6, 1e7 + .4]) { near(Math.sin(3 * x) / x, 0, 1e-6, '(1)'); near(x * Math.sin(3 / x), 3, 1e-9, '(2)'); } });
+test('練習5 扇形の内接円：距離の条件から二分法で求めた半径と一致', () => {
+  const solve = th => { let a = 0, b = 1; for (let i = 0; i < 100; i++) { const r = (a + b) / 2, p = [(1 - r) * Math.cos(th / 2), (1 - r) * Math.sin(th / 2)]; p[1] > r ? a = r : b = r; } return a; }; // P から OA（x軸）までの距離と r を比べる
+  for (const th of [.01, .3, 1, Math.PI / 3, 2, 3]) near(solve(th), Math.sin(th / 2) / (1 + Math.sin(th / 2)), 1e-12, th); near(lim0(th => solve(th) / th, 1), 1 / 2, 1e-6, '極限'); });
