@@ -1,0 +1,30 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
+const { m, t, MA } = load('mC-polar-conic');
+const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`), rel = (a, b, e, msg) => near(a, b, e * Math.max(1, Math.abs(b)), msg);
+const ES = MA.range(.2, 2, .1), TH = MA.range(0, 360, 5), R = Math.PI / 180, dist = (x, y, p, q) => Math.sqrt((x - p) ** 2 + (y - q) ** 2);
+/** 二分法。f は [lo,hi] で符号が変わる */
+const bis = (f, lo, hi) => { const s = f(lo) > 0; for (let i = 0; i < 100; i++) { const c = (lo + hi) / 2; if ((f(c) > 0) === s) lo = c; else hi = c; } return (lo + hi) / 2; };
+/** 極方程式を使わず、原点を通る向き deg の直線上で PF=k·PH となる点の位置（符号つき）を直接さがす */
+const scan = (k, d, deg, sg) => { const c = Math.cos(deg * R), f = u => Math.abs(u) - k * Math.abs(d - u * c); // 準線と交わるまで（F側）と、その先を分ける
+  const cross = d / c, far = 1e6; return sg > 0 ? bis(f, 0, c > 1e-12 ? cross : far) : bis(f, c < -1e-12 ? cross : 0, -far); };
+test('全目盛り：PF÷PH=e、準線は x=3（座標から距離を測る）', () => { let n = 0; for (const e of ES) for (const a of TH) { const r = m.point(e, a); if (!r.sg) { n++; continue; } const [x, y] = r.P; rel(dist(x, y, 0, 0), e * Math.abs(x - 3), 1e-9, `e=${e} θ=${a}`); rel(r.PF / r.PH, e, 1e-9, '比'); assert.equal(r.H[0], 3); } assert.equal(n, 3); });
+test('全目盛り：距離の条件だけから二分法で求めた r と一致（負の r を含む）', () => { for (const e of ES) for (const a of TH) { const r = m.point(e, a); if (r.sg && Math.abs(r.r) < 1e4) rel(scan(e, 3, a, r.sg), r.r, 1e-6, `e=${e} θ=${a}`); } });
+test('点がないのは e=1 の180°と e=2 の120°,240° だけで、その向きには条件に合う点がない', () => {
+  const none = []; for (const e of ES) for (const a of TH) if (!m.point(e, a).sg) none.push(`${e},${a}`); assert.deepEqual(none, ['1,180', '2,120', '2,240']);
+  for (let u = .01; u < 500; u += .5) { assert.ok(u < Math.abs(3 + u)); const c = Math.cos(120 * R); assert.ok(u < 2 * Math.abs(3 - u * c)); } });
+test('r の符号：r<0 の点は準線の向こう側、r>0 の点は手前', () => { for (const e of ES) for (const a of TH) { const r = m.point(e, a); if (r.sg) assert.equal(r.P[0] > 3, r.sg < 0, `e=${e} θ=${a}`); if (e <= 1) assert.ok(r.sg >= 0); } });
+test('直交座標の標準形に全部のる（中心・a・b は頂点から）、焦点が原点、c/a=e', () => { for (const e of ES) { const s = m.shape(e); for (const a of TH) { const r = m.point(e, a); if (!r.sg || Math.abs(r.r) > 1e3) continue; const [x, y] = r.P;
+  if (s.k === 'p') near(y * y, -6 * (x - 1.5), 1e-7, `放物線 θ=${a}`); else near((x - s.cx) ** 2 / s.a ** 2 + (s.k === 'e' ? 1 : -1) * y * y / s.b ** 2, 1, 1e-6, `e=${e} θ=${a}`); }
+  if (s.k !== 'p') { const c = Math.sqrt(s.a ** 2 + (s.k === 'e' ? -1 : 1) * s.b ** 2); near(c, Math.abs(s.cx), 1e-9, '焦点'); near(c / s.a, e, 1e-9, 'e'); } } });
+test('楕円は2焦点からの距離の和、双曲線は差が一定', () => { for (const e of ES.filter(e => e !== 1)) { const s = m.shape(e), G = 2 * s.cx; for (const a of TH) { const r = m.point(e, a); if (!r.sg || Math.abs(r.r) > 1e3) continue; const p = r.PF, q = dist(...r.P, G, 0); near(e < 1 ? p + q : Math.abs(p - q), 2 * s.a, 1e-8, `e=${e} θ=${a}`); } } });
+test('分母が0の向きは漸近線（傾き b/a）と平行', () => { for (const e of ES) { const g = m.gaps(e), s = m.shape(e); if (e < 1) assert.equal(g.length, 0); else if (e === 1) assert.deepEqual([...g], [180]); else { near(Math.tan(g[0] * R), -s.b / s.a, 1e-6, e); near(Math.tan(g[1] * R), s.b / s.a, 1e-6, e); near(s.b / s.a, Math.sqrt(e * e - 1), 1e-9, e); } } });
+test('曲線の区間：0〜360°を細かく調べた |r|≦40 の範囲と一致', () => { for (const e of ES) { const A = m.arcs(e), B = m.arcs(e, 100); for (let a = .05; a < 360; a += .1) { const r = m.point(e, a), hit = A.find(c => a >= c.from && a <= c.to), ok = r.sg && Math.abs(r.r) <= 40; if (r.sg && Math.abs(Math.abs(r.r) - 40) < .5) continue; assert.equal(!!hit, !!ok, `e=${e} θ=${a}`); if (hit) assert.equal(hit.sg, r.sg); assert.equal(!!B.find(c => a >= c.from && a <= c.to), !!ok && a <= 100, `途中まで e=${e} θ=${a}`); } } });
+test('点のドラッグで同じ偏角に戻る', () => { for (const e of ES) for (const a of TH.filter(a => a < 360)) { const r = m.point(e, a); if (r.sg && r.PF < 1e3) { const b = m.angleOf(e, ...r.P); near(Math.min(Math.abs(a - b), 360 - Math.abs(a - b)), 0, 1e-6, `e=${e} θ=${a}`); } } });
+test('発問の数値：e=2 の180°は右へ6、e=.2 は円に近い、左側の点は e→1 で遠ざかる', () => { near(scan(2, 3, 180, -1), -6, 1e-9, 'r'); near(m.point(2, 180).P[0], 6, 1e-9, 'x'); const s = m.shape(.2); assert.ok(s.b / s.a > .97 && s.a < 1); let p = 0; for (const e of ES.filter(e => e < 1)) { const v = scan(e, 3, 180, 1); assert.ok(v > p); p = v; } for (const e of [.01, .001]) for (const a of TH) near(m.point(e, a, 5 / e).r, 5, 6 * e, '円の極限'); });
+const all = MA.range(0, 355, 5);
+test('練習1', () => { for (const a of all) { const r = 6 / (2 + Math.cos(a * R)), x = r * Math.cos(a * R), y = r * Math.sin(a * R); near(dist(x, y, 0, 0) / (6 - x), .5, 1e-9, a); } });
+test('練習2', () => { for (const y of MA.range(-9, 9, .5)) { const x = 2 - y * y / 8, a = Math.atan2(y, x); near(Math.hypot(x, y), 4 / (1 + Math.cos(a)), 1e-9, y); } });
+test('練習3', () => { let neg = 0; for (const a of all) { const r = 8 / (1 + 3 * Math.cos(a * R)), x = r * Math.cos(a * R), y = r * Math.sin(a * R); if (r < 0) neg++; near((x - 3) ** 2 - y * y / 8, 1, 1e-6 * Math.max(1, x * x), a); near(dist(x, y, 0, 0), 3 * Math.abs(8 / 3 - x), 1e-8 * Math.max(1, Math.abs(r)), 'e=3'); } assert.ok(neg > 0); for (const x of [1e5, -1e5]) near(Math.sqrt(8 * ((x - 3) ** 2 - 1)), Math.abs(2 * Math.sqrt(2) * (x - 3)), 1e-3, '漸近線'); });
+test('練習4', () => { let L = Infinity, H = -Infinity; for (let a = 0; a < 360; a += .5) { const c = Math.cos(a * R), r = bis(u => u - .5 * Math.abs(u * c + 4), 0, 100); near(r, 4 / (2 - c), 1e-9, a); L = Math.min(L, r * c); H = Math.max(H, r * c); } near(H - L, 16 / 3, 1e-9, '長軸'); });
+test('練習5', () => { // 楕円を直交座標の式に直し、原点を通る直線との交点から測る：5r+3x=12 → 25(x²+y²)=(12-3x)²
+  let lo = Infinity, hi = 0; for (let a = 0; a < 180; a += .5) { const c = Math.cos(a * R), A = 25 - 9 * c * c, B = 72 * c, q = Math.sqrt(B * B + 4 * A * 144), u = (-B + q) / 2 / A, v = (-B - q) / 2 / A; assert.ok(u > 0 && v < 0); near(1 / u - 1 / v, 5 / 6, 1e-9, a); lo = Math.min(lo, u - v); hi = Math.max(hi, u - v); } near(lo, 24 / 5, 1e-9, '最小'); near(hi, 15 / 2, 1e-9, '最大'); });
