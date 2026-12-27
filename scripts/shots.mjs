@@ -1,0 +1,31 @@
+// 画像と画面の検査。使い方: node scripts/shots.mjs テーマID [...]   （--all で全テーマ、--index で一覧）
+// .shots/ に画像を出す。ブラウザは環境変数 PW_DIR（playwright と @sparticuz/chromium を入れた場所）から使う
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; import { execFileSync } from 'node:child_process'; import os from 'node:os';
+import { ROOT, load, themeIds, published } from './lib.mjs';
+const PW = process.env.PW_DIR || '/tmp/pw', req = createRequire(path.join(PW, 'x.js')), { chromium } = req('playwright'); const spart = (await import(pathToFileURL(req.resolve('@sparticuz/chromium')).href)).default;
+const args = process.argv.slice(2), idx = args.includes('--index'), ids = args.includes('--all') ? published() : args.filter(a => !a.startsWith('--'));
+const out = path.join(ROOT, '.shots'); fs.mkdirSync(out, { recursive: true }); const tmp = `.preview/${process.pid}`;
+execFileSync('node', [path.join(ROOT, 'scripts/build.mjs'), ...(ids.length ? ids : published())], { env: { ...process.env, OUT: tmp }, stdio: 'ignore' });
+const base = path.join(ROOT, tmp), b = await chromium.launch({ executablePath: process.env.CHROME || await spart.executablePath(), args: spart.args, headless: true });
+const problems = []; const V = [['phone', 390, 844, 2], ['pc', 1366, 768, 1], ['hd', 1920, 1080, 1]];
+const inspect = () => { if (document.querySelector(".index")) return document.documentElement.scrollWidth > innerWidth + 1 ? ["一覧が横にはみ出す"] : []; // ページ内：はみ出し・図中の文字の重なり・小さすぎる文字
+  const r = [], de = document.documentElement; if (de.scrollWidth > de.clientWidth + 1) r.push(`横にはみ出し ${de.scrollWidth}>${de.clientWidth}`);
+  document.querySelectorAll('figure:not([hidden]) .fig').forEach((f, i) => { const F = f.getBoundingClientRect(); if (F.width < 200 || F.height < 150 || !f.querySelector('svg')) r.push(`図${i} が小さすぎる ${Math.round(F.width)}x${Math.round(F.height)}`); const L = [...f.querySelectorAll('.lab')].map(e => ({ t: e.textContent, b: e.getBoundingClientRect() }));
+    L.forEach((a, j) => { if (a.b.left < F.left - 2 || a.b.right > F.right + 2 || a.b.top < F.top - 3 || a.b.bottom > F.bottom + 3) r.push(`図${i} 文字切れ「${a.t}」`); for (const c of L.slice(j + 1)) { const x = Math.min(a.b.right, c.b.right) - Math.max(a.b.left, c.b.left), y = Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top); if (x > 4 && y > Math.min(a.b.height, c.b.height) * .35) r.push(`図${i} 文字の重なり「${a.t}」と「${c.t}」`); } }); });
+  document.querySelectorAll('.panel .formula,.panel dd,.panel li,.q').forEach(e => { if (e.scrollWidth > e.clientWidth + 2) r.push(`枠から出る式「${e.textContent.slice(0, 24)}」`); });
+  const as = document.querySelector('aside').getBoundingClientRect(); if (innerWidth > 900 && as.bottom > innerHeight + 40) r.push(`操作・結果の欄が1画面に入らない 下端${Math.round(as.bottom)}>${innerHeight}`); if (document.querySelector('details[open]')) r.push('答えが開いている'); return r; };
+for (const id of ids) { const { t, MA } = load(id);
+  for (const [n, w, h, s] of V) { const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: s, isMobile: n === 'phone', hasTouch: n === 'phone' }), p = await c.newPage(); const errs = [];
+    p.on('pageerror', e => errs.push('エラー ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('console ' + m.text()); }); p.on('request', r => { if (!/^(file|data|blob):/.test(r.url())) errs.push('外部通信 ' + r.url()); });
+    await p.goto('file://' + path.join(base, id, 'index.html')); await p.waitForTimeout(150); const add = (l, tag) => l.forEach(x => problems.push(`${id} [${n} ${tag}] ${x}`)); add(await p.evaluate(inspect), '初期');
+    await p.screenshot({ path: path.join(out, `${id}-${n}.png`), fullPage: n === 'phone' });
+    if (n !== 'hd') { const P = t.params, st = []; const ch = P.filter(q => q.type === 'choice'), rg = P.filter(q => !q.type || q.type === 'range'), tg = P.filter(q => q.type === 'toggle'); let cs = [{}]; for (const q of ch) cs = cs.flatMap(o => q.options.map(v => ({ ...o, [q.key]: v[0] }))); if (tg.length) cs = cs.flatMap(o => [o, { ...o, ...Object.fromEntries(tg.map(q => [q.key, !q.init])) }]); if (cs.length > 24) cs = cs.filter((_, i) => i % Math.ceil(cs.length / 24) === 0);
+      for (const o of cs) { const vis = rg.filter(q => !q.when || q.when(MA.fix(t, { ...MA.initState(t), ...o }))); if (!vis.length) st.push(o); for (const q of vis) for (let k = 0; k <= 8; k++) st.push({ ...o, [q.key]: q.min + (q.max - q.min) * k / 8 }); }
+      const cnt = {}; let shot = 0; for (const o of st) { const l = await p.evaluate(([o]) => { const c = MA.current; Object.assign(c.s, MA.initState(c.t), o); MA.fix(c.t, c.s); c.draw(); }, [o]).then(() => p.evaluate(inspect)); for (const x of l) { const k = x.replace(/[-\d.]+/g, '#'); (cnt[k] ||= []).push([x, o]); } }
+      for (const v of Object.values(cnt)) problems.push(`${id} [${n} 全範囲 ${v.length}/${st.length}] ${v[0][0]} 例 ${JSON.stringify(v[0][1])}`);
+      if (n === 'pc') { const pick = [...new Set([0, Math.floor(st.length / 3), Math.floor(st.length * 2 / 3), st.length - 1])]; for (const i of pick) { await p.evaluate(([o]) => { const c = MA.current; Object.assign(c.s, MA.initState(c.t), o); MA.fix(c.t, c.s); c.draw(); }, [st[i]]); await p.screenshot({ path: path.join(out, `${id}-pc-s${shot++}.png`) }); }
+        await p.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); document.querySelector('.qs').scrollIntoView(); }); await p.locator('main').screenshot({ path: path.join(out, `${id}-answers.png`) }); } }
+    errs.forEach(e => problems.push(`${id} [${n}] ${e}`)); await c.close(); } }
+if (idx) for (const [n, w, h, s] of V.slice(0, 2)) { const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: s }), p = await c.newPage(); await p.goto('file://' + path.join(base, 'index.html')); const r = await p.evaluate(inspect); r.forEach(x => problems.push(`一覧 [${n}] ${x}`)); await p.screenshot({ path: path.join(out, `index-${n}.png`), fullPage: true }); await c.close(); }
+await b.close(); fs.rmSync(base, { recursive: true, force: true });
+console.log(problems.length ? '要確認:\n' + problems.join('\n') : '問題なし'); console.log(`画像: .shots/ に ${ids.length}テーマ分`);

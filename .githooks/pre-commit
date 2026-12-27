@@ -1,0 +1,3 @@
+#!/bin/sh
+# テストが失敗していたら commit を拒否する
+npm test --silent || { echo 'テスト失敗のため commit を拒否しました。' >&2; exit 1; }
