@@ -259,31 +259,36 @@ MA.fix = (t, s) => { for (const p of t.params) if (p.type === 'range' || !p.type
 MA.render = (t, i, s, w, h, fs, mute) => { const d = t.plots[i], v = typeof d.view === 'function' ? d.view(s, w, h) : d.view, g = new Plot(w, h, { ...v, fs, mute }); d.draw(g, s); return g; };
 MA.panel = (t, s) => { let h = ''; if (t.formula) h += `<div class="formula">${MA.html(t.formula(s))}</div>`; if (t.readout) h += `<dl class="readout">${t.readout(s).map(([k, v, c]) => `<div${c ? ` style="--c:${c}"` : ''}><dt>${MA.html(k)}</dt><dd>${MA.html(v)}</dd></div>`).join('')}</dl>`; if (t.cases) { const c = t.cases(s); h += (Array.isArray(c) ? [{ title: '場合分けの現在地', items: c }] : c.groups).map(g => `<div class="cases"><h3>${MA.html(g.title)}</h3><ol>${g.items.map(x => `<li class="${x.on ? 'on' : ''}"${x.on ? ' aria-current="true"' : ''}><b>${MA.html(x.when)}</b><span>${MA.html(x.then || '')}</span></li>`).join('')}</ol></div>`).join(''); } return h; };
 
+/** 画面のいちばん上に出す問題文と、動かす値の説明。選んだ設定で問題が変わるときは関数にする */
+const of = (v, s) => typeof v === 'function' ? v(s) : v;
+MA.problem = (t, s) => t.problem ? `<p class="pb"><b class="tag">問題</b>${MA.html(of(t.problem, s))}</p><p class="vary"><b class="tag">動かす値</b>${MA.html(of(t.vary, s))}</p>` : `<p class="pb">${MA.html(t.lead)}</p>`;
+
 /* ---------- 画面 ---------- */
 const SUBJ = MA.SUBJ = [['1', '数学Ⅰ'], ['A', '数学Ａ'], ['2', '数学Ⅱ'], ['B', '数学Ｂ'], ['3', '数学Ⅲ'], ['C', '数学Ｃ']];
 MA.subjName = k => SUBJ.find(s => s[0] === k)[1];
 MA.body = t => { // 発問・解説・練習。Nodeの検査でも使う
   const st = (s, l) => s ? `<button class="set" type="button" data-set='${JSON.stringify(s)}'>${l}</button>` : '';
   return `<section class="qs"><h2>発問例</h2><ol>${t.questions.map(q => `<li><div class="q">${MA.html(q.q)} ${st(q.set, '図をこの状態にする')}</div><details class="ans"><summary>答えと考え方</summary><div>${MA.html(q.a)} ${st(q.show, '図で確かめる')}</div></details></li>`).join('')}</ol></section>
-<section class="ex"><h2>解説</h2><details class="ans"><summary>解説を開く</summary><div class="explain">${MA.html(t.explain)}</div></details></section>
+<section class="ex"><h2>要点</h2><details class="ans"><summary>要点を開く</summary><div class="explain">${t.points ? `<ul>${t.points.map(x => `<li>${MA.html(x)}</li>`).join('')}</ul>` : MA.html(t.explain)}</div></details></section>
 <section class="pr"><h2>練習問題</h2><ol>${t.exercises.map(q => `<li><span class="lv">${q.level || '基本'}</span><div class="q">${MA.html(q.q)}</div>${q.hint ? `<details class="ans hint"><summary>ヒント</summary><div>${MA.html(q.hint)}</div></details>` : ''}<details class="ans"><summary>解答</summary><div>${MA.html(q.a)} ${st(q.show, '図で確かめる')}</div></details></li>`).join('')}</ol></section>`; };
 
 MA.mount = (el, t, nav) => {
   const doc = root.document, s = MA.fix(t, { ...MA.initState(t), ...Object.fromEntries(new URLSearchParams(nav.query())) });
   const store = k => { try { return root.localStorage.getItem(k); } catch (e) { return null; } }, save = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { } };
   doc.title = `${t.title}｜${MA.subjName(t.subject)}`;
-  const ctl = t.params.map(p => {
+  const ctl = l => l.map(p => {
     const ty = p.type || 'range';
     if (ty === 'range') { const pos = v => `calc(var(--th)/2 + (100% - var(--th))*${(v - p.min) / (p.max - p.min)})`; return `<div class="ctl range" data-k="${p.key}"><div class="crow"><label for="p-${p.key}">${MA.html(p.label)}</label><output></output><button type="button" data-d="-1" aria-label="${p.name || p.key}を1目盛り減らす">−</button><button type="button" data-d="1" aria-label="${p.name || p.key}を1目盛り増やす">＋</button><button type="button" class="play" aria-label="${p.name || p.key}を自動で動かす">▶</button></div><div class="sl"><input id="p-${p.key}" type="range" min="${p.min}" max="${p.max}" step="${p.step || .1}">${(p.marks || []).map(m => `<i style="left:${pos(Array.isArray(m) ? m[0] : m)}"><b>${Array.isArray(m) ? m[1] : m}</b></i>`).join('')}</div></div>`; }
     if (ty === 'choice') return `<div class="ctl choice" data-k="${p.key}"><span class="cl">${MA.html(p.label)}</span><div class="seg" role="group">${p.options.map((o, i) => `<button type="button" data-i="${i}">${MA.html(o[1])}</button>`).join('')}</div></div>`;
     return `<div class="ctl toggle" data-k="${p.key}"><label><input type="checkbox"><span>${MA.html(p.label)}</span></label></div>`;
   }).join('');
   el.innerHTML = `<header class="top"><a class="home" href="${nav.home}">一覧</a><div class="ttl"><span class="sb s${t.subject}">${MA.subjName(t.subject)}</span><h1>${t.title}</h1></div><div class="tools"><button type="button" id="b-hide" aria-pressed="false">結果をかくす</button><button type="button" id="b-big" aria-pressed="false">文字を大きく</button><button type="button" id="b-reset">最初に戻す</button></div></header>
-<main><p class="lead">${MA.html(t.lead)}</p><div class="stage"><div class="figs n${t.plots.length} ${t.layout || 'row'}">${t.plots.map((d, i) => `<figure>${d.title ? `<figcaption>${MA.html(d.title)}</figcaption>` : ''}<div class="fig" data-i="${i}" style="--ratio:${d.ratio || (t.plots.length > 1 ? .62 : .82)}"></div></figure>`).join('')}</div><aside><div class="controls">${ctl}</div><div class="panel" aria-live="off"></div></aside></div>${MA.body(t)}</main>`;
-  const $ = q => el.querySelector(q), $$ = q => [...el.querySelectorAll(q)], P = Object.fromEntries(t.params.map(p => [p.key, p])), figs = $$('.fig'); let raf = 0, timer = 0, drag = null, plots = [];
+<main><div class="screen"><div class="problem"><div class="ptext"></div>${ctl(t.params.filter(p => p.pick))}</div><div class="stage"><div class="figs n${t.plots.length} ${t.layout || 'row'}">${t.plots.map((d, i) => `<figure>${d.title ? `<figcaption>${MA.html(d.title)}</figcaption>` : ''}<div class="fig" data-i="${i}" style="--ratio:${d.ratio || (t.plots.length > 1 ? .62 : .82)}"></div></figure>`).join('')}</div><aside><div class="controls">${ctl(t.params.filter(p => !p.pick))}</div><div class="panel" aria-live="off"></div></aside></div></div>${MA.body(t)}</main>`;
+  const $ = q => el.querySelector(q), $$ = q => [...el.querySelectorAll(q)], P = Object.fromEntries(t.params.map(p => [p.key, p])), figs = $$('.fig'); let raf = 0, timer = 0, drag = null, plots = [], ptext = '';
   const link = () => { const i = MA.initState(t), q = new URLSearchParams(); for (const k in s) if (P[k] && s[k] !== i[k]) q.set(k, s[k]); nav.replace(q.toString()); };
   const fsOf = (w, h) => { const big = doc.documentElement.classList.contains('big') ? 1.25 : 1; return MA.clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), 15, 24) * big; };
   const draw = () => { raf = 0;
+    const pt = MA.problem(t, s); if (pt !== ptext) $('.ptext').innerHTML = ptext = pt;
     let vis = 0; figs.forEach((f, i) => { const on = !t.plots[i].when || t.plots[i].when(s); f.parentElement.hidden = !on; vis += on; }); const fg = $('.figs'); fg.classList.remove('n1', 'n2', 'n3'); fg.classList.add('n' + vis);
     figs.forEach((f, i) => { const w = Math.floor(f.clientWidth), h = Math.floor(f.clientHeight); if (w < 40 || h < 40) return; const g = plots[i] = MA.render(t, i, s, w, h, fsOf(w, h)); const hs = t.plots[i].handles ? t.plots[i].handles(s, g) : [];
       const keep = drag && drag.i === i; const html = g.svg(); if (keep) { f.querySelector('svg').outerHTML = html; } else f.innerHTML = html + hs.map((q, j) => `<div class="hd" data-j="${j}" title="${q.name || 'ドラッグできます'}"></div>`).join('');
@@ -301,7 +306,7 @@ MA.mount = (el, t, nav) => {
   figs.forEach((f, i) => { f.addEventListener('pointerdown', e => { const d = e.target.closest('.hd'); if (!d) return; e.preventDefault(); stop(); drag = { i, j: +d.dataset.j, id: e.pointerId, d }; d.setPointerCapture(e.pointerId); });
     f.addEventListener('pointermove', e => { if (!drag || drag.i !== i || e.pointerId !== drag.id) return; const r = f.getBoundingClientRect(), g = plots[i], h = t.plots[i].handles(s, g)[drag.j]; if (h) set(h.move(g.ux(e.clientX - r.left), g.uy(e.clientY - r.top), s)); });
     const end = () => { if (drag) { drag = null; req(); } }; f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end); });
-  el.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { stop(); set({ ...MA.initState(t), ...JSON.parse(b.dataset.set) }); $('.stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { stop(); set({ ...MA.initState(t), ...JSON.parse(b.dataset.set) }); $('.screen').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
   $('#b-reset').addEventListener('click', () => { stop(); set(MA.initState(t)); $$('details').forEach(d => { d.open = false; }); });
   const tg = (id, cls, node, key) => { const b = $(id), up = v => { node.classList.toggle(cls, v); b.setAttribute('aria-pressed', v); req(); }; b.addEventListener('click', () => { const v = !node.classList.contains(cls); up(v); if (key) save(key, v ? 1 : 0); }); if (key) up(store(key) === '1'); return up; };
   const hide = tg('#b-hide', 'hidden-result', el); $('#b-hide').addEventListener('click', () => { $('#b-hide').textContent = el.classList.contains('hidden-result') ? '結果を出す' : '結果をかくす'; }); hide(false);

@@ -15,7 +15,11 @@ h1{font-size:1.35rem;margin:0;line-height:1.35}
 .tools button,.set,.seg button,.crow button{background:#fff;border:1.5px solid #94a3b8;border-radius:.45rem;padding:.3rem .7rem;font-size:.9rem;min-height:2.4rem}
 .tools button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff}
 main{max-width:1680px;margin:0 auto;padding:.5rem 1rem 3rem}
-.lead{margin:.1rem 0 .5rem;font-size:1.02rem}
+.screen{scroll-margin-top:.4rem}
+.problem{background:#fff;border:2px solid var(--main);border-radius:.6rem;padding:.4rem .9rem .45rem;margin-bottom:.6rem;display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1.2rem}
+.ptext{flex:1 1 26rem;min-width:0}.problem p{margin:0}.pb{font-size:1.22rem;line-height:1.75;font-weight:500}.vary{font-size:1rem;color:#334155}
+.tag{font-size:.8rem;color:#fff;background:#64748b;border-radius:.3rem;padding:.1rem .5rem;margin-right:.55rem;vertical-align:.12em;white-space:nowrap}.pb .tag{background:var(--main)}
+.problem .ctl{margin:0}.problem .cl{font-size:.95rem}
 .stage{display:grid;gap:.8rem;scroll-margin-top:.4rem}
 .figs{display:grid;gap:.6rem;min-width:0}
 figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:.6rem;overflow:hidden;display:flex;flex-direction:column;min-width:0}
@@ -92,19 +96,19 @@ details table,section .q table{border-collapse:collapse}section .q td,section .q
 @media(max-width:899px){.index{padding:.8rem}
  .cards.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.card b{font-size:.95rem;padding:.4rem .5rem 0}.card span{padding:.1rem .5rem .5rem;font-size:.8rem}
  main{padding:.4rem .6rem 2rem}.top{padding:.4rem .6rem}h1{font-size:1.15rem}.tools{width:100%}.tools button{flex:1;padding:.3rem .2rem;font-size:.85rem}
- .lead{font-size:.95rem}aside{padding:.5rem .7rem}section{padding:.6rem .8rem .9rem}
+ .problem{padding:.35rem .7rem .4rem;margin-bottom:.5rem}.pb{font-size:1.06rem;line-height:1.65}.vary{font-size:.92rem;line-height:1.55}.ptext{flex-basis:100%}.tag{font-size:.72rem;padding:.08rem .4rem;margin-right:.4rem}.problem .seg button{font-size:.85rem;padding:.2rem .5rem;min-height:2.2rem}aside{padding:.5rem .7rem}section{padding:.6rem .8rem .9rem}
  .n2 .fig,.n3 .fig{min-height:170px;height:min(36vh,calc((100vw - 1.2rem)*var(--ratio)))}}
 @media(min-width:900px){
  .tools button,.seg button,.crow button{min-height:2.1rem;padding-top:.15rem;padding-bottom:.15rem}.seg button{padding-left:.55rem;padding-right:.55rem}.ctl{margin-bottom:.3rem}.cases h3{margin:.3rem 0 .1rem}.cases li{padding:.05rem .6rem}.toggle label{min-height:1.8rem}
  .stage{grid-template-columns:minmax(0,1fr) clamp(340px,31vw,540px);align-items:stretch}
  .figs{grid-auto-rows:minmax(0,1fr)}
  .figs.n2.row{grid-template-columns:1fr 1fr}.figs.n3.row{grid-template-columns:1fr 1fr 1fr}
- figure{min-height:calc(100vh - 9.2rem)}.figs.col figure{min-height:calc((100vh - 9.8rem)/2)}
+ .screen{display:flex;flex-direction:column;min-height:calc(100vh - 6.4rem)}.stage{flex:1}figure{min-height:360px}.figs.col figure{min-height:200px}
  .fig{height:auto;flex:1;min-height:0}
 }
 @media(min-width:1500px){:root{font-size:19px}:root.big{font-size:24px}}
 @media print{.tools,.home,.play{display:none}details>div{display:block}}
 /* 1366×768 などの低い画面：操作と結果を1画面に収める */
-@media(min-width:900px) and (max-height:820px){.top{padding-top:.3rem;padding-bottom:.3rem}main{padding-top:.3rem}.lead{margin-bottom:.35rem}aside{padding:.45rem .8rem}.ctl{margin-bottom:.12rem}.sl{padding-bottom:1rem}input[type=range]{height:32px}input[type=range]::-webkit-slider-runnable-track{height:7px}.sl i{top:21px}.formula{margin:.2rem 0;padding:.2rem .6rem}.readout{margin:.25rem 0;gap:.12rem}.cases h3{margin:.2rem 0 .05rem}.cases ol{gap:.14rem}}
+@media(min-width:900px) and (max-height:820px){.top{padding-top:.3rem;padding-bottom:.3rem}main{padding-top:.3rem}.problem{margin-bottom:.4rem;padding:.25rem .8rem .3rem}.pb{line-height:1.6}.vary{line-height:1.5}aside{padding:.45rem .8rem}.ctl{margin-bottom:.12rem}.sl{padding-bottom:1rem}input[type=range]{height:32px}input[type=range]::-webkit-slider-runnable-track{height:7px}.sl i{top:21px}.formula{margin:.2rem 0;padding:.2rem .6rem}.readout{margin:.25rem 0;gap:.12rem}.cases h3{margin:.2rem 0 .05rem}.cases ol{gap:.14rem}}
 /* スマホ：解説や解答の表が画面からはみ出さないように */
 @media(max-width:600px){.explain table,details table,section .q table{display:block;max-width:100%;overflow-x:auto}.explain td,.explain th,details td,details th{padding:.2rem .38rem}details td .katex{white-space:nowrap}}
