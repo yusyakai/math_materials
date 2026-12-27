@@ -17,7 +17,7 @@ const col = t => t >= 0 ? C.main : C.sub;
 MA.define({
   id: 'm3-geometric-series', subject: '3', unit: '極限',
   title: '無限等比級数',
-  lead: '正の数を<b>限りなく</b>たし続けても、和が止まることがある。$n$ を増やし、次に $r$ を変えて確かめよう。',
+  lead: '正の数を<b>限りなく</b>たし続けると、和はどこまでも大きくなるだろうか。$n$ を増やし、次に $r$ を変えて確かめよう。',
   params: [
     { key: 'n', label: 'たした項の数 $n$', name: 'n', min: 1, max: NMAX, step: 1, init: 3, marks: [1, 5, 10, 15, 20] },
     { key: 'r', label: '公比 $r$', name: 'r', min: -1.3, max: 1.3, step: 0.05, init: 0.75, marks: [-1, 0, 1] },
@@ -57,10 +57,10 @@ MA.define({
           g.text(mx, s.r > 0 ? b.t * .3 : b.t - Math.sign(b.t) * H * .62, name(b.k), { fixed: true, bold: true, color: col(b.t) }); });
         // 下の帯：S_n と残り
         g.seg([0, yb], [Sn, yb], { color: C.main, w: 7 });
-        if (ok && Math.abs(rest) > 1e-6) { g.seg([Sn, yb], [T, yb], { color: C.max, w: 7 }); if (px(Sn, T) > f * 6.5) g.text((Sn + T) / 2, yb, '残り', { fixed: true, dy: -f * .95, color: C.max, bold: true }); }
+        if (ok && Math.abs(rest) > 1e-6) g.secret(g => { g.seg([Sn, yb], [T, yb], { color: C.max, w: 7 }); if (px(Sn, T) > f * 6.5) g.text((Sn + T) / 2, yb, '残り', { fixed: true, dy: -f * .95, color: C.max, bold: true }); });
         g.seg([Sn, yb], [Sn, 0], { color: C.main, w: 1.8, dash: true });
         g.pt(Sn, yb, { color: C.main, r: 6 }).text(Sn, yb, `S_{${s.n}}`, { fixed: true, dy: -f * .95, dx: s.r < 0 && Sn < g.x0 + (g.x1 - g.x0) * .05 ? f * .9 : 0, color: C.main, bold: true });
-        if (T !== null) g.pt(T, yb, { color: C.min, r: 6, open: true }).text(T, yb, `和 ${ap(T).replace('=', '')}`, { fixed: true, dy: f * 1.2, color: C.min, bold: true, size: .95 });
+        if (T !== null) g.secret(g => g.pt(T, yb, { color: C.min, r: 6, open: true }).text(T, yb, `和 ${ap(T).replace('=', '')}`, { fixed: true, dy: f * 1.2, color: C.min, bold: true, size: .95 }));
       } },
     { ratio: .48, title: '横軸は $n$、縦軸は部分和 $S_n$',
       view: s => { const [lo, hi] = span(s), H = nice(hi * 1.12), l = lo < 0 ? -nice(-lo * 1.12) : 0; return { x: [-.9, NMAX + 1.6], y: [l - (H - l) * (l < 0 ? .03 : .13), H] }; },
@@ -69,10 +69,10 @@ MA.define({
         const { ok, T, Sn, rest } = S(s), all = MA.range(1, NMAX).map(k => [k, M.sum(s.a, s.r, k)]), inn = p => p[1] >= g.y0 && p[1] <= g.y1;
         const q = g._step(g.ky, g.fs * 1.7), ys = []; for (let i = Math.ceil(g.y0 / q); i * q <= g.y1; i++) if (i) ys.push([i * q, num(i * q, 4)]);
         g.grid({ step: [1, q] }).axes({ x: 'n', y: '', origin: false, yticks: ys, xticks: [5, 10, 15, 20].map(i => [i, String(i)]) });
-        if (T !== null) g.seg([0, T], [NMAX + 1.6, T], { color: C.min, w: 3, dash: true }).text(NMAX - .6, T, `S${ap(T)}`, { color: C.min, bold: true, dir: 'n' });
+        if (T !== null) g.secret(g => g.seg([0, T], [NMAX + 1.6, T], { color: C.min, w: 3, dash: true }).text(NMAX - .6, T, `S${ap(T)}`, { color: C.min, bold: true, dir: 'n' }));
         g.poly(all.slice(0, s.n), { close: false, color: C.main, w: 1.8, op: .55 });
-        if (ok && Math.abs(rest) > 1e-6) g.seg([s.n, Sn], [s.n, T], { color: C.max, w: 5 });
-        all.forEach(p => { if (p[0] > s.n) { if (inn(p)) g.pt(p[0], p[1], { color: '#93a4c3', r: 4, open: true }); } else if (p[0] < s.n) g.pt(p[0], p[1], { color: C.main, r: 5 }); });
+        if (ok && Math.abs(rest) > 1e-6) g.secret(g => g.seg([s.n, Sn], [s.n, T], { color: C.max, w: 5 }));
+        all.forEach(p => { if (p[0] > s.n) { if (inn(p)) g.secret(g => g.pt(p[0], p[1], { color: '#93a4c3', r: 4, open: true })); } else if (p[0] < s.n) g.pt(p[0], p[1], { color: C.main, r: 5 }); });
         g.pt(s.n, Sn, { color: C.main, r: 8, label: `S_{${s.n}}`, bold: true, dir: T !== null && Sn <= T ? 'se' : Sn < 0 ? 'e' : 'n' });
       } }
   ],
@@ -85,12 +85,12 @@ MA.define({
     ['a=0', '和は $0$ に収束', 0], ['r\\geqq1', '正の無限大に発散（$r=1$ なら $S_n=na$）', 1], ['0\\leqq r<1', '一方向に近づいて収束', 3], ['-1<r<0', '行きすぎて戻りながら収束', 4], ['r=-1', '$a,\\ 0,\\ a,\\ 0,\\cdots$ と振動', 5], ['r<-1', '幅が広がりながら振動', 6]
   ].map(([w, t, i]) => ({ when: `$${w}$`, then: t, on: i === (k === 2 ? 1 : k) })) }] }; },
   questions: [
-    { q: '$r=0.75$ のまま $n$ を増やすと、長方形はいくらでも増える。横の長さの合計も、いくらでも長くなるだろうか。増やす前に予想し、そう考えた根拠を<b>図の中から</b>探そう。', set: { r: .75, a: 2, n: 3, tri: false },
-      a: '長くならない。長方形の左上の角は、どれも相似な形なので<b>1本の下がる直線</b>の上に並ぶので、どの長方形も、直線が横軸とぶつかる点の手前に収まる。その点が $8$ なので、合計は $8$ をこえず、$8$ にいくらでも近づく。', show: { r: .75, a: 2, n: 20, tri: false } },
+    { q: '$r=0.75$ のまま $n$ を増やすと、長方形はいくらでも増える。横の長さの合計も、いくらでも長くなるだろうか。「結果をかくす」を押してから、増やす前に予想し、そう考えた根拠を<b>図の中から</b>探そう。', set: { r: .75, a: 2, n: 3, tri: false },
+      a: '長くならない。長方形はどれも相似な形なので、左上の角は<b>1本の下がる直線</b>の上に並ぶ。だから、どの長方形も、直線が横軸とぶつかる点の手前に収まる。その点が $8$ なので、合計は $8$ をこえず、$8$ にいくらでも近づく。', show: { r: .75, a: 2, n: 20, tri: false } },
     { q: '最初の長方形を1個取り除く。<b>残った図</b>は、もとの図とどんな関係にあるだろう。この関係だけを使って、全体の長さ $L$ を求める式を作れるだろうか。', set: { r: .75, a: 2, n: 1, tri: false },
       a: '残った図は、もとの図を $r$ 倍に縮めたものと同じ形になる。だから残りの長さは $rL$ で、$L=a+rL$。ここから $L=\\dfrac{a}{1-r}$。図の2つの直角三角形が相似で、相似比が $1:r$ であることが、この式の意味になる。', show: { r: .75, a: 2, n: 1, tri: true } },
-    { q: '$r$ を負にすると、$S_n$ は極限の線に対してどのように並ぶだろう。$0<r<1$ のときとの違いを、「残り」の<b>符号</b>を使って説明しよう。', set: { r: -.75, a: 2, n: 1, tri: false },
-      a: '線の上側と下側に交互に現れる。残りは $S-S_n=r^nS$ なので、$r<0$ なら符号が $n$ ごとに変わる。$S_1$ は行きすぎ、$S_2$ は戻りすぎ、をくり返し、幅が $|r|$ 倍ずつ縮むので1点に近づく。', show: { r: -.75, a: 2, n: 8, tri: false } },
+    { q: '$r$ を負にすると、$S_n$ は和 $S$ の高さに対してどのように並ぶだろう。$0<r<1$ のときとの違いを、「残り」の<b>符号</b>を使って説明しよう。', set: { r: -.75, a: 2, n: 1, tri: false },
+      a: '和の線（破線）の上側と下側に交互に現れる。残りは $S-S_n=r^nS$ なので、$r<0$ なら符号が $n$ ごとに変わる。$S_1$ は行きすぎ、$S_2$ は戻りすぎ、をくり返し、幅が $|r|$ 倍ずつ縮むので1点に近づく。', show: { r: -.75, a: 2, n: 8, tri: false } },
     { q: '$r=-1$ のときも、角を結ぶ直線は横軸と $\\dfrac{a}{2}$ で交わる。$\\dfrac{a}{1-r}$ に $r=-1$ を代入しても $\\dfrac{a}{2}$ になる。では、この級数の和は $\\dfrac{a}{2}$ と言ってよいだろうか。', set: { r: -1, a: 2, n: 5, tri: false },
       a: '言えない。和とは<b>部分和 $S_n$ の極限</b>のこと。$S_n$ は $a,\\ 0,\\ a,\\ 0,\\cdots$ をくり返し、$\\dfrac a2$ との差はいつまでも $\\dfrac a2$ のまま縮まない。直線の交点に近づくのは、残りが $r^n$ 倍で $0$ に近づくとき、つまり $|r|<1$ のときだけ。', show: { r: -1.1, a: 2, n: 8, tri: false } }
   ],
@@ -105,8 +105,8 @@ MA.define({
       a: '$0.2\\dot3\\dot6=0.2+(0.036+0.00036+\\cdots)$。かっこの中は初項 $0.036$、公比 $0.01$ なので、和は $\\dfrac{0.036}{1-0.01}=\\dfrac{36}{990}=\\dfrac{2}{55}$。よって $\\dfrac15+\\dfrac{2}{55}=\\dfrac{13}{55}$。' },
     { level: '標準', q: '無限級数 $x+x(3-x)+x(3-x)^2+\\cdots$ が収束するような実数 $x$ の値の範囲と、そのときの和を求めよ。', hint: '初項は $x$、公比は $3-x$。初項が $0$ になることもある。',
       a: '収束するのは、$x=0$ または $|3-x|<1$ のとき。<br>$|3-x|<1$ から $2<x<4$。よって <b>$x=0,\\ 2<x<4$</b>。<br>和は、$x=0$ のとき $0$、$2<x<4$ のとき $\\dfrac{x}{1-(3-x)}=\\dfrac{x}{x-2}$。' },
-    { level: '標準', q: '$\\angle\\mathrm{B}=90^\\circ,\\ \\mathrm{AB}=2,\\ \\mathrm{BC}=6$ の直角三角形 $\\mathrm{ABC}$ がある。点 $\\mathrm{B}$ を1つの頂点とし、1辺が $\\mathrm{BC}$ 上、その向かいの頂点の1つが辺 $\\mathrm{AC}$ 上にある正方形を切り取る。正方形の右側に残った直角三角形から、同じように正方形を切り取ることを限りなくくり返す。正方形の<b>面積</b>の総和を求めよ。', hint: '最初の正方形の1辺を $x$ とし、相似な三角形で $x$ を求める。面積の公比は、長さの比の2乗。',
-      a: '最初の正方形の1辺を $x$ とすると、右に残る三角形は $\\triangle\\mathrm{ABC}$ と相似で、$x:(6-x)=2:6$。よって $x=\\dfrac32$。<br>残る三角形の底辺は $\\dfrac92$ で、相似比は $\\dfrac92:6=3:4$。正方形の1辺は $\\dfrac34$ 倍、面積は $\\dfrac9{16}$ 倍ずつになる。<br>面積の総和は $\\dfrac{\\left(\\frac32\\right)^2}{1-\\frac9{16}}=\\dfrac94\\cdot\\dfrac{16}7=\\dfrac{36}{7}$。（三角形の面積 $6$ より小さいことも確かめられる。）' },
+    { level: '標準', q: '$\\angle\\mathrm{B}=90^\\circ,\\ \\mathrm{AB}=2,\\ \\mathrm{BC}=6$ の直角三角形 $\\mathrm{ABC}$ がある。点 $\\mathrm{B}$ を1つの頂点とし、1辺が $\\mathrm{BC}$ 上、その向かいの頂点の1つが辺 $\\mathrm{AC}$ 上にある正方形を切り取る。残った部分のうち頂点 $\\mathrm{C}$ を含む直角三角形から、同じように正方形を切り取ることを限りなくくり返す。正方形の<b>面積</b>の総和を求めよ。', hint: '最初の正方形の1辺を $x$ とし、相似な三角形で $x$ を求める。面積の公比は、長さの比の2乗。',
+      a: '最初の正方形の1辺を $x$ とすると、頂点 $\\mathrm{C}$ を含む残りの三角形は $\\triangle\\mathrm{ABC}$ と相似で、$x:(6-x)=2:6$。よって $x=\\dfrac32$。<br>残る三角形の底辺は $\\dfrac92$ で、相似比は $\\dfrac92:6=3:4$。正方形の1辺は $\\dfrac34$ 倍、面積は $\\dfrac9{16}$ 倍ずつになる。<br>面積の総和は $\\dfrac{\\left(\\frac32\\right)^2}{1-\\frac9{16}}=\\dfrac94\\cdot\\dfrac{16}7=\\dfrac{36}{7}$。（三角形の面積 $6$ より小さいことも確かめられる。）' },
     { level: '発展', q: '初項 $4$、公比 $\\dfrac34$ の無限等比級数の和を $S$、第 $n$ 項までの和を $S_n$ とする。$S-S_n<0.01$ となる最小の自然数 $n$ を求めよ。ただし $\\log_{10}2=0.3010,\\ \\log_{10}3=0.4771$ とする。', hint: '残りは $S\\cdot r^n$。不等式の両辺の常用対数をとる。',
       a: '$S=\\dfrac{4}{1-\\frac34}=16$、$S-S_n=16\\left(\\dfrac34\\right)^n$。<br>$16\\left(\\dfrac34\\right)^n<\\dfrac1{100}$ から $\\left(\\dfrac43\\right)^n>1600$。両辺の常用対数をとると<br>$n(2\\log_{10}2-\\log_{10}3)>4\\log_{10}2+2$、つまり $0.1249\\,n>3.2040$。<br>$n>25.6\\cdots$ より、最小の $n$ は $26$。' }
   ]

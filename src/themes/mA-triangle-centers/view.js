@@ -30,7 +30,7 @@ function lines(g, r, m) {
     if (r.kind === 'obtuse') { const e = len(f, q) < len(f, t) ? q : t; if (i !== r.v) g.seg(e, f, { color: C.gray, w: 2, dash: true }); }
     g.line(f, n, { color: C.sub, w: 1.6, dash: true }).seg(p, f, { color: C.sub, w: 3.6 });
     if (!atV) { const far = len(f, q) > len(f, t) ? q : t; g.angle(f, p, far, { right: true, color: C.sub, r: 20 }); } });
-  if (m === 'all') { g.circle(O, r.R, { color: C.min, w: 1.6, op: .55 }).circle(I, r.r, { color: C.max, w: 1.6, op: .6 }); if (!r.same) g.line(O, H, { color: C.gold, w: 1.6, dash: true }).seg(O, H, { color: C.gold, w: 5 }); }
+  if (m === 'all') { g.circle(O, r.R, { color: C.min, w: 1.6, op: .55 }).circle(I, r.r, { color: C.max, w: 1.6, op: .6 }); if (!r.same) g.secret(() => g.line(O, H, { color: C.gold, w: 1.6, dash: true }).seg(O, H, { color: C.gold, w: 5 })); } // 一直線に並ぶことが発問の答え
 }
 /** 4つの中心の名前。オイラー線の片側に O,G,H、反対側に I。近いときは間をあけて引き出し線でつなぐ */
 function names(g, r) {
@@ -92,11 +92,11 @@ MA.define({
     return o; },
   cases: s => { const r = S(s); return [['acute', '鋭角三角形'], ['right', '直角三角形'], ['obtuse', '鈍角三角形']].map(([k, t]) => ({ when: t, then: cse(s.mode, k), on: r.kind === k })); },
   questions: [
-    { q: '頂点 $\\mathrm{A}$ をまっすぐ下げて $\\angle\\mathrm{A}$ を大きくしていく。4つの中心のうち、三角形の外へ出るものはどれだろう。動かす前に予想し、理由も考えよう。', set: { mode: 'all', x: -3, y: 7, eq: false, r: false },
+    { q: '頂点 $\\mathrm{A}$ をまっすぐ下げて $\\angle\\mathrm{A}$ を大きくしていく。4つの中心のうち、三角形の外へ出るものはどれだろう。「結果をかくす」を押し、動かす前に予想して、理由も考えよう。', set: { mode: 'all', x: -3, y: 7, eq: false, r: false },
       a: '外へ出るのは<b>外心と垂心</b>。重心を決める中線と、内心を決める角の二等分線は、頂点から向かいの辺までがいつも三角形の中にあるので、交点も中にある。一方、辺の垂直二等分線や、頂点から下ろした垂線は、三角形の外で交わることがある。', show: { mode: 'all', x: -3, y: 3, eq: false, r: false } },
     { q: '外心がちょうど辺 $\\mathrm{BC}$ の上に乗るとき、$\\angle\\mathrm{A}$ は何度だろう。そうなる $\\mathrm{A}$ をいくつか見つけると、どんな線の上に並ぶだろう。', set: { mode: 'o', x: -3, y: 7, eq: false, r: false },
       a: '$\\angle\\mathrm{A}=90^\\circ$。外心が $\\mathrm{BC}$ 上にあると $\\mathrm{OA}=\\mathrm{OB}=\\mathrm{OC}$ から $\\mathrm{BC}$ は外接円の直径になる。よって $\\mathrm{A}$ は<b>$\\mathrm{BC}$ を直径とする円</b>の上に並ぶ（左右 $\\pm3$ で高さ $4$、中央で高さ $5$ など）。円の内側なら $\\angle\\mathrm{A}$ は鈍角。$\\mathrm{B},\\mathrm{C}$ を通る縦の線は、$\\angle\\mathrm{B}$ や $\\angle\\mathrm{C}$ が直角になる所。', show: { mode: 'all', x: -3, y: 4, eq: false, r: true } },
-    { q: '「4つ全部」で $\\mathrm{A}$ をいろいろ動かそう。$\\mathrm{O}$、$\\mathrm{G}$、$\\mathrm{H}$ の並び方に、いつも変わらないことが2つある。何だろう。', set: { mode: 'all', x: 4, y: 7, eq: false, r: false },
+    { q: '「結果をかくす」を押し（図の太い線も消える）、「4つ全部」で $\\mathrm{A}$ をいろいろ動かそう。$\\mathrm{O}$、$\\mathrm{G}$、$\\mathrm{H}$ の並び方に、いつも変わらないことが2つある。何だろう。', set: { mode: 'all', x: 4, y: 7, eq: false, r: false },
       a: '3点は<b>一直線上</b>に並び、$\\mathrm{OG}:\\mathrm{GH}=1:2$（この直線をオイラー線という）。鈍角三角形で $\\mathrm{O}$ と $\\mathrm{H}$ が外へ出ても成り立つ。内心 $\\mathrm{I}$ は、ふつうはこの直線の上にない。', show: { mode: 'all', x: -2, y: 3, eq: false, r: false } },
     { q: '4つの中心のうち2つがぴったり重なるのは、どんな三角形のときだろう。二等辺三角形では足りないだろうか。', set: { mode: 'all', x: 0, y: 7, eq: false, r: false },
       a: '<b>正三角形</b>のときだけで、このとき4つとも重なる。$\\mathrm{AB}=\\mathrm{AC}$ の二等辺三角形では、$\\mathrm{A}$ からの中線・垂線・二等分線と $\\mathrm{BC}$ の垂直二等分線が1本に重なるので、4点は対称軸の上に並ぶ。しかし、ほかの頂点からの線は重ならないので、正三角形でなければ4点は別々の位置にある。', show: { mode: 'all', eq: true, r: false } }

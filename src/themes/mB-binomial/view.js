@@ -1,6 +1,8 @@
 (() => {
 const { C, num, clamp } = MA, M = MA.math['mB-binomial'];
-const S = s => M.solve(s), f4 = v => v.toFixed(4), FS = w => clamp(w / 34, 15, 24);
+/** 範囲の端のスライダー。n が30以下のときは、目盛りが30までの組を使う */
+const FEW = 30, few = s => s.n <= FEW, ka = s => few(s) ? 'a2' : 'a', kb = s => few(s) ? 'b2' : 'b', A = s => s[ka(s)], B = s => s[kb(s)];
+const S = s => M.solve({ ...s, a: A(s), b: B(s) }), f4 = v => v.toFixed(4), FS = w => clamp(w / 34, 15, 24);
 const eq = v => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-7 ? '=' : '\\fallingdotseq ') + num(v);
 /** 図の余白：上は見出し1行、下は目盛りと範囲の名前の2段、左は縦の目盛り */
 const pad = w => { const f = FS(w); return [f * 1.9, 14, f * 2.9, f * 2.3]; };
@@ -27,8 +29,8 @@ const draw = (g, s, r, T, h, names, tick) => {
   g.arrow([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.8, head: 8 });
   for (const [x, t] of tick) { g.seg([x, 0], [x, g.uy(g.Y(0) + 5 * u)], { color: C.ink, w: 1.6 }); g.text(x, 0, t, { fixed: true, anchor: 'm', dy: g.fs * .98, size: .82, color: '#334155' }); }
   const head = r.on ? [`棒の面積 ${f4(r.exact)}`, `曲線の面積 ${f4(r.near)}`] : [`棒：B(${s.n}, ${num(s.p)})`, h === 1 ? `曲線：N(${num(m)}, ${num(r.v)})` : '曲線：N(0, 1)'];
-  g.text(g.ux(4), top, head[0], { fixed: true, anchor: 'l', dy: -g.fs * .95, color: r.on ? C.max : C.main, bold: true });
-  if (s.c) g.text(g.x1, top, head[1], { fixed: true, anchor: 'r', dy: -g.fs * .95, color: C.min, bold: true });
+  g.text(g.ux(4), top, head[0], { fixed: true, anchor: 'l', dy: -g.fs * .95, color: r.on ? C.max : C.main, bold: true, secret: r.on });
+  if (s.c) g.text(g.x1, top, head[1], { fixed: true, anchor: 'r', dy: -g.fs * .95, color: C.min, bold: true, secret: r.on });
   if (r.on) { // 範囲。端の名前は2段目に、近いときは左右に振り分ける
     const a = clamp(T(r.lo), g.x0, g.x1), b = clamp(T(r.hi), g.x0, g.x1), f = g.fs, wid = t => [...t].length * f * .55, L = names.slice(2);
     if (b > a) g.seg([a, 0], [b, 0], { color: C.gold, w: 6 });
@@ -50,15 +52,17 @@ MA.define({
     { key: 'n', label: '回数 $n$', name: '回数', min: 5, max: 100, step: 1, init: 10, marks: [10, 25, 50, 100] },
     { key: 'p', label: '確率 $p$', name: '確率', min: .1, max: .9, step: .05, init: .2, marks: [.1, .5, .9] },
     { key: 'c', type: 'toggle', label: '正規分布の曲線を重ねる', init: true },
-    { key: 'r', type: 'choice', label: '確率を比べる範囲', init: 'n', options: [['n', 'なし'], ['1', '平均 $\\pm\\sigma$'], ['f', '$a\\leqq X\\leqq b$']], onset: (v, s) => { if (v !== 'f' || s.r === 'f') return {}; const r = M.solve({ ...s, r: '1' }); return { a: r.from, b: Math.max(r.from, r.to) }; } },
-    { key: 'a', label: '$a$', name: 'a', min: 0, max: 100, step: 1, init: 1, when: free },
-    { key: 'b', label: '$b$', name: 'b', min: 0, max: 100, step: 1, init: 3, when: free }
+    { key: 'r', type: 'choice', label: '確率を比べる範囲', init: 'n', options: [['n', 'なし'], ['1', '平均 $\\pm\\sigma$'], ['f', '$a\\leqq X\\leqq b$']], onset: (v, s) => { if (v !== 'f' || s.r === 'f') return {}; const r = M.solve({ ...s, r: '1' }); const a = r.from, b = Math.max(a, r.to); return { a, b, a2: Math.min(a, FEW), b2: Math.min(b, FEW) }; } },
+    { key: 'a', label: '$a$', name: 'a', min: 0, max: 100, step: 1, init: 1, marks: [0, 50, 100], when: s => free(s) && !few(s) },
+    { key: 'b', label: '$b$', name: 'b', min: 0, max: 100, step: 1, init: 3, marks: [0, 50, 100], when: s => free(s) && !few(s) },
+    { key: 'a2', label: '$a$', name: 'a', min: 0, max: FEW, step: 1, init: 1, marks: [0, 10, 20, 30], when: s => free(s) && few(s) },
+    { key: 'b2', label: '$b$', name: 'b', min: 0, max: FEW, step: 1, init: 3, marks: [0, 10, 20, 30], when: s => free(s) && few(s) }
   ],
-  normalize: s => { const b = Math.min(s.b, s.n); return { b, a: Math.min(s.a, b) }; },
+  normalize: s => { const b = Math.min(B(s), s.n), a = Math.min(A(s), b); return { a, b, a2: Math.min(a, FEW), b2: Math.min(b, FEW) }; }, // 使っていない組も同じ値にそろえる
   plots: [
     { ratio: .86, when: s => s.v === 'x', title: '$X$ の分布：棒の幅は $1$、高さが確率 $P(X=k)$',
       view: (s, w) => { const r = S(s), e = .5 + s.n * .02; return { x: [-e, s.n + e], y: [0, Math.max(r.peak, r.top) * 1.2], pad: pad(w) }; },
-      handles: s => { const r = S(s), h = [{ x: r.m, y: r.top, name: '平均', move: (x, y, q) => ({ p: x / q.n }) }]; if (free(s)) h.push({ x: s.a, y: 0, name: 'a', move: (x, y, q) => ({ a: clamp(Math.round(x), 0, q.b) }) }, { x: s.b, y: 0, name: 'b', move: (x, y, q) => ({ b: clamp(Math.round(x), q.a, q.n) }) }); return h; },
+      handles: s => { const r = S(s), h = [{ x: r.m, y: r.top, name: '平均', move: (x, y, q) => ({ p: x / q.n }) }]; if (free(s)) h.push({ x: A(s), y: 0, name: 'a', move: (x, y, q) => ({ [ka(q)]: clamp(Math.round(x), 0, B(q)) }) }, { x: B(s), y: 0, name: 'b', move: (x, y, q) => ({ [kb(q)]: clamp(Math.round(x), A(q), q.n) }) }); return h; },
       draw(g, s) {
         const r = S(s), st = Math.max(1, g._step(g.kx, g.fs * 1.9)), t = []; for (let k = 0; k <= s.n; k += st) t.push([k, String(k)]);
         draw(g, s, r, x => x, 1, [`平均 np=${num(r.m)}`, `σ=${num(r.sd)}`, ...ends(r, 'X', x => x)], t);
@@ -66,7 +70,7 @@ MA.define({
       } },
     { ratio: .86, when: s => s.v === 'z', title: '$Z=\\frac{X-np}{\\sqrt{np(1-p)}}$ の分布：棒の面積が確率',
       view: (s, w) => ({ x: [-4.2, 4.2], y: [0, .485], pad: pad(w) }),
-      handles: s => { const r = S(s); return free(s) ? [{ x: r.z[0], y: 0, name: 'a', move: (x, y, q) => ({ a: clamp(Math.round(r.m + x * r.sd), 0, q.b) }) }, { x: r.z[1], y: 0, name: 'b', move: (x, y, q) => ({ b: clamp(Math.round(r.m + x * r.sd), q.a, q.n) }) }] : []; },
+      handles: s => { const r = S(s); return free(s) ? [{ x: r.z[0], y: 0, name: 'a', move: (x, y, q) => ({ [ka(q)]: clamp(Math.round(r.m + x * r.sd), 0, B(q)) }) }, { x: r.z[1], y: 0, name: 'b', move: (x, y, q) => ({ [kb(q)]: clamp(Math.round(r.m + x * r.sd), A(q), q.n) }) }] : []; },
       draw(g, s) { const r = S(s); draw(g, s, r, x => (x - r.m) / r.sd, r.sd, ['平均 0', 'σ=1', ...ends(r, 'z', x => (x - r.m) / r.sd)], [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(k => [k, String(k)])); } }
   ],
   thumb: { v: 'z', n: 20, p: .4 }, thumbPlot: 1,

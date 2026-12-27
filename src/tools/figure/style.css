@@ -15,6 +15,7 @@
 .ft-tabs button{border:0;background:#fff;color:var(--main);font-weight:700;padding:.2rem 1.1rem;min-height:2.5rem}
 .ft-tabs button[aria-pressed=true]{background:var(--main);color:#fff}
 .ft-guide{margin:0;font-weight:700;font-size:.98rem;line-height:1.4;color:#1e3a8a}.ft-guide.bad{color:#b91c1c}
+.ft-toast{position:fixed;left:.6rem;right:.6rem;bottom:calc(.8rem + env(safe-area-inset-bottom));z-index:30;background:#1e3a8a;color:#fff;font-weight:700;line-height:1.45;padding:.7rem .9rem;border-radius:.6rem;box-shadow:0 3px 14px #0005;pointer-events:none}.ft-toast.bad{background:#b91c1c}.ft-toast[hidden]{display:none}
 .ft-cv{position:relative;background:#fff;border:1px solid var(--line);border-radius:.6rem;overflow:hidden;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ft-cv.pan{touch-action:none}.ft[data-mode=draw] .ft-cv{cursor:crosshair}
 .ft-svg,.ft-over{position:absolute;inset:0;pointer-events:none}.ft-svg svg,.ft-over svg{display:block}
@@ -61,7 +62,7 @@
  .ft-bar{flex-direction:column;align-items:stretch;gap:.25rem}.ft-tabs button{flex:1;min-height:2.6rem}.ft-guide{font-size:.9rem;min-height:2.5em;display:flex;align-items:center}
  .ft[data-mode=draw] .ft-main{position:sticky;top:0;z-index:5;background:var(--bg);padding:.2rem 0 .3rem}
  .ft-cv{height:min(43vh,92vw)}.ft[data-mode=draw] .ft-cv{height:min(41vh,92vw)}
- .ft-side button{min-height:2.75rem}.cells.n2,.cells.n3{grid-template-columns:1fr 1fr}.cell-f{min-height:0;height:11.5rem;flex:none}.cells.n1 .cell-f{height:15rem}.cells{grid-auto-rows:auto}.cell-b button{min-height:2.6rem;min-width:2.75rem}.cell-h button{min-width:2.75rem;min-height:2.6rem}.cds{grid-template-columns:1fr}
+ .ft-side button{min-height:2.75rem}.cells.n2,.cells.n3{grid-template-columns:1fr 1fr}.cell-f{min-height:0;height:11.5rem;flex:none}.cells.n1 .cell-f{height:19rem}.cells{grid-auto-rows:auto}.cell-b button{min-height:2.6rem;min-width:2.75rem}.cell-h button{min-width:2.75rem;min-height:2.6rem}.cds{grid-template-columns:1fr}
  .tip{display:none}.ft-side .keys button{min-height:2.75rem}.ask{gap:.4rem}.pv{min-height:3rem}
  .tg{grid-template-columns:repeat(5,minmax(0,1fr));gap:.3rem}.tg span{font-size:.68rem}.ft-side .tg button{min-height:3.2rem}.ft-side h2{margin:.15rem 0 .1rem}
 }

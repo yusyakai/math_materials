@@ -23,7 +23,7 @@ const bell = (g, mu, sd, lo, hi, L) => {
   for (const x of [lo, hi]) if (x !== null) { if (x >= g.x0 && x <= g.x1) g.pt(x, 0, { color: C.gold, r: 7 }); else { const e = x < g.x0 ? g.x0 : g.x1; g.arrow([g.ux(g.X(e) + (x < g.x0 ? 34 : -34) * u), 0], [e, 0], { color: C.gold, w: 5 }); } }
   ends(g, L);
 };
-const big = (g, l, r) => { g.text(g.x0, g.y1, l, { fixed: true, anchor: 'l', dy: g.fs * .75, dx: 2, color: C.main, bold: true, size: 1.1 }); g.text(g.x1, g.y1, r, { fixed: true, anchor: 'r', dy: g.fs * .75, dx: -2, color: C.max, bold: true, size: 1.1 }); };
+const big = (g, l, r) => { g.text(g.x0, g.y1, l, { fixed: true, anchor: 'l', dy: g.fs * .75, dx: 2, color: C.main, bold: true, size: 1.1 }); g.text(g.x1, g.y1, r, { fixed: true, anchor: 'r', dy: g.fs * .75, dx: -2, color: C.max, bold: true, size: 1.1, secret: true }); };
 const name = s => +s.mode ? ['-', '+'].map(e => `m${e}${s.mode === '1' ? '' : s.mode}σ`) : ['a', 'b'];
 const free = s => s.mode === 'f' || s.mode === 'u';
 const toFree = (v, s) => { const r = S(s); return +s.mode && (v === 'f' || v === 'u') ? { a: r.lo, b: r.hi } : {}; };
@@ -33,9 +33,9 @@ MA.define({
   title: '正規分布と確率（標準化）',
   lead: '平均 $m$ と標準偏差 $\\sigma$ を動かして、上と下の<b>面積が等しい理由</b>を見つけよう。',
   params: [
-    { key: 'mode', type: 'choice', label: '範囲', init: 'f', onset: toFree, options: [['1', '$m\\pm\\sigma$'], ['2', '$m\\pm2\\sigma$'], ['3', '$m\\pm3\\sigma$'], ['f', '$a\\leqq X\\leqq b$'], ['u', '$X\\geqq a$']] },
     { key: 'm', label: '平均 $m$', name: '平均', min: 40, max: 60, step: 1, init: 50, marks: [40, 50, 60] },
     { key: 'sd', label: '標準偏差 $\\sigma$', name: '標準偏差', min: 4, max: 10, step: .5, init: 8, marks: [5, 10] },
+    { key: 'mode', type: 'choice', label: '範囲', init: 'f', onset: toFree, options: [['1', '$m\\pm\\sigma$'], ['2', '$m\\pm2\\sigma$'], ['3', '$m\\pm3\\sigma$'], ['f', '$a\\leqq X\\leqq b$'], ['u', '$X\\geqq a$']] },
     { key: 'a', label: '$a$', name: 'a', min: M.LO, max: M.HI - 1, step: .5, init: 42, marks: [30, 50, 70], when: free },
     { key: 'b', label: '$b$', name: 'b', min: M.LO + 1, max: M.HI, step: .5, init: 62, marks: [30, 50, 70], when: s => s.mode === 'f' },
     { key: 'g', type: 'toggle', label: '$N(50,\\,5^2)$ の曲線を重ねて比べる', init: false }
@@ -53,7 +53,7 @@ MA.define({
         bell(g, s.m, s.sd, r.lo, r.hi, L); big(g, `N(${num(s.m)}, ${num(s.sd)}^{2})`, `面積 ${f4(r.P)}`);
         const y = M.pdf(s.m + s.sd, s.m, s.sd), e = s.m > 50 ? -1 : 1;
         g.seg([s.m, y], [s.m + e * s.sd, y], { color: C.sub, w: 3.4 }).text(s.m + e * s.sd, y, `σ=${num(s.sd)}`, { color: C.sub, bold: true, dir: e > 0 ? 'e' : 'w', gap: 9 * g.u });
-        g.pt(s.m, r.top, { color: C.accent, r: 7 }).text(s.m, r.top, `高さ ${r.top.toFixed(3)}`, { color: C.accent, dir: e > 0 ? 'ne' : 'nw', gap: 20 * g.u });
+        g.pt(s.m, r.top, { color: C.accent, r: 7 }).text(s.m, r.top, `高さ ${r.top.toFixed(3)}`, { color: C.accent, dir: e > 0 ? 'ne' : 'nw', gap: 20 * g.u, secret: true });
       } },
     { ratio: .49, title: '$Z=\\frac{X-m}{\\sigma}$ の分布（標準正規分布）', view: (s, w, h) => ({ x: [-4.2, 4.2], y: below(.452, w, h), pad: [10, 14, 6, 14] }),
       draw(g, s) {
@@ -76,7 +76,7 @@ MA.define({
       a: '<b>減る</b>（$0.9544\\to 0.6826$）。範囲の端までの距離 $10$ は、$\\sigma=5$ なら標準偏差 $2$ 個分、$\\sigma=10$ なら $1$ 個分。$X$ の範囲が同じでも $Z$ の範囲が $-2\\leqq Z\\leqq 2$ から $-1\\leqq Z\\leqq 1$ に縮むから。', show: { mode: 'f', m: 50, sd: 10, a: 40, b: 60 } },
     { q: '$\\sigma$ を $2$ 倍にすると、山のいちばん高い所の高さは何倍になるだろう。計算せずに理由を説明できるだろうか。', set: { mode: '1', m: 50, sd: 5, g: true },
       a: '$\\dfrac12$ 倍。曲線と横軸の間の<b>面積の合計は確率の合計なのでいつも $1$</b>。横が $2$ 倍なら、縦は半分でないと合計が $1$ にならない。', show: { mode: '1', m: 50, sd: 10, g: true } },
-    { q: '$N(50,\\,10^2)$ で $X\\geqq 65$ となる確率と、$N(40,\\,6^2)$ で $X\\geqq 49$ となる確率は、どちらが大きいだろう。', set: { mode: 'u', m: 50, sd: 10, a: 65 },
+    { q: '$N(50,\\,10^2)$ で $X\\geqq 65$ となる確率と、$N(40,\\,6^2)$ で $X\\geqq 49$ となる確率は、どちらが大きいだろう。「結果をかくす」を押してから、$m,\\ \\sigma,\\ a$ を動かして予想しよう。', set: { mode: 'u', m: 50, sd: 10, a: 65 },
       a: '<b>等しい</b>（約 $0.0668$）。平均から端までの距離は $15$ と $9$ で違うが、$\\dfrac{65-50}{10}=\\dfrac{49-40}{6}=1.5$ で、どちらも標準偏差 $1.5$ 個分。$Z\\geqq 1.5$ という同じ範囲に移る。', show: { mode: 'u', m: 40, sd: 6, a: 49 } }
   ],
   explain: `<h3>「平均から標準偏差いくつ分か」だけで確率が決まる</h3><p>正規分布の曲線は、$m$ を変えると左右に平行移動し、$\\sigma$ を変えると横に $\\sigma$ 倍、縦に $\\dfrac1\\sigma$ 倍になる。面積は変わらない。そこで目盛りを付けかえて、平均を $0$、標準偏差を $1$ にそろえるのが<b>標準化</b>である。</p>

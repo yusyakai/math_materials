@@ -40,6 +40,9 @@ MA.define({
           g.seg([q.lo + cap, y], [q.hi - cap, y], { color: col, w: lw, op: miss || one ? 1 : .62, dash: miss ? `${(8 * u).toFixed(1)} ${(5 * u).toFixed(1)}` : false });
           g.pt(q.x, y, { color: col, r: clamp(dy * H * .4 / u, 2.6, miss ? 6 : 4.4), open: miss });
         });
+        // m をぎりぎり含む・含まない区間は、近い方の端の値を反対側に書いて見分ける
+        if (s.v !== 'h') { let was = -9; r.rows.forEach((q, i) => { const e = q.x < m ? q.hi : q.lo, L = q.x < m; if (!i || Math.abs(e - m) > .25 || i - was < 3) return; was = i;
+          const t = Math.abs(e - m) < .005 ? e.toFixed(3) : f2(e); g.text(L ? q.lo : q.hi, Y(i), `${L ? '右端' : '左端'} ${t}`, { fixed: true, anchor: L ? 'r' : 'l', dx: (L ? -7 : 7) * u, dy: f * .05, size: .72, bold: true, color: q.hit ? C.main : C.max }); }); }
         const lf = g.X(r.rows[0].lo) > 3.6 * f; g.text(lf ? r.rows[0].lo : r.rows[0].hi, Y(0), '1本目', { fixed: true, anchor: lf ? 'r' : 'l', dx: (lf ? -8 : 8) * u, dy: f * .1, size: .9, bold: true, color: r.rows[0].hit || s.v === 'h' ? C.main : C.max });
       } },
     { ratio: .7, when: s => s.v === 'g', title: `<b style="color:${C.accent}">1回目からの合計で $m$ を含む割合</b>（灰色の点は1回ごと）`, view: { x: [-190, 2330], y: [77.5, 102], pad: [12, 14, 26, 14] },
@@ -51,7 +54,8 @@ MA.define({
         t.forEach((v, i) => g.pt((i + 1) * L, 100 * (v - (t[i - 1] || 0)) / L, { color: '#94a3b8', r: 3.6 }));
         if (P.length > 1) g.poly(P, { close: false, color: C.accent, w: 4 });
         g.pt(e[0], e[1], { color: C.accent, r: 7 });
-        g.text(1030, 81.6, `${e[0]}本で ${f1(e[1])}%`, { fixed: true, color: C.accent, bold: true, size: 1.1 });
+        if (P.length === 1) g.text(1030, 85.2, '標本をとり直すと、線が右へのびる', { fixed: true, color: '#334155', size: .9 });
+        g.text(1030, 81.6, `${e[0]}本で ${f1(e[1])}%`, { fixed: true, secret: true, color: C.accent, bold: true, size: 1.1 });
         g.text(0, 101.4, '割合(%)', { fixed: true, anchor: 'l', dx: 10 * g.u, size: .82, color: '#334155' }); g.text(g.x1, 79, '区間の本数', { fixed: true, anchor: 'r', size: .82, color: '#334155' });
       } }
   ],

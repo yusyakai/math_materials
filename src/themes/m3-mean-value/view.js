@@ -30,7 +30,7 @@ MA.define({
       handles: s => { const r = S(s), c = X(s); return [{ x: r.b, y: r.fb, name: 'B', move: x => ({ ['b_' + s.f]: x }) }, { x: c, y: r.f(c), name: 'P', move: x => ({ ['c_' + s.f]: x }) }]; },
       draw(g, s) {
         const r = S(s), c = X(s), y = r.f(c), k = r.df(c), h = M.hit(r.cs, c), from = s.f === 'sqrt' ? 0 : s.f === 'log' ? .05 : undefined;
-        g.vband(r.a, r.b).grid().axes();
+        g.vband(r.a, r.b).grid().axes(s.f === 'log' || s.f === 'sqrt' ? {} : { xticks: MA.range(Math.ceil(g.x0), Math.floor(g.x1)).filter(v => v).map(v => [v, num(v)]) });
         g.fn(r.f, { from, color: '#93a4c3', w: 2, n: 500 });
         g.line([r.a, r.fa], [r.b, r.fb], { color: C.sub, w: 1.6, dash: true }).seg([r.a, r.fa], [r.b, r.fb], { color: C.sub, w: 4.5 });
         g.fn(r.f, { from: r.a, to: r.b, w: 4.5, n: 500 });
@@ -79,7 +79,7 @@ MA.define({
     { q: '$f(x)=|x|$ では平行になる点が見つからない。一方 $\\sqrt x$ は、$x=0$ で微分できないのに見つかる。この違いはどこから来るのだろう。', set: state('abs', 2.5, -1, { g: 'none', all: false }),
       a: '$|x|$ の接線の傾きは $-1$ か $1$ だけで、角 $x=0$ で<b>その間の値をとばす</b>。$\\mathrm{AB}$ の傾きはその間にあるので一致しない。微分できない点が $\\mathrm{A}$ と $\\mathrm{B}$ の<b>間</b>にあることが問題になる。$\\sqrt x$ で微分できないのは<b>端</b>の $x=0$ だけで、間ではすべて微分でき、端でも連続なので、$c$ がある。', show: state('abs', 2.5, -1, { g: 'd', all: true }) },
     { q: '2枚目の図を「曲線と直線の差」にする。点 $\\mathrm{P}$ が平行になる点に来たとき、差のグラフのどんな場所にいるだろう。そのことから、$c$ が必ずあるわけを説明しよう。', set: state('exp', 1.5, -.2, { g: 'F', all: false }),
-      a: '<b>山の頂上か谷の底</b>（接線が水平な所）。差は $\\mathrm{A}$ と $\\mathrm{B}$ の両方で $0$ だから、途中で $0$ から離れれば、戻ってくるまでに最大か最小になる所が間にできる。微分できる関数なら、そこで傾きは $0$。つまり $f\'(c)-(\\mathrm{AB}\\,の傾き)=0$ となる。', show: state('exp', 1.5, .65, { g: 'F', all: true }) }
+      a: '<b>山の頂上か谷の底</b>（接線が水平な所）。差は $\\mathrm{A}$ と $\\mathrm{B}$ の両方で $0$ だから、途中で $0$ から離れれば、戻ってくるまでに最大か最小になる所が間にできる。微分できる関数なら、そこで傾きは $0$（差がずっと $0$ なら、どこでも傾きは $0$）。つまり $f\'(c)-(\\mathrm{AB}\\,の傾き)=0$ となる。', show: state('exp', 1.5, .5, { g: 'F', all: false }) }
   ],
   explain: `<h3>平均値の定理</h3><p>関数 $f(x)$ が $a\\leqq x\\leqq b$ で<b>連続</b>、$a<x<b$ で<b>微分可能</b>ならば</p><p>$$\\frac{f(b)-f(a)}{b-a}=f'(c),\\quad a<c<b$$</p><p>を満たす $c$ が<b>少なくとも1つ</b>ある。左辺は直線 $\\mathrm{AB}$ の傾き（平均変化率）、右辺は接線の傾き。</p>
 <h3>なぜ必ずあるのか</h3><p>曲線と直線 $\\mathrm{AB}$ の差を $F(x)=f(x)-\\{f(a)+m(x-a)\\}$（$m$ は $\\mathrm{AB}$ の傾き）とおくと、$F(a)=F(b)=0$。両端の値が等しいので、$F'(c)=0$ となる $c$ が間にある（<b>ロルの定理</b>）。$F'(x)=f'(x)-m$ だから、$f'(c)=m$。</p>

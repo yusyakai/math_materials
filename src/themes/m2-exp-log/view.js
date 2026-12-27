@@ -40,11 +40,11 @@ function drawIneq(g, s) {
   }
   g.param(t => [M.exp(a, t), t], { from: g.y0, to: g.y1, color: '#7f96bd', w: 3, n: 400 });
   // 解の部分のグラフと、x軸上の範囲。y=log_a k より高い側
-  if (h < g.y1) g.param(t => [M.exp(a, t), t], { from: Math.max(h, g.y0), to: g.y1, color: C.max, w: 6, n: 400 });
-  g.seg([S.lo, 0], [S.hi ?? g.x1, 0], { color: C.gold, w: 9, op: .75 });
+  if (h < g.y1) g.secret(g => g.param(t => [M.exp(a, t), t], { from: Math.max(h, g.y0), to: g.y1, color: C.max, w: 6, n: 400 }));
+  g.secret(g => g.seg([S.lo, 0], [S.hi ?? g.x1, 0], { color: C.gold, w: 9, op: .75 }));
   const seen = Math.abs(h) < g.y1 - .1;
   if (seen) g.hline(h, { color: C.min, w: 2.4, dash: true }).seg([k, 0], [k, h], { color: C.min, w: 2.4, dash: true });
-  g.pt(S.lo, 0, { color: C.gold, r: 7, open: true }); if (S.hi) g.pt(S.hi, 0, { color: C.gold, r: 7, open: true });
+  g.secret(g => { g.pt(S.lo, 0, { color: C.gold, r: 7, open: true }); if (S.hi) g.pt(S.hi, 0, { color: C.gold, r: 7, open: true }); });
   if (seen) g.pt(k, h, { color: C.min, r: 8, label: `log_{${num(a)}}${num(k)}`, bold: true, dir: c === 2 ? 'se' : 'sw' });
   else g.text(7, (h > 0 ? 1 : -1) * 3.7, `高さ log_{${num(a)}}${num(k)} は枠の${h > 0 ? '上' : '下'}（約 ${num(h)}）`, { color: C.min, bold: true, size: .85, dir: 'w' });
   const col = yes ? C.max : C.gray;
@@ -98,9 +98,9 @@ MA.define({
       a: '$\\mathrm{P}$ は右へ $1$ 進むごとに高さが $2$ 倍になる（$1,2,4,\\cdots$）。$\\mathrm{Q}$ は縦と横が入れかわり、<b>上へ $1$ 上がるごとに、横の位置が $2$ 倍</b>になる。だから $\\mathrm{Q}$ のグラフは、右へ行くほどなかなか上がらない。', show: { view: 'mirror', a: 2, p: 2 } },
     { q: '$a$ や $\\mathrm{P}$ をどう動かしても、線分 $\\mathrm{PQ}$ と破線の直線 $y=x$ の間で変わらない関係は何だろう。$\\mathrm{P}(p,\\ q)$、$\\mathrm{Q}(q,\\ p)$ とおいて理由を説明しよう。', set: { view: 'mirror', a: 3, p: 1 },
       a: '$y=x$ は $\\mathrm{PQ}$ の垂直二等分線になっている（$p\\neq q$ のとき）。中点は $\\left(\\dfrac{p+q}{2},\\ \\dfrac{p+q}{2}\\right)$ で $y=x$ の上にあり、$\\mathrm{PQ}$ の傾きは $\\dfrac{p-q}{q-p}=-1$ だから $y=x$ と垂直。$q=a^p$ と $p=\\log_a q$ は同じことなので、2つのグラフ全体が $y=x$ に関して対称になる。', show: { view: 'mirror', a: .5, p: -2 } },
-    { q: '$a$ を $2$ から少しずつ小さくして $1$ を通りこす。2つのグラフはどう変わるだろう。また、$a$ が<b>ちょうど $1$</b> のとき、対数のグラフだったものは何になるだろう。', set: { view: 'mirror', a: 2, p: 2 },
+    { q: '$a$ を $2$ から少しずつ小さくして $1$ を通りこす。2つのグラフはどう変わるだろう。また、$a$ が<b>ちょうど $1$</b> のとき、対数のグラフだったものは何になるだろう。「結果をかくす」を押してから予想しよう。', set: { view: 'mirror', a: 2, p: 2 },
       a: '$y=a^x$ はだんだんねて $a=1$ で水平な直線 $y=1$ になり、$1$ より小さくなると右下がりに変わる。もう一方はその鏡の像なので、立っていって $a=1$ で<b>縦の直線 $x=1$</b> になる。$x=1$ に対して $y$ が1つに決まらないので、関数ではない。だから対数の底は $1$ にできない。', show: { view: 'mirror', a: 1, p: 2 } },
-    { q: '不等式 $\\log_a x>\\log_a 3$ の答えを、いつでも $x>3$ とした人がいる。正しいのは $a$ がどんなときだろう。正しくないときは、どう直せばよいか。', set: { view: 'ineq', a: 2, k: 3, x: 5 },
+    { q: '不等式 $\\log_a x>\\log_a 3$ の答えを、いつでも $x>3$ とした人がいる。正しいのは $a$ がどんなときだろう。正しくないときは、どう直せばよいか。「結果をかくす」を押してから考えよう。', set: { view: 'ineq', a: 2, k: 3, x: 5 },
       a: '正しいのは $a>1$ のとき。$0<a<1$ ではグラフが右下がりなので、高さ $\\log_a 3$ より高いのは $3$ の<b>左側</b>。しかもグラフは $x>0$ にしかないので、答えは $x<3$ ではなく $0<x<3$ となる。', show: { view: 'ineq', a: .5, k: 3, x: 1 } }
   ],
   explain: `<h3>対数は、指数を読みかえたもの</h3><p>$a>0,\\ a\\neq1$ のとき $q=a^p$ と $p=\\log_a q$ は同じ関係を表す。$y=a^x$ の上の点 $\\mathrm{P}(p,\\ q)$ の $x$ 座標と $y$ 座標を入れかえた点 $\\mathrm{Q}(q,\\ p)$ は、$y=\\log_a x$ の上にある。だから2つのグラフは直線 $y=x$ に関して<b>対称</b>になる。</p>

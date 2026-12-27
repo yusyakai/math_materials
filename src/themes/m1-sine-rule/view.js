@@ -68,9 +68,9 @@ function drawSsa(g, s) {
 }
 function drawOut(g, s) {
   const r = U(s), dx = r.T > 90 ? 9 : 0;
-  [0, 1].forEach(i => {
+  (r.T > 90 ? [0] : [0, 1]).forEach(i => { // ∠A が鈍角なら三角形は1つまでなので、1つだけを大きくかく
     const y = i ? 0 : 7.3, q = r.sols[i]; if (i) g.seg([g.x0, 6], [g.x1, 6], { color: '#cbd5e1', w: 1.5 });
-    g.text(g.x0, y + 4.7, q ? `${i + 1}つ目` : i ? '2つ目はない' : '三角形はできない', { fixed: true, anchor: 'l', dx: 6, color: q ? cols[i] : C.gray, bold: !!q });
+    g.text(g.x0, y + (r.T > 90 ? 5.9 : 4.7), q ? (r.T > 90 ? '三角形は1つ' : `${i + 1}つ目`) : i ? '2つ目はない' : '三角形はできない', { fixed: true, anchor: 'l', dx: 6, color: q ? cols[i] : C.gray, bold: !!q });
     if (!q) return; const A = [dx, y], K = [r.m + dx, r.h + y], B = [q.c + dx, y];
     g.poly([A, K, B], { fill: cols[i], fop: .14, color: C.ink, w: 3.6 }).seg(K, B, { color: C.max, w: 4.5 }).seg(A, B, { color: cols[i], w: 4.5 });
     const sm = Math.min(1, Math.max(.35, q.c * g.kx / (60 * g.u))); ang(g, A, K, B, q.c * g.kx > g.fs * 5 || r.T > 90 ? dg(r.T) : '', { r: 26 * sm });
@@ -101,7 +101,7 @@ MA.define({
     { ratio: .48, when: circ, title: '濃い部分が辺の長さ、わく全体が 辺÷sin', view: { x: [-1.1, 10.4], y: [-.1, 3.05], pad: [6, 6, 6, 6] }, draw: drawBars },
     { ratio: .74, when: s => !circ(s), title: '$\\mathrm{C}$ を中心とする半径 $a$ の円と、$\\mathrm{A}$ から出る半直線', view: s => ({ x: s.k > 90 ? [-11.5, 5.5] : [-3.2, 17], y: s.k > 90 ? [-4.2, 8.2] : [-5.5, 9.8], equal: true, pad: [6, 6, 6, 6] }), draw: drawSsa,
       handles: s => { const r = U(s), q = r.n ? [r.sols[0].c, 0] : [r.m, r.h - r.a]; return [{ x: q[0], y: q[1], name: 'B', move: (x, y) => ({ e: M.dist(r.C, [x, y]) }) }]; } },
-    { ratio: .72, when: s => !circ(s), title: 'できる三角形を取り出す', view: { x: [-1.8, 17.2], y: [-1.7, 13.2], equal: true, pad: [6, 6, 6, 6] }, draw: drawOut }
+    { ratio: .72, when: s => !circ(s), title: 'できる三角形を取り出す', view: s => ({ x: s.k > 90 ? [.4, 13.4] : [-1.8, 17.2], y: s.k > 90 ? [5.4, 13.8] : [-1.7, 13.2], equal: true, pad: [6, 6, 6, 6] }), draw: drawOut }
   ],
   formula: s => circ(s) ? '$\\dfrac{a}{\\sin A}=\\dfrac{b}{\\sin B}=\\dfrac{c}{\\sin C}=2R\\quad(R=5)$' : `$\\sin B=\\dfrac{b\\sin A}{a}=\\dfrac{8\\sin ${s.k}^\\circ}{${num(s.e)}}=${num(U(s).sinB, 3)}$`,
   readout: s => {
@@ -120,13 +120,13 @@ MA.define({
     return { groups: [{ title: `三角形の個数（$b=8,\\ b\\sin A=4$）`, items: L.map(([w, t], i) => ({ when: `$${w}$`, then: t, on: i === z })) }] };
   },
   questions: [
-    { q: '頂点 $\\mathrm{A}$ を左端から右へ動かし、$\\mathrm{C}$ を<b>通り越す</b>ところまで進める。$\\angle\\mathrm{A}$ の大きさはどう変わるだろう。少しずつ変わるか、急に変わるか、変わらないか。動かす前に予想しよう。', set: { ...base, d: -120 },
+    { q: '頂点 $\\mathrm{A}$ を左端から右へ動かし、$\\mathrm{C}$ を<b>通り越す</b>ところまで進める。$\\angle\\mathrm{A}$ の大きさはどう変わるだろう。少しずつ変わるか、急に変わるか、変わらないか。「結果をかくす」を押し、動かす前に予想しよう。', set: { ...base, d: -120 },
       a: '$\\mathrm{C}$ に着くまでは<b>ずっと同じ</b>（同じ弧に対する円周角）。$\\mathrm{C}$ を通り越したとたんに別の大きさへとび、そのあとはまた変わらない。とぶ前と後の和は $180^\\circ$ なので、$\\sin A$ は通り越しても変わらない。', show: { ...base, d: 140 } },
     { q: '$\\mathrm{BA}$ が直径になる位置へ動かすと、$\\sin A$ を $a$ と $R$ だけで表せる。それはなぜだろう。また、その式をほかの位置でも使ってよいのはなぜだろう。', set: { ...base, d: -50 },
       a: '直径に対する円周角は直角だから $\\angle\\mathrm{C}=90^\\circ$ で、斜辺が $2R$、向かいの辺が $a$。よって $\\sin A=\\dfrac{a}{2R}$。$\\angle\\mathrm{A}$ は動かしても変わらないので、ほかの位置でも同じ式が成り立つ。', show: { ...base, d: 0, dia: true } },
     { q: '棒の図で、$\\mathrm{A}$ を動かすと $b$ と $c$ の濃い部分はのび縮みする。どちらかが<b>わくいっぱい</b>になるのは、三角形がどんな形のときだろう。', set: { ...base, d: -50 },
       a: 'わくの長さは直径 $2R$ なので、その辺が直径になるとき。たとえば $c=2R$ なら $\\sin C=1$、つまり $\\angle\\mathrm{C}=90^\\circ$ の直角三角形。辺の長さは「直径の $\\sin$ 倍」で、直径を超えることはない。', show: { ...base, d: 0 } },
-    { q: '見方を「$a,\\ b,\\ A$ から三角形」にかえる。$\\angle\\mathrm{A}=30^\\circ,\\ b=8$ のまま $a$ を $1$ から長くしていくと、できる三角形の個数はどう変わるか。変わり目では、円と半直線はどんな位置関係だろう。', set: { mode: 'ssa', k: 30, e: 1 },
+    { q: '見方を「$a,\\ b,\\ A$ から三角形」にかえる。$\\angle\\mathrm{A}=30^\\circ,\\ b=8$ のまま $a$ を $1$ から長くしていくと、できる三角形の個数はどう変わるか。「結果をかくす」を押して予想しよう。変わり目では、円と半直線はどんな位置関係だろう。', set: { mode: 'ssa', k: 30, e: 1 },
       a: '$0$個→$1$個→$2$個→$1$個。変わり目は、円が半直線に<b>接する</b> $a=b\\sin A=4$（$\\angle\\mathrm{B}=90^\\circ$）と、円が<b>頂点 $\\mathrm{A}$ を通る</b> $a=b=8$。$a\\geqq 8$ では、もう一方の共有点が $\\mathrm{A}$ に重なるか、半直線の外（破線の側）へ出る。', show: { mode: 'ssa', k: 30, e: 4 } }
   ],
   explain: `<h3>正弦定理は「円周角」と「直径」からできている</h3><p>外接円の半径を $R$ とする。$\\angle\\mathrm{A}$ が鋭角のとき、$\\mathrm{A}$ を円周にそって $\\mathrm{BA'}$ が直径になる点 $\\mathrm{A'}$ へ移しても、角の大きさは変わらない。直角三角形 $\\mathrm{A'BC}$ で $\\sin A=\\sin A'=\\dfrac{a}{2R}$、つまり $\\dfrac{a}{\\sin A}=2R$。</p>

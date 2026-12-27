@@ -87,6 +87,8 @@ const drawSolid = (g, s) => {
 const plane = (g, s) => {
   const k = s.f, q = M.F[k], x = X(s), R = q.f(x), r = q.g(x);
   g.grid({ step: k === 'root' ? [1, 1] : k === 'sin' ? [PI / 6, .5] : [.25, .25] }).axes({ xticks: ticks(k), yticks: ticks(k, true) });
+  // 下に余白がある形では、回したときに反対側に来る位置を破線でかく
+  if (!q.ring && g.y0 < -(k === 'sin' ? 1.6 : 1.05) * q.top) { g.fn(v => -q.f(v), { from: 0, to: q.b, color: C.gray, w: 2, dash: true, n: 240 }); if (k !== 'sin') g.seg([q.b, 0], [q.b, -q.top], { color: C.gray, w: 2, dash: true }); g.text(q.b / 2, -q.top * (k === 'sin' ? 1.3 : .4), '半回転した位置', { color: C.gray, fixed: true, anchor: 'm' }); }
   g.area(q.f, q.g, 0, q.b, { fop: .1 }).area(q.f, q.g, 0, x, { fop: .32 });
   if (k !== 'sin') g.seg([q.b, q.g(q.b)], [q.b, q.f(q.b)], { color: C.main, w: 2 });
   g.fn(q.f, { from: 0, to: q.b, w: 4.5, n: 240 }); if (q.ring) g.fn(q.g, { from: 0, to: q.b, w: 4, color: C.min });
@@ -150,7 +152,7 @@ MA.define({
     if (s.v === 'g') rows.push(['最後の薄い1枚', `$S(x)\\varDelta x${eq(S * d)}$、体積の増え方 約 $${val(V - M.V(s.f, x - d))}$`, C.max]);
     return rows; },
   questions: [
-    { q: '$y=\\sqrt{x}\\ (0\\leqq x\\leqq 4)$ を回した立体を、ちょうど中央の $x=2$ で切る。左側の体積は全体の何分のいくつだろう。動かす前に予想しよう。', set: { f: 'root', x: .8, v: 'p', t: 360 },
+    { q: '$y=\\sqrt{x}\\ (0\\leqq x\\leqq 4)$ を回した立体を、ちょうど中央の $x=2$ で切る。左側の体積は全体の何分のいくつだろう。「結果をかくす」を押してから、動かす前に予想しよう。', set: { f: 'root', x: .8, v: 'p', t: 360 },
       a: '半分ではなく $\\dfrac14$。断面積は $S(x)=\\pi x$ で、$x$ に比例して大きくなる。積み上げた体積は $V(x)=\\dfrac{\\pi}{2}x^2$ となり、$V(2)=2\\pi$、$V(4)=8\\pi$。', show: { f: 'root', x: 2, v: 'g', t: 360 } },
     { q: '$y=\\sin x$ で $x$ を一定の速さで動かす。体積 $V(x)$ の増え方がいちばん速いのは、どこを通るときだろう。それはなぜか、薄い円板を1枚足すことをもとに説明しよう。', set: { f: 'sin', k: 4, v: 'p', t: 360 },
       a: '$x=\\dfrac{\\pi}{2}$ のとき。幅 $\\varDelta x$ だけ進むと、体積はおよそ $S(x)\\varDelta x$ 増える。増え方の速さは断面積そのもので、$V\'(x)=S(x)$。断面がいちばん広い所で最も速い。', show: { f: 'sin', k: 12, v: 'g', t: 360 } },

@@ -34,7 +34,7 @@ function drawAbout(g, s) {
   const move = (p, q) => g.arrow(p, q, { color: C.gold, w: 2.4, head: 5.5 }), bar = (p, q, c, on) => g.seg(p, q, { color: c, w: on ? 6 : 3.4, op: on ? 1 : .4 });
   bar(a, b, C.main, k === 0 || k === 3); li.push({ p: a, label: 'α', color: C.gold, r: 9, dir: 'sw' }, { p: b, label: 'z', color: C.main, r: 10, dir: away(M.sub(b, a)) });
   if (o.fixed) { dots(g, k === 3 ? [...li, { p: out, label: "z'", color: C.max, r: 10 }] : li); return; }
-  if (k >= 1) { bar(O, d, C.main, k === 1 || k === 2); if (!M.zero(a)) { li.push({ p: d, label: 'z-α', color: C.main, r: 7, size: k === 3 ? .85 : 1, dir: away(d) }); if (k === 1) { move(a, O); move(b, d); } } }
+  if (k === 1 || k === 2) { bar(O, d, C.main, k === 1 || k === 2); if (!M.zero(a)) { li.push({ p: d, label: 'z-α', color: C.main, r: 7, size: k === 3 ? .85 : 1, dir: away(d) }); if (k === 1) { move(a, O); move(b, d); } } }
   if (k >= 2) { bar(O, e, C.max, k === 2); if (k === 2 || !M.zero(a)) li.push({ p: e, label: '(z-α)w', color: C.max, r: 7, size: k === 3 ? .85 : 1, dir: away(e) }); if (k === 2) { spin(g, O, L, A(d), s.th, { w: 2, op: .6 }); mark(g, O, .42 * L, A(d), s.th, 'θ'); } }
   if (k === 3) { bar(a, out, C.max, true); if (!M.zero(a)) { move(O, a); move(e, out); } spin(g, a, L, A(d), s.th, { w: 2 }); mark(g, a, .42 * L, A(d), s.th, 'θ'); li.push({ p: out, label: "z'", color: C.max, r: 10, dir: away(M.sub(out, a)) }); }
   if (k === 0) g.circle(a, L, { color: C.gray, w: 1.6, dash: true });
@@ -44,7 +44,7 @@ const isA = s => s.mode === 'ctr', half = v => MA.clamp(MA.round(v * 2, 0) / 2, 
 MA.define({
   id: 'mC-complex-rotate', subject: 'C', unit: '複素数平面',
   title: '複素数の積と回転',
-  lead: '点 $z$ を動かしながら、小さい三角形 $0,1,w$ と大きい三角形 $0,z,zw$ の<b>形</b>を見くらべよう。',
+  lead: '点 $z$ を動かしながら、小さい三角形 $0,1,w$ と大きい三角形 $0,z,zw$ を見くらべよう。<b>変わらないもの</b>は何だろう。',
   params: [
     { key: 'mode', type: 'choice', label: '計算', init: 'mul', options: [['mul', '$w$ をかける'], ['div', '$w$ でわる'], ['ctr', '$\\alpha$ 中心の回転']], onset: (v, s) => v !== 'ctr' && s.tab === 'a' ? { tab: 'w' } : v === 'div' ? { q: MA.clamp(s.r, .75, 2) } : v === 'mul' && s.mode === 'div' ? { r: MA.clamp(s.q, .5, 1.5) } : {} },
     { key: 'st', type: 'choice', label: '手順', init: 3, options: [[0, 'はじめ'], [1, '①'], [2, '②'], [3, '③']], when: isA },
@@ -77,11 +77,11 @@ MA.define({
   questions: [
     { q: '$w$ は変えずに、$z$ だけをいろいろな所へ動かす。大きい三角形の「大きさ」「向き」「形」のうち、変わらないものはどれだろう。動かす前に予想し、理由も考えよう。', set: { x: 1, y: 2, th: 45, r: 1.5 },
       a: '変わらないのは<b>形</b>。どこに $z$ を置いても、原点での角は $\\theta$、それをはさむ2辺（青とオレンジ）の比は $1:r$ のままなので、小さい三角形 $0,1,w$ と<b>相似</b>。$0,1,w$ のすべてに $z$ をかけると $0,z,zw$ になるから、「$1$ から $w$ への変化」と同じ変化が「$z$ から $zw$」に起こる。', show: { x: -2, y: 1, th: 45, r: 1.5 } },
-    { q: '$z=2+i$ に $i$ をかけた点はどこか。計算の前に、図の上で指さそう。もう一度 $i$ をかけた点はどこだろう。', set: { x: 2, y: 1, th: 0, r: 1 },
+    { q: '$z=2+i$ に $i$ をかけた点はどこか。「結果をかくす」を押し、計算の前に図の上で指さそう。もう一度 $i$ をかけた点はどこだろう。', set: { x: 2, y: 1, th: 0, r: 1 },
       a: '$1$ から $i$ への変化は $90^\\circ$ 回転だけ。だから $iz=-1+2i$。もう一度回すと合わせて $180^\\circ$ で、$-2-i=-z$。「$i^2=-1$」は「$90^\\circ$ 回転を2回すると $180^\\circ$ 回転」と読める。', show: { x: 2, y: 1, th: 90, r: 1 } },
     { q: '「$w$ でわる」に切りかえると、青い辺とオレンジの辺の組が入れかわる。小さい三角形では、どの点からどの点への変化を $z$ にまねさせているのだろう。', set: { mode: 'div', x: 1, y: 2, th: 45, q: 1.5 },
       a: '「$w$ から $1$ への変化」。$w$ を $w$ でわると $1$ になるので、同じ変化で $z$ は $\\dfrac zw$ へ移る。$w$ を $1$ にもどす動きだから、$-\\theta$ 回転して $\\dfrac1r$ 倍。かけ算の逆の動きになっている。', show: { mode: 'div', x: 1, y: 2, th: 90, q: 1.5 } },
-    { q: '点 $z$ を、原点ではなく点 $\\alpha$ のまわりに回したい。$z w$ と計算してはいけないのはなぜだろう。どんな準備をすればよいか。', set: { mode: 'ctr', st: 0, th: 90, x: 1, y: 2, p: -1, v: .5 },
+    { q: '点 $z$ を、原点ではなく点 $\\alpha$ のまわりに回したい。$z w$ と計算してはいけないのはなぜだろう。どんな準備をすればよいか。「結果をかくす」を押して考えよう。', set: { mode: 'ctr', st: 0, th: 90, x: 1, y: 2, p: -1, v: .5 },
       a: '$w$ をかける回転は、いつでも<b>原点</b>が中心だから。そこで、① 全体を $-\\alpha$ だけずらして中心を原点に重ね、② $w$ をかけて回し、③ $+\\alpha$ でもとの場所にもどす。式にすると $z\'=(z-\\alpha)w+\\alpha$。手順を①②③と進めて確かめよう。', show: { mode: 'ctr', st: 1, th: 90, x: 1, y: 2, p: -1, v: .5 } }
   ],
   explain: `<h3>かけ算は「大きさは積、偏角は和」</h3><p>$z=|z|(\\cos\\varphi+i\\sin\\varphi)$ に $w=r(\\cos\\theta+i\\sin\\theta)$ をかけると、かっこの積は加法定理でまとまる。</p>

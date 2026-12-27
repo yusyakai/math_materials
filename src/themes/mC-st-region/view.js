@@ -70,7 +70,9 @@ MA.define({
   ],
   formula: s => { const v = x => x < 0 ? `(${num(x)})` : num(x); return `$${OP}=${num(s.s)}\\,${OA}+${v(s.t)}\\,${OB}$<br>条件 $${TX[s.cond]}$`; },
   readout: s => { const c = K(s), on = M.inside(c, s.s, s.t); return [
-    ...c.rows.map(r => { const h = M.holds(r, s.s, s.t); return [`$${rel(r)}$`, `$${lhs(r)}=${num(M.value(r, s.s, s.t))}$ ${h ? '○' : '×'}`, h ? C.max : C.gray]; }),
+    ...(s.ab && c.rows.length > 2 ? [c.rows.slice(0, 1), c.rows.slice(1)] : c.rows.map(r => [r])).map(q => { // A, B を動かす間は s≧0 と t≧0 を1行にまとめ、欄を1画面に入れる
+      if (q.length > 1) { const h = q.map(r => M.holds(r, s.s, s.t)); return [`$${q.map(rel).join(',\\ ')}$`, q.map((r, i) => `$${lhs(r)}=${num(M.value(r, s.s, s.t))}$ ${h[i] ? '○' : '×'}`).join('　'), h.every(Boolean) ? C.max : C.gray]; }
+      const [r] = q; const h = M.holds(r, s.s, s.t); return [`$${rel(r)}$`, `$${lhs(r)}=${num(M.value(r, s.s, s.t))}$ ${h ? '○' : '×'}`, h ? C.max : C.gray]; }),
     ...s.ab ? [] : [['点 $\\mathrm{P}$', on ? '<b>範囲の中</b>' : '範囲の外', on ? C.max : C.gray]], ['範囲', s.reg ? NAME[s.cond](s) : '？', C.gold]]; },
   questions: [
     { q: '範囲の色を消してある。$s+t=1$ となる $s,\\ t$ の組を、<b>負の数も混ぜて</b>5組選び、$\\mathrm{P}$ を置いてみよう。置く前に、$\\mathrm{P}$ がどう並ぶかを予想しよう。', set: { cond: 'line', reg: false, ab: false, s: .3, t: .7 },

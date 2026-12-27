@@ -5,6 +5,7 @@ const FS = w => clamp(w / 34, 15, 24), pad = w => { const f = FS(w); return [f *
 const eq = v => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-7 ? '=' : '\\fallingdotseq ') + num(v);
 const pr = v => v < .0001 ? '0.0001\\text{ 未満}' : v.toFixed(4), near = (n, v) => clamp(Math.round(v), .3 * n, .7 * n);
 const at = (n, x, side = 'two', lv = 5) => ({ n, [key(n)]: x, side, lv });
+const GRIP = .62; // 動かす点の高さ（枠の高さに対する割合）。軸の目盛りに重ねない
 const Zmax = 5, marks = { 50: [18, 25, 32], 100: [40, 50, 60], 200: [86, 100, 114], 400: [180, 200, 220] };
 const base = (g, ticks) => { g.arrow([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.8, head: 8 }); for (const [x, t] of ticks) g.seg([x, 0], [x, g.uy(g.Y(0) + 6 * g.u)], { color: C.ink, w: 1.6 }).text(x, 0, t, { fixed: true, dy: g.fs * 1.15, size: .85, color: '#334155' }); };
 MA.define({
@@ -21,7 +22,7 @@ MA.define({
   plots: [
     { ratio: .6, title: '標準化した $z$ の分布（ほぼ $N(0,1)$）と<b style="color:#d9480f">棄却域</b>',
       view: (s, w) => ({ x: [-5.2, 5.2], y: [0, .5], pad: pad(w) }),
-      handles: s => [{ x: clamp(S(s).z, -Zmax, Zmax), y: 0, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, q.n / 2 + x * Math.sqrt(q.n) / 2) }) }],
+      handles: s => [{ x: clamp(S(s).z, -Zmax, Zmax), y: GRIP * .5, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, q.n / 2 + x * Math.sqrt(q.n) / 2) }) }],
       draw(g, s) {
         const r = S(s), f = g.fs, u = g.u, two = s.side === 'two', out = Math.abs(r.z) > Zmax, z = clamp(r.z, -Zmax, Zmax), sides = two ? [-1, 1] : [1];
         g.area(M.pdf, () => 0, two ? -r.c : g.x0, r.c, { fill: C.main, fop: .13 });
@@ -39,14 +40,14 @@ MA.define({
           g.text(e * t, .075, two ? (s.lv === 5 ? '2.5%' : '0.5%') : `${s.lv}%`, { fixed: true, color: C.max, bold: true });
         }
         const lt = Math.abs(z) > 3.6;
-        g.seg([z, 0], [z, .435], { color: C.accent, w: 4 }).pt(z, 0, { color: C.accent, r: 9, open: !r.reject });
+        g.seg([z, 0], [z, .435], { color: C.accent, w: 4 }).pt(z, 0, { color: C.accent, r: 7, open: !r.reject }).pt(z, GRIP * .5, { color: C.accent, r: 8 });
         if (out) g.arrow([z - Math.sign(z) * .9, .4], [z, .4], { color: C.accent, w: 3 });
         g.text(z, .468, `z=${num(r.z)}${out ? '（図の外）' : ''}`, { fixed: true, anchor: lt ? (z > 0 ? 'r' : 'l') : 'm', dx: lt ? Math.sign(z) * 6 * u : 0, color: C.accent, bold: true });
-        g.text(0, g.y1, r.reject ? '棄却域に入る → 棄却する' : '棄却域に入らない → 棄却できない', { fixed: true, dy: -.95 * f, color: r.reject ? C.max : C.main, bold: true, size: 1.05 });
+        g.text(0, g.y1, r.reject ? '棄却域に入る → 棄却する' : '棄却域に入らない → 棄却できない', { fixed: true, dy: -.95 * f, color: r.reject ? C.max : C.main, bold: true, size: 1.05, secret: true });
       } },
     { ratio: .53, title: '$p=\\frac12$ のときの表の回数 $X$（下段は割合）',
       view: (s, w) => ({ x: [.27 * s.n, .73 * s.n], y: [0, M.pmf(s.n, s.n / 2) * 1.26], pad: pad(w) }),
-      handles: s => [{ x: X(s), y: 0, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, x) }) }],
+      handles: (s, g) => [{ x: X(s), y: GRIP * g.y1, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, x) }) }],
       draw(g, s) {
         const r = S(s), n = s.n, f = g.fs, two = s.side === 'two', x = r.x, top = g.y1;
         if (r.hi - .5 < g.x1) g.vband(r.hi - .5, g.x1, { fill: C.max, fop: .1 }); if (two) g.vband(g.x0, r.lo + .5, { fill: C.max, fop: .1 });
@@ -56,10 +57,10 @@ MA.define({
         base(g, [.3, .4, .5, .6, .7].map(q => [q * n, String(Math.round(q * n))]));
         for (const q of [.3, .4, .5, .6, .7]) g.text(q * n, 0, `${q * 100}%`, { fixed: true, dy: 2.7 * f, size: .85, color: C.gray });
         g.seg([r.hi - .5, 0], [g.x1, 0], { color: C.max, w: 7 }); if (two) g.seg([g.x0, 0], [r.lo + .5, 0], { color: C.max, w: 7 });
-        g.text(g.x1, top, `${r.hi} 回以上は棄却`, { fixed: true, anchor: 'r', dy: -.95 * f, color: C.max, bold: true, size: .95 });
-        if (two) g.text(g.x0, top, `${r.lo} 回以下は棄却`, { fixed: true, anchor: 'l', dy: -.95 * f, color: C.max, bold: true, size: .95 });
+        g.text(g.x1, top, `${r.hi} 回以上は棄却`, { fixed: true, anchor: 'r', dy: -.95 * f, color: C.max, bold: true, size: .95, secret: true });
+        if (two) g.text(g.x0, top, `${r.lo} 回以下は棄却`, { fixed: true, anchor: 'l', dy: -.95 * f, color: C.max, bold: true, size: .95, secret: true });
         const e = x > .64 * n ? 'r' : x < .36 * n ? 'l' : 'm';
-        g.seg([x, 0], [x, top * .87], { color: C.accent, w: 4 }).pt(x, 0, { color: C.accent, r: 9, open: !r.reject });
+        g.seg([x, 0], [x, top * .87], { color: C.accent, w: 4 }).pt(x, 0, { color: C.accent, r: 7, open: !r.reject }).pt(x, GRIP * top, { color: C.accent, r: 8 });
         g.text(x, top * .935, `X=${x}（${num(100 * x / n, 1)}%）`, { fixed: true, anchor: e, dx: e === 'r' ? 8 : e === 'l' ? -8 : 0, color: C.accent, bold: true });
       } }
   ],
@@ -84,7 +85,7 @@ MA.define({
       a: '言えない。$p=0.6$ を帰無仮説にしても $z=\\dfrac{56-60}{\\sqrt{24}}\\fallingdotseq-0.82$ で、やはり棄却できない。$p=\\dfrac12$ と $p=0.6$ が両方正しいことはないので、「棄却できない」は「正しい」ではなく、<b>疑うだけの証拠が足りない</b>という意味。同じ $56\\%$ でも $400$ 回なら棄却される。', show: at(400, 224) }
   ],
   explain: `<h3>考え方：仮定して、起こりにくさを調べる</h3><ol><li>主張したいこと（対立仮説）に対し、打ち消したい仮説（<b>帰無仮説</b>）を立てる。ここでは「表の出る確率は $p=\\dfrac12$」。</li><li><b>データを見る前に</b>有意水準（$5\\%$ か $1\\%$）と、両側・片側を決める。</li><li>帰無仮説が正しいとして $z=\\dfrac{X-np}{\\sqrt{np(1-p)}}$ を求める。$n$ が大きいとき、$z$ はほぼ $N(0,\\,1)$ に従う。</li><li>$z$ が棄却域に入れば、仮説のもとではめったに起こらないことが起きたので、帰無仮説を<b>棄却する</b>。入らなければ<b>棄却できない</b>。</li></ol>
-<h3>棄却域の境と、$100$ 回投げたときの表の回数</h3><table><tr><th></th><th>両側検定</th><th>片側検定（右）</th></tr><tr><td>$5\\%$</td><td>$|z|>1.96$（$40$ 回以下、$60$ 回以上）</td><td>$z>1.64$（$59$ 回以上）</td></tr><tr><td>$1\\%$</td><td>$|z|>2.58$（$37$ 回以下、$63$ 回以上）</td><td>$z>2.33$（$62$ 回以上）</td></tr></table><p>両側検定では $5\\%$ を左右に $2.5\\%$ ずつ分けるので、右側の境は片側検定より遠くなる。片側検定は「大きくなったか」のように、調べる向きが初めから決まっているときに使う。</p>
+<h3>棄却域の境と、$100$ 回投げたときの表の回数</h3><table><tr><th></th><th>両側検定</th><th>片側検定（右）</th></tr><tr><td>$5\\%$</td><td>$|z|>1.96$（$40$ 回以下、$60$ 回以上）</td><td>$z>1.64$（$59$ 回以上）</td></tr><tr><td>$1\\%$</td><td>$|z|>2.58$（$37$ 回以下、$63$ 回以上）</td><td>$z>2.33$（$62$ 回以上）</td></tr></table><p>両側検定では $5\\%$ を左右に $2.5\\%$ ずつ分けるので、右側の境は片側検定より遠くなる。片側検定は「大きくなったか」のように、調べる向きが初めから決まっているときに使う。棄却域を $|z|\\geqq1.96$ のように等号をつけて書く教科書もある。境目ちょうどの値になる確率は、正規分布では $0$ とみなすので、どちらで書いてもよい。</p>
 <h3>つまずきやすい所</h3><ul><li>「棄却できない」は「帰無仮説が正しいと<b>証明された</b>」ではない。「$\\dfrac12$ ではないとは判断できない」と書く。</li><li>「棄却する」も絶対ではない。帰無仮説が正しくても、約 $5\\%$ の割合で棄却域に入ってしまう。有意水準は、この<b>誤って棄却する</b>確率の上限の目安。</li><li>有意水準や両側・片側を、データを見た後で都合よく変えてはいけない。</li><li>$n$ がとても大きいと、わずかな差でも棄却される。「差がある」と「差が大きい」は別のこと。</li></ul>
 <h3>【発展】正規分布での近似と正確な確率</h3><p>$100$ 回中 $60$ 回以上または $40$ 回以下になる確率は、正規分布では $0.0455$、二項分布で正確に計算すると $0.0569$。境の近くでは、この差で判断が分かれることもある。$n$ が大きくなると差は小さくなる。</p>`,
   exercises: [

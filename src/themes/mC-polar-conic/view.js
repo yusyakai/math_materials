@@ -72,8 +72,8 @@ MA.define({
     ['$\\mathrm{PF}\\div\\mathrm{PH}$', r.sg ? `$${num(r.PF / r.PH)}$` : no, C.gold]]; },
   cases: s => [{ when: '$0<e<1$', then: '楕円', on: s.e < 1 && !one(s.e) }, { when: '$e=1$', then: '放物線', on: one(s.e) }, { when: '$e>1$', then: '双曲線', on: s.e > 1 && !one(s.e) }],
   questions: [
-    { q: '$e$ を $0.5$ から少しずつ大きくしていく。閉じていた曲線が開くのは $e$ がいくつのときだろう。$\\mathrm F$ の左側（$\\theta=180^\\circ$ の向き）で、$\\mathrm{PF}$ と $\\mathrm{PH}$ の長さを比べて理由も考えよう。', set: { e: .5, th: 180, w: 'w', g: false },
-      a: '$e=1$ のとき。$\\mathrm F$ の左側の点では $\\mathrm{PH}=\\mathrm{PF}+3$ なので、$\\mathrm{PF}$ はいつも $\\mathrm{PH}$ より短く、比は $1$ より小さい。$e<1$ なら比が $e$ になる点が左側にあり、曲線は閉じる。$e$ が $1$ に近いほどその点は遠ざかり、$e=1$ では左側に点がなくなって曲線が開く。', show: { e: 1, th: 170, w: 'w', g: false } },
+    { q: '$e$ を $0.5$ から少しずつ大きくしていく。閉じていた曲線が開くのは $e$ がいくつのときだろう。「結果をかくす」を押して予想しよう。$\\mathrm F$ の真左（$\\theta=180^\\circ$ の向き）で、$\\mathrm{PF}$ と $\\mathrm{PH}$ の長さを比べて理由も考えよう。', set: { e: .5, th: 180, w: 'w', g: false },
+      a: '$e=1$ のとき。$\\mathrm F$ から真左に進んだ点では $\\mathrm{PH}=\\mathrm{PF}+3$ なので、$\\mathrm{PF}$ はいつも $\\mathrm{PH}$ より短く、比は $1$ より小さい。$e<1$ なら比が $e$ になる点が真左にあり、曲線は閉じる。$e$ が $1$ に近いほどその点は遠ざかり、$e=1$ では真左に点がなくなって曲線が開く。', show: { e: 1, th: 170, w: 'w', g: false } },
     { q: '$e=2$ のとき、$\\theta=180^\\circ$ とすると $r$ は負になる。点 $\\mathrm P$ はどこにあるだろう。$\\mathrm{PF}:\\mathrm{PH}=2:1$ になっていることも確かめよう。', set: { e: 2, th: 60, w: 'w', g: false },
       a: '$r=\\dfrac{6}{1-2}=-6$。$180^\\circ$ の向き（左）と反対の<b>右へ $6$</b> 進んだ点で、準線の向こう側にある、もう一方の枝の頂点になる。$\\mathrm{PF}=6$、準線までは $\\mathrm{PH}=6-3=3$ なので、比は $2:1$。', show: { e: 2, th: 180, w: 'w', g: false } },
     { q: '$e=2$ で $\\theta$ を $0^\\circ$ から大きくしていくと、点 $\\mathrm P$ は一度消えて、別の枝に現れる。消える向きは、図のどの線と関係があるだろう。', set: { e: 2, th: 90, w: 't', g: false },

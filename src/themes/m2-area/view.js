@@ -40,10 +40,10 @@ MA.define({
       if (s.abs && x > a) { g.fn(t => M.area(a, t), { from: a, to: x, color: C.sub, w: 3, dash: true }); g.pt(x, M.area(a, x), { color: C.sub, r: 7, label: `面積 ${num(M.area(a, x), 2)}`, bold: true, dir: x > 2.6 ? 'w' : 'e' }); }
       M.parts(a, x).forEach(p => g.fn(S, { from: p.from, to: p.to, color: p.pos ? P : N, w: 5 }));
       g.seg([x, 0], [x, v], { color: C.gray, w: 2, dash: true });
-      const d = Math.min(.55, 2.2 / Math.max(1, Math.abs(k))); g.seg([x - d, v - k * d], [x + d, v + k * d], { color: C.accent, w: 3 });
+      const d = Math.min(.55, 2.2 / Math.max(1, Math.abs(k))); g.secret(g => g.seg([x - d, v - k * d], [x + d, v + k * d], { color: C.accent, w: 3 }));
       g.pt(a, 0, { color: C.gold, r: 6 }).pt(x, v, { color: C.accent, r: 8 });
       g.text(x, v, `S=${num(v, 2)}`, { color: C.ink, bold: true, dir: x < 1.6 ? 'e' : x < 3.1 ? 'ne' : 'w', gap: 14 });
-      g.text(x + (k < 0 ? -d : d), v + Math.abs(k) * d, `傾き ${num(k, 2)}`, { color: C.accent, bold: true, dir: k < 0 ? 'e' : x > 3.2 ? 'w' : 'e', gap: 10 });
+      g.text(x + (k < 0 ? -d : d), v + Math.abs(k) * d, `傾き ${num(k, 2)}`, { color: C.accent, bold: true, dir: k < 0 ? 'e' : x > 3.2 ? 'w' : 'e', gap: 10, secret: true });
     } },
     { ratio: .78, when: lin, title: '放物線と直線で囲まれた部分', view: s => ({ x: [-4, 4], y: s.k > 0 ? [-4.4, 11.4] : [-11.4, 4.4] }), draw(g, s) {
       const r = L(s), up = s.k > 0;
@@ -62,7 +62,7 @@ MA.define({
     { ratio: .5, when: lin, title: '横軸は幅 $w=\\beta-\\alpha$、縦軸は<b>面積</b>', view: s => ({ x: [-.45, 5.3], y: [-2, 17] }), draw(g, s) {
       const r = L(s), k = Math.abs(s.k), w = r.width;
       g.grid({ step: [1, 2] }).axes({ x: 'w', y: '面積', xticks: [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], yticks: [[4, '4'], [8, '8'], [12, '12'], [16, '16']] });
-      g.fn(t => k * t ** 3 / 6, { from: 0, to: 5.3, color: C.gold, w: 3 });
+      g.secret(g => g.fn(t => k * t ** 3 / 6, { from: 0, to: 5.3, color: C.gold, w: 3 }));
       if (r.count === 2) g.seg([0, 0], [w, 0], { color: C.max, w: 7 }).seg([w, 0], [w, r.S], { color: C.gold, w: 6 }).seg([0, r.S], [w, r.S], { color: C.gray, w: 2, dash: true });
       if (r.count) g.pt(w, r.S, { r: 9, color: C.max, label: r.count === 2 ? num(r.S, 2) : '面積 0', bold: true, dir: 'nw' });
       else g.text(2.6, 13, '囲まれた部分がない', { bold: true, color: C.gray, fixed: true, anchor: 'm' });
@@ -80,11 +80,11 @@ MA.define({
     ? [1, 0, -1].map((q, i) => ({ when: ['$f(x)>0$', '$f(x)=0$', '$f(x)<0$'][i], then: ['$S(x)$ は増えている', '$S(x)$ のグラフの接線が水平', '$S(x)$ は減っている'][i], on: M.sign(s.x) === q }))
     : [2, 1, 0].map((c, i) => ({ when: ['共有点が2個', '共有点が1個（接する）', '共有点がない'][i], then: ['囲まれた部分がある', 'つぶれて面積 $0$', '囲まれた部分がない'][i], on: L(s).count === c })),
   questions: [
-    { q: '$x$ を $0$ から $4$ まで動かして塗り進める。曲線 $y=f(x)$ は $x=0$ からすぐに下がっていく。では、2枚目の $S(x)$ も下がるだろうか。動かす前に、$S(x)$ のグラフの形をノートにかこう。', set: { mode: 'sum', a: 0, x: 0, abs: false },
+    { q: '$x$ を $0$ から $4$ まで動かして塗り進める。曲線 $y=f(x)$ は $x=0$ からすぐに下がっていく。では、2枚目の $S(x)$ も下がるだろうか。「結果をかくす」を押してから、動かす前に $S(x)$ のグラフの形をノートにかこう。', set: { mode: 'sum', a: 0, x: 0, abs: false },
       a: '下がらない。$0\\leqq x\\leqq1$ では $S(x)$ は<b>増える</b>。増え方を決めるのは $f(x)$ の「上がり下がり」ではなく「高さの符号」だから。$f(x)>0$ の間は増え、$f(x)$ が小さくなるほど増え方がゆるやかになり、$x=1$ で止まる。$1<x<3$ では減り、$x=3$ から再び増える。', show: { mode: 'sum', a: 0, x: 1, abs: false } },
     { q: '$x=3$ まで塗ると、色のついた部分はたくさんあるのに $S$ の点は $x$ 軸の上に戻る。なぜだろう。「塗った面積」を知りたいときは、どう計算すればよいだろう。', set: { mode: 'sum', a: 0, x: 3, abs: false },
       a: '$x$ 軸より下の部分は、定積分では<b>マイナス</b>として加わる。$0$ から $1$ までの $+4$ と、$1$ から $3$ までの $-4$ が打ち消し合って $0$。面積は $x=1$ で区切り、負の部分の符号を変えて $4+4=8$ とする。', show: { mode: 'sum', a: 0, x: 3, abs: true } },
-    { q: '放物線 $y=x^2$ と直線 $y=1$ の幅は $2$。直線を $y=4$ まで上げると幅は $4$ で、ちょうど2倍になる。囲まれた面積は何倍になるだろう。まず予想を手で挙げよう。', set: { mode: 'line', k: 1, m: 0, n: 1 },
+    { q: '放物線 $y=x^2$ と直線 $y=1$ の幅は $2$。直線を $y=4$ まで上げると幅は $4$ で、ちょうど2倍になる。囲まれた面積は何倍になるだろう。「結果をかくす」を押してから、予想を手で挙げよう。', set: { mode: 'line', k: 1, m: 0, n: 1 },
       a: '8倍。$\\dfrac43$ から $\\dfrac{32}{3}$ になる。横の幅が2倍になると、縦の厚み（いちばん厚い所）は $1$ から $4$ へ4倍になる。$2\\times4=8$。幅の<b>3乗</b>に比例している。', show: { mode: 'line', k: 1, m: 0, n: 4 } },
     { q: '直線 $y=1$ と同じ面積を $y=x^2$ から切り取る、<b>傾いた</b>直線はあるだろうか。$m=2$ にして $n$ を動かし、探そう。見つけたら、2つの図形で等しいものを挙げよう。', set: { mode: 'line', k: 1, m: 2, n: 2 },
       a: 'ある。$y=2x$（$n=0$）では交点が $x=0,\\ 2$ で、幅はやはり $2$。どちらも縦の厚みは「両端で $0$、中央で最大 $1$」と同じように変わるので、縦に細く切った帯の長さが1本ずつ等しい。だから、傾きが違っても幅が同じなら面積も同じ。', show: { mode: 'line', k: 1, m: 2, n: 0 } }

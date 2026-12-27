@@ -16,3 +16,10 @@ test('描画：空の図・点1つ・同じ点だけでも壊れない。作図�
 test('線を消すと、その線の長さ・印も消える。重なる別の線があれば残る', () => { const f = F.normalize(figs[0].fig()), s = f.segs.find(s => s.a === 'D'); F.remove(f, s.id); assert.ok(!f.labels.some(l => l.text === 'x')); assert.equal(f.labels.length, 5); F.addSeg(f, 'A', 'D'); F.remove(f, f.segs.find(s => s.a === 'A' && s.b === 'B').id); assert.ok(f.labels.some(l => l.text === '3')); assert.ok(!f.labels.some(l => l.text === '5')); });
 
 test('道具：名前・絵・案内がそろい、依頼された操作がすべてある', () => { for (const [k, t] of Object.entries(A.tools)) assert.ok(t.length === 4 && t.every(Boolean), k); for (const n of ['点', '線分', '破線', '補助線', '中点', '垂線', '垂直二等分線', '角の二等分線', '平行線', '内接円', '外接円', '円', '中線・重心', '長さ', '角度', '直角の印', '等しい長さ', '等しい角', '動かす', '消す']) assert.ok(Object.values(A.tools).some(t => t[0] === n), n); });
+
+test('途中に点がある辺の長さも、低い枠の中で切れたり名前と重なったりしない', () => {
+  const f = A.samples.find(s => s.id === 'altitude').fig(); f.labels.push({ id: 'w1', kind: 'len', a: 'B', b: 'C', text: '2√3' }); const N = F.normalize(f);
+  for (const [w, h, fs] of [[690, 350, 26], [350, 270, 20], [980, 600, 26]]) { const v = A.fitText(N, w, h, fs * 1.75, { fs }), B = A.render(N, w, h, { fs, view: v }).hits.filter(q => q.kind === 'len' || q.kind === 'name');
+    for (const q of B) assert.ok(q.box[0] >= 0 && q.box[1] >= 0 && q.box[2] <= w && q.box[3] <= h, `${w}x${h} ${q.id}`);
+    const c = B.find(q => q.id === 'w1').box; for (const q of B) if (q.id !== 'w1') { const x = Math.min(c[2], q.box[2]) - Math.max(c[0], q.box[0]), y = Math.min(c[3], q.box[3]) - Math.max(c[1], q.box[1]); assert.ok(x < 3 || y < 3, `${w}x${h} 重なり ${q.id}`); } }
+});

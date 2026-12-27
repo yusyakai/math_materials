@@ -106,11 +106,11 @@ MA.define({
   questions: [
     { q: '$\\mathrm{P}$ を $\\mathrm{A}$ のすぐ近くまで動かすと、線分 $\\mathrm{PA}$ はとても短くなる。このとき $\\angle\\mathrm{APB}$ はどうなるだろう。動かす前に予想しよう。', set: { mode: 'on', p: 85, c: 110 },
       a: '大きさは変わらない。辺の長さは変わっても、$\\mathrm{P}$ が弧 $\\mathrm{AB}$ の反対側の弧にある間は、どこでも中心角の半分になる。「直線 $\\mathrm{PO}$ を引く」を入れると、二等辺三角形 $\\mathrm{OPA}$、$\\mathrm{OPB}$ が見えて理由が分かる。', show: { mode: 'on', p: 8, c: 110, h: true } },
-    { q: '$\\mathrm{P}$ が $\\mathrm{A}$ を通り越すと、$\\angle\\mathrm{APB}$ は急に別の大きさになる。前の大きさと後の大きさには、どんな関係があるだろう。それはなぜだろう。', set: { mode: 'on', p: 10, c: 110 },
+    { q: '$\\mathrm{P}$ が $\\mathrm{A}$ を通り越すと、$\\angle\\mathrm{APB}$ は急に別の大きさになる。「結果をかくす」を押し、図の角だけを見て考えよう。前の大きさと後の大きさには、どんな関係があるだろう。それはなぜだろう。', set: { mode: 'on', p: 10, c: 110 },
       a: '2つを加えると $180^\\circ$。反対側では、見込む弧がもう一方の弧にかわる。2つの弧の中心角の和は $360^\\circ$ なので、その半分どうしの和は $180^\\circ$ になる。これが「円に内接する四角形の対角の和は $180^\\circ$」である。', show: { mode: 'on', p: -45, c: 110 } },
     { q: '$\\mathrm{P}$ がちょうど $\\mathrm{A}$ に重なると、直線 $\\mathrm{PA}$ は1本に決まらない。では、$\\mathrm{P}$ が $\\mathrm{A}$ に近づくとき、直線 $\\mathrm{PA}$ はどんな直線に近づくだろう。赤紫の角はどうなるだろう。', set: { mode: 'on', p: 25, c: 110 },
       a: '$\\mathrm{A}$ における<b>接線</b>に近づく。赤紫の角は前も後も同じ大きさなので、接線と弦 $\\mathrm{AB}$ のつくる角も、その角の内側にある弧 $\\mathrm{AB}$ に対する円周角に等しい（接弦定理）。', show: { mode: 'on', p: 0, c: 110 } },
-    { q: '直線 $\\mathrm{AB}$ について $\\mathrm{Q}$ と同じ側に点 $\\mathrm{P}$ をとる。$\\angle\\mathrm{APB}=\\angle\\mathrm{AQB}$ となる点は、円周の上<b>以外</b>にもあるだろうか。', set: { mode: 'off', k: .7, f: 75, e: 110 },
+    { q: '直線 $\\mathrm{AB}$ について $\\mathrm{Q}$ と同じ側に点 $\\mathrm{P}$ をとる。$\\angle\\mathrm{APB}=\\angle\\mathrm{AQB}$ となる点は、円周の上<b>以外</b>にもあるだろうか。「結果をかくす」を押して予想しよう。', set: { mode: 'off', k: .7, f: 75, e: 110 },
       a: 'ない。内側では三角形の外角の関係から $\\angle\\mathrm{PAQ}+\\angle\\mathrm{PBQ}$ の分だけ大きくなり、外側では同じ分だけ小さくなる。だから、角が等しければ $\\mathrm{P}$ は円周上にある（円周角の定理の逆）。', show: { mode: 'off', k: 1, f: 75, e: 110 } }
   ],
   explain: `<h3>円周角はなぜ中心角の半分か</h3><p>$\\mathrm{OA}=\\mathrm{OP}=\\mathrm{OB}$ だから、三角形 $\\mathrm{OPA}$ と $\\mathrm{OPB}$ は二等辺三角形。直線 $\\mathrm{PO}$ が円と再び交わる点を $\\mathrm{D}$ とすると、外角の関係から $\\angle\\mathrm{AOD}=2\\angle\\mathrm{APO}$、$\\angle\\mathrm{BOD}=2\\angle\\mathrm{BPO}$。2つを加えて（$\\mathrm{O}$ が $\\angle\\mathrm{APB}$ の外にあるときは引いて）$\\angle\\mathrm{AOB}=2\\angle\\mathrm{APB}$ となる。弧 $\\mathrm{AB}$ が半円なら、円周角は $90^\\circ$。</p>
