@@ -51,6 +51,7 @@
 "m3-sinx-x",
 "m3-inverse",
 "m3-rational",
+"m3-param-velocity",
 "mC-dot",
 "mC-complex-rotate",
 "mC-conics",
