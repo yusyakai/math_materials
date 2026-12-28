@@ -7,8 +7,8 @@
       '矢印は速度の3分の1。三平方の定理より、速さは $\\sqrt{(x^{\\prime})^2+(y^{\\prime})^2}=3\\sqrt{(1-t^2)^2+4t^2}$。',
       '根号の中は $(1+t^2)^2$。$1+t^2>0$ なので、速さは $3(1+t^2)$。',
       s.t===-1 ? '今は始点にいるので道のりは $0$。時刻を進めると、始点と今の点を結ぶ線分と道すじを比べられる。'
-        : '始点と今の点を直線で結ぶ。時刻を細かく区切って途中の点も結ぶと、折れ線の長さが道のりに近づく。',
-      '短い時間 $\\Delta u$ に進む長さは、ほぼ速さと $\\Delta u$ の積。和の極限は $\\displaystyle\\int_{-1}^t 3(1+u^2)\\,du$。',
+        : '始点と今の点を直線で結ぶ。時刻を4等分して途中の点も結ぶと、折れ線は曲線に近づく。',
+      'さらに細かく区切る。短い時間 $\\Delta u$ に進む長さは、ほぼ速さと $\\Delta u$ の積。和の極限は $\\displaystyle\\int_{-1}^t 3(1+u^2)\\,du$。',
       '時刻 $-1$ からの道のりは $[3u+u^3]_{-1}^t=3t+t^3+4$。青い曲線に沿った長さになる。'
     ];
   }
@@ -24,11 +24,15 @@
       g.seg(P,[x+a*vx/3,y],dashed);
       if (b>0) g.seg(B,[B[0],y+b*vy/3],{...dashed,color:C.min});
       if (v>0) g.arrow(P,[x+vx*v/3,y+vy*v/3],{w:4.5,color:C.max});
-      if (v===1 && vx!==0 && vy!==0 && Math.min(Math.abs(g.X(x)-g.X(B[0])),Math.abs(g.Y(y)-g.Y(V[1])))>22)
-        g.angle(B,P,V,{right:true,r:15,color:C.gray});
+      const clear=vx!==0 && vy!==0 && Math.min(Math.abs(g.X(x)-g.X(B[0])),Math.abs(g.Y(y)-g.Y(V[1])))>22;
+      if (v===1 && clear) g.angle(B,P,V,{right:true,r:15,color:C.gray});
+      if (b===1 && clear) {
+        g.text((x+B[0])/2,y,'横',{fixed:true,dy:Math.sign(vy)*g.fs*.85,size:.8,color:C.sub,bold:true});
+        g.text(B[0],y+vy/6,'縦',{fixed:true,anchor:'l',dx:8,size:.8,color:C.min,bold:true});
+      }
     }
     if (st>3 && st<6 && t>-1) {
-      const n=2**Math.floor(4*prog(st,4,.15,1)+2*prog(st,5));
+      const n=2**Math.floor(2*prog(st,4,.15,1)+4*prog(st,5));
       const {points}=M.chords(t,n);
       g.poly(points,{close:false,color:C.min,w:3});
       if (n<=16 && t+1>=n*.045)

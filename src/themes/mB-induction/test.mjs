@@ -53,3 +53,10 @@ test('練習4 立方の境目と帰納段階',()=>{
   assert.ok(2**9<9**3);
   for (let n=10n; n<=100n; n++) assert.ok(2n**n>n**3n && 2n*n**3n>(n+1n)**3n);
 });
+test('移していない部分の輪郭は、残りのマスの数と一致する',()=>{
+  const area=ps=>Math.abs(ps.reduce((s,[a,b],i)=>{ const [c,d]=ps[(i+1)%ps.length]; return s+a*d-b*c; },0))/2;
+  for (let k=5; k<=10; k++) {
+    assert.deepEqual([2,3,4,5,6,7].map(st=>area(m.rest(k,st))),[k*k,k*k-k,k*k-2*k+1,k*k-2*k-1,k*k-2*k-1,k*k-2*k-1]);
+    for (let st=2; st<8; st++) for (const [x,y] of m.rest(k,st)) assert.ok(x>=m.start(k) && x<=m.start(k)+k && y>=0 && y<=k);
+  }
+});

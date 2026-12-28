@@ -4,7 +4,7 @@
     const { hole, sign } = M.solve(s.a);
     return [
       '分母が $0$ になる $x=1$ は、どんな $a$ でも定義域から除く。',
-      '分子を $2(x-1)+(a+2)$ と書けば、${y=2+\\frac{a+2}{x-1}}$。青い点は $x=2$ の位置。',
+      '分子を $2(x-1)+(a+2)$ と書けば、${y=2+\\frac{a+2}{x-1}}$。$x=2$ の青い点の高さは $2+(a+2)$。',
       hole ? '分子も $2(x-1)$。約分すると $y=2$ だが、$(1,2)$ は白丸のまま。'
         : '$|x-1|$ が大きいほど、$|y-2|$ は小さい。左右の遠くで直線 $y=2$ に近づく。',
       hole ? '$x$ が $1$ に近づいても高さは $2$。縦の漸近線はない。'
@@ -45,7 +45,7 @@
         }
       }
     }
-    if (s.st < 2) g.pt(2, 2+k, { color: C.main, r: 7 });
+    if (s.st === 1) g.pt(2, 2+k, { color: C.main, r: 7 });
     if (h === 1) g.text(g.x1, 2, 'y=2', { fixed: true, anchor: 'l', dx: 6, color: hole ? C.main : C.min, bold: true });
     if (v === 1 && !hole) g.text(1, g.y1, 'x=1', { fixed: true, dy: -g.fs, color: C.max, bold: true });
   }

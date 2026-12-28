@@ -27,12 +27,18 @@
       // 右の正方形を、動く3部品と動かない2長方形に分けて描く。
       g.rect(x,0,k,k,{color:C.gray,dash:true,w:2});
       const spare=st>5 ? C.accent : C.main;
-      block(x+1,0,1,k-3,spare,.15);
-      block(x+2,0,k-2,k-1,spare,.15);
+      // まだ移していない分は、切れ目を出さずに外側の輪郭だけを太くする。
+      const cells=(a,b,w,h)=>{
+        for (let i=0; i<w; i++) for (let j=0; j<h; j++) g.rect(a+i,b+j,1,1,{color:spare,w:1,op:.55,fill:spare,fop:.15});
+      };
+      const rest=M.rest(k,st);
+      cells(x+2,0,k-2,k-1);
+      cells(x+1,0,1,k-3);
+      parts.forEach((part,i)=>{ if (st<=i+2) cells(...part.path[0],part.w,part.h); });
+      g.poly(rest,{color:spare,w:2.5});
       g.text(x+k/2,0,'k',label);
       parts.forEach((part,i)=>{
-        const p=M.position(part,prog(st,i+3)), on=st>i+2;
-        block(...p,part.w,part.h,on ? colors[i] : C.main,on ? .36 : .15);
+        if (st>i+2) block(...M.position(part,prog(st,i+3)),part.w,part.h,colors[i],.36);
       });
     } else if (u>0) {
       block(x-offset,0,k,k,C.main,.1);

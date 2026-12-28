@@ -30,7 +30,9 @@
         const focus=st>1 && st<=3 && outer && (j===0 ? i<edge : (j-1)*n+i<around);
         const counted=st>3 && k<=layers;
         const color=focus ? colors[j] : counted ? (k%2 ? C.main : C.min) : C.gray;
-        g.pt(x,y,{color,r:focus ? 7 : counted ? 5.5 : 3.6,open:outer && !incl});
+        // 実線の周が点で切れて破線に見えないよう、ふちどりのない点で描く。
+        if (outer && !incl) g.pt(x,y,{color,r:focus ? 7 : 3.6,open:true});
+        else g.circle([x,y],(focus ? 7 : counted ? 5.5 : 3.6)*g.u/g.kx,{n:16,color:'none',fill:color,fop:1});
       }));
     }
   }

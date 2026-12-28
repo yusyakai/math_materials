@@ -13,9 +13,15 @@ MA.math['mB-induction'] = (() => {
     const path=piece.path, t=u*(path.length-1), j=Math.min(Math.floor(t),path.length-2);
     return path[j].map((a,i)=>a+(t-j)*(path[j+1][i]-a));
   }
+  /** 2枚目の正方形のうち、段階 st でまだ移していない部分の輪郭 */
+  function rest(k,st) {
+    const x=start(k), left=st>3 ? x+1 : x, top=st>2 ? k-1 : k;
+    return st>4 ? [[left,0],[x+k,0],[x+k,top],[x+2,top],[x+2,k-3],[left,k-3]]
+      : [[left,0],[x+k,0],[x+k,top],[left,top]];
+  }
   function compare(k) {
     const double=2*k*k, next=(k+1)**2;
     return { double, next, spare:double-next };
   }
-  return { start, pieces, position, compare };
+  return { start, pieces, position, rest, compare };
 })();
