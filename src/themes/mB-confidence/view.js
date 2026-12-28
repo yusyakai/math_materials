@@ -12,7 +12,7 @@ MA.define({
   problem: s => `母集団 $N(m,10^2)$ から大きさ $n$ の標本をとる。$m$ の信頼度 $${s.lv}\\%$ の信頼区間を求めよ。$40$ 組くり返すと、$m$ を含まない区間は平均何本か。`,
   vary: '標本のとり直し（回）、$n$（標本の大きさ）',
   params: [
-    { key: 'lv', type: 'choice', pick: true, label: '信頼度', init: 95, options: [[95, '$95\\%$'], [99, '$99\\%$']] },
+    { key: 'lv', type: 'choice', pick: true, keep: true, label: '信頼度', init: 95, options: [[95, '$95\\%$'], [99, '$99\\%$']] },
     { key: 'st', type: 'step', init: 0, ms: 1700, steps: STEPS },
     { key: 'k', label: '標本をとり直す（回）', name: '標本の番号', min: 1, max: M.SETS, step: 1, init: 1, marks: [1, 10, 20, 30, 40, 50] },
     { key: 'n', label: '$n$', name: '標本の大きさ', min: M.NMIN, max: M.NMAX, step: 1, init: 25, marks: [16, 25, 36, 49, 64, 81, 100] }

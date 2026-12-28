@@ -40,7 +40,7 @@ MA.define({
   problem: s => `${{ flat: '1個のさいころを $n$ 回投げ、出た目の', skew: '数 $1$ の札が $6$ 枚、$2,3,4,5$ の札が $1$ 枚ずつある。復元抽出で $n$ 枚とり、数の', two: '数 $1,2,3,5,6$ の札が順に $5,4,2,1,4$ 枚ある。復元抽出で $n$ 枚とり、数の' }[s.pop]}平均を $\\overline{X}$ とする。$\\overline{X}$ の平均と標準偏差を求めよ。`,
   vary: '$n$（標本の大きさ）を $1$ から $30$ まで',
   params: [
-    { key: 'pop', type: 'choice', pick: true, label: '母集団', init: 'flat', options: [['flat', 'さいころ'], ['skew', 'かたよる札'], ['two', '山が2つの札']] },
+    { key: 'pop', type: 'choice', pick: true, keep: true, label: '母集団', init: 'flat', options: [['flat', 'さいころ'], ['skew', 'かたよる札'], ['two', '山が2つの札']] },
     { key: 'st', type: 'step', init: 0, ms: 1800, steps: STEPS },
     { key: 'n', label: '$n$', name: '標本の大きさ', min: 1, max: 30, step: 1, init: 4, marks: [1, 4, 9, 16, 25] }
   ],

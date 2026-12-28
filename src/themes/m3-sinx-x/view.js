@@ -45,7 +45,7 @@ MA.define({
     return `単位円上の点 $\\mathrm{A}(1,\\ 0)$、$\\mathrm{B}(\\cos x${d},\\ \\sin x${d})$ と、$\\mathrm{A}$ での接線と直線 $\\mathrm{OB}$ の交点 $\\mathrm{T}$ をとる。△OAB、扇形 OAB、△OAT の面積を比べて、$\\displaystyle\\lim_{x\\to0}\\frac{\\sin x${d}}{x}$ を求めよ。`; },
   vary: s => ({ rad: '$x$（∠AOB、ラジアン）を $-1$ から $1$ まで', deg: '$x$（∠AOB、度）を $-60$ から $60$ まで', far: '$x$（グラフの横軸の値）を $1$ から $30$ まで' })[s.u],
   params: [
-    { key: 'u', type: 'choice', pick: true, label: '極限', init: 'rad', options: [['rad', '$x\\to0$（ラジアン）'], ['deg', '$x\\to0$（度）'], ['far', '$x\\to\\infty$']], onset: (v, s) => v === 'deg' && s.u === 'rad' ? { d: M.swap('deg', s.x) } : v === 'rad' && s.u === 'deg' ? { x: M.swap('rad', s.d) } : {} },
+    { key: 'u', type: 'choice', pick: true, keep: (v, s) => v !== 'far' && s.u !== 'far', label: '極限', init: 'rad', options: [['rad', '$x\\to0$（ラジアン）'], ['deg', '$x\\to0$（度）'], ['far', '$x\\to\\infty$']], onset: (v, s) => v === 'deg' && s.u === 'rad' ? { d: M.swap('deg', s.x) } : v === 'rad' && s.u === 'deg' ? { x: M.swap('rad', s.d) } : {} },
     { key: 'w', label: '$x$', name: 'x', min: 1, max: 30, step: .5, init: 5, marks: [1, 10, 20, 30], when: far },
     { key: 'x', label: '$x$', name: 'x', min: -1, max: 1, step: .01, init: .8, marks: [-1, -.5, 0, .5, 1], when: s => s.u === 'rad' },
     { key: 'd', label: '$x$', name: 'x', min: -60, max: 60, step: 1, init: 45, marks: [-60, -30, 0, 30, 60], when: s => s.u === 'deg' },

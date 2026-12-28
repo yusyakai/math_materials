@@ -38,6 +38,8 @@ for (const id of ids) {
       if (t.cases) { const c = t.cases(s); for (const g of Array.isArray(c) ? [{ items: c }] : c.groups) assert.equal(g.items.filter(x => x.on).length, 1, `現在地がちょうど1つでない ${at}`); }
     }
   });
+  test(`${id}: 問いを切り替えると結果を閉じて段階を最初に戻す。見くらべる問いだけ残す`, () => { const sp = t.params.find(p => p.type === 'step'); for (const p of t.params) if (p.type === 'choice') for (const [a] of p.options) for (const [b] of p.options) { const s = MA.fix(t, { ...MA.initState(t), [p.key]: a }); if (sp) s[sp.key] = MA.stepsOf(sp, s).length - 1; const last = sp && s[sp.key], hold = !p.pick || a === b || !!(typeof p.keep === 'function' ? p.keep(b, s) : p.keep), q = MA.pick(t, s, p, b), n = MA.fix(t, { ...s, ...q.set });
+    assert.equal(q.close, !hold); assert.equal(n[p.key], b); if (sp && !hold) assert.equal(n[sp.key], 0, `${p.key} ${a}→${b} で段階が残る`); if (sp && p.keep && hold && !p.onset) assert.equal(n[sp.key], last); } });
   test(`${id}: 練習のボタンが示す状態は範囲内`, () => { for (const q of t.exercises) for (const o of [q.set, q.show]) if (o) { const s = MA.fix(t, { ...MA.initState(t), ...o }); for (const k in o) assert.equal(s[k], o[k], `${k}=${o[k]} がスライダーの目盛りにない`); } });
 }
 if (!only && shard === 0) test('一覧のテーマがすべて存在し、重複がない', () => { const p = published(); assert.equal(new Set(p).size, p.length); for (const i of p) assert.ok(themeIds().includes(i), i); });

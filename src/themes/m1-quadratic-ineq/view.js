@@ -28,7 +28,7 @@ MA.define({
     { key: 'st', type: 'step', init: 0, ms: 1700, steps: STEPS },
     { key: 'c', label: '$c$', name: 'c', min: -5, max: 4, step: .25, init: -3, marks: [-3, 0, 1], when: s => s.a > 0 },
     { key: 'd', label: '$c$', name: 'c', min: -4, max: 5, step: .25, init: 3, marks: [-1, 0, 3], when: s => s.a < 0 },
-    { key: 'op', type: 'choice', pick: true, label: '不等号', init: 'gt', options: OPS.map(o => [o, `$${OP[o]}0$`]) },
+    { key: 'op', type: 'choice', pick: true, keep: true, label: '不等号', init: 'gt', options: OPS.map(o => [o, `$${OP[o]}0$`]) },
     { key: 'a', type: 'choice', label: 'グラフ', init: 1, options: [[1, '下に凸'], [-1, '上に凸']], onset: (v, s) => v > 0 ? { c: -s.d } : { d: -s.c } },
     { key: 'g', type: 'toggle', label: '不等号4つの解を表で見る', init: false, when: s => s.st >= 3 }
   ],

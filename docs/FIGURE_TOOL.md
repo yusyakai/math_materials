@@ -29,6 +29,8 @@
 ```
 線分 a-b の途中にほかの点が乗っていてよい（A-D-B と並ぶとき、segs は A-B の1本でも、A-D・D-B でもよい）。model.js 側がどちらも同じに扱う。
 
+保存するファイルは、この形式に `slots`（取り出した図。最大3つ。頂点の id、向き、裏返し、色、表示の設定）を足したもの（`App.toFile` / `App.fromFile`）。`Fig.normalize` は知らない項目を読みとばすので、`slots` のないファイルも、前の版の道具でも開ける。
+
 図全体の任意項目 `solid: { as:'auto'|'flat'|'solid', on:['cube'...], off:['box'...] }`：平面／立体の選択と、使う・取り消した「みなし」。
 
 追加の任意項目：labels に `calc:true`（計算で求めた値）、 `meas:true`（図から測った値）と `ox, oy`（文字を手で動かした位置）。`points.def.type` は mid, foot, inter, onseg, bisfoot, incenter, circum, centroid, ortho, linecircle, touch, para, reflect, perp, oncirc など（一覧は model.js）。知らない項目は `Fig.normalize` が落とす。
