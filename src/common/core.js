@@ -321,17 +321,19 @@ MA.mount = (el, t, nav) => {
   figs.forEach((f, i) => { f.addEventListener('pointerdown', e => { const d = e.target.closest('.hd'); if (!d) return; e.preventDefault(); stop(); drag = { i, j: +d.dataset.j, id: e.pointerId, d }; d.setPointerCapture(e.pointerId); });
     f.addEventListener('pointermove', e => { if (!drag || drag.i !== i || e.pointerId !== drag.id) return; const r = f.getBoundingClientRect(), g = plots[i], h = t.plots[i].handles(s, g)[drag.j]; if (h) set(h.move(g.ux(e.clientX - r.left), g.uy(e.clientY - r.top), s)); });
     const end = () => { if (drag) { drag = null; req(); } }; f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end); });
-  el.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { stop(); set({ ...MA.initState(t), ...JSON.parse(b.dataset.set) }); $('.screen').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
-  el.addEventListener('click', e => { const b = e.target.closest('.tg'); if (!b) return; const w = b.parentElement, d = w.querySelector(b.dataset.t === 'h' ? '.h' : '.a'); d.hidden = !d.hidden; b.setAttribute('aria-expanded', !d.hidden); w.classList.toggle('two', [...w.querySelectorAll('.hb')].filter(x => !x.hidden).length === 2); });
+  const main = $('main'); // el は一覧と行き来しても使い回すので、毎回作り直す main に登録する（el に登録すると、開くたびに処理が増える）
+  main.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { stop(); set({ ...MA.initState(t), ...JSON.parse(b.dataset.set) }); $('.screen').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  main.addEventListener('click', e => { const b = e.target.closest('.tg'); if (!b) return; const w = b.parentElement, d = w.querySelector(b.dataset.t === 'h' ? '.h' : '.a'); d.hidden = !d.hidden; b.setAttribute('aria-expanded', !d.hidden); w.classList.toggle('two', [...w.querySelectorAll('.hb')].filter(x => !x.hidden).length === 2); });
   $('.panel').addEventListener('click', e => { const b = e.target.closest('[data-calc]'); if (b) { const k = b.dataset.calc; open.has(k) ? open.delete(k) : open.add(k); req(); } });
   const ro = root.ResizeObserver ? new ResizeObserver(req) : null; if (ro) figs.forEach(f => ro.observe(f)); draw(); MA.current = { t, s, set, draw, open };
-  return () => { stop(); if (ro) ro.disconnect(); };
+  return () => { stop(); if (ro) ro.disconnect(); if (raf) { root.cancelAnimationFrame(raf); raf = 0; } }; // 予約ずみの描画も取り消す
 };
 MA.boot = o => { // o.id: 1テーマだけのページ / なし: 全部入り / o.plain: 全部入りで、アドレスの # のあとをテーマIDだけにする（値は書き込まない）
   const el = root.document.getElementById('app'), L = root.location, H = root.history, rep = h => { try { H.replaceState(null, '', h); } catch (e) { } };
   if (o.id) return MA.mount(el, MA.themes[o.id], { home: o.home, query: () => L.hash.slice(1), replace: q => rep(q ? '#' + q : L.pathname + L.search) });
   const list = root.document.getElementById('list'); let off = null;
-  const go = () => { if (/^#sub-/.test(L.hash) && !off) return; const m = L.hash.match(/^#\/?([\w-]+)\??(.*)/); if (off) { off(); off = null; } const t = m && MA.themes[m[1]]; list.hidden = !!t; el.hidden = !t; el.innerHTML = ''; root.scrollTo(0, 0); if (t) off = MA.mount(el, t, { home: o.plain ? '#list' : '#/', query: () => m[2], replace: q => o.plain || rep('#/' + t.id + (q ? '?' + q : '')) }); else root.document.title = '高校数学 動く図の教材'; };
+  const idOf = () => (L.hash.match(/^#\/?([\w-]+)/) || [])[1]; // 一覧へ戻りかけたら（アドレスが先に変わる）、動きの途中の値でアドレスを書き戻さない
+  const go = () => { if (/^#sub-/.test(L.hash) && !off) return; const m = L.hash.match(/^#\/?([\w-]+)\??(.*)/); if (off) { off(); off = null; } const t = m && MA.themes[m[1]]; list.hidden = !!t; el.hidden = !t; el.innerHTML = ''; root.scrollTo(0, 0); if (t) off = MA.mount(el, t, { home: o.plain ? '#list' : '#/', query: () => m[2], replace: q => o.plain || idOf() !== t.id || rep('#/' + t.id + (q ? '?' + q : '')) }); else root.document.title = '高校数学 動く図の教材'; };
   root.addEventListener('hashchange', go); go();
 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
