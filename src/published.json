@@ -52,6 +52,7 @@
 "m3-inverse",
 "m3-rational",
 "m3-param-velocity",
+"m3-param-count",
 "mC-dot",
 "mC-complex-rotate",
 "mC-conics",
