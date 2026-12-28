@@ -1,3 +1,7 @@
 #!/bin/sh
-echo 'git push はこのプロジェクトでは禁止です。' >&2
+# push してよい先は yusyakai/math_materials だけ。$2 は実際に送る先のURL
+case "$2" in
+  https://github.com/yusyakai/math_materials|https://github.com/yusyakai/math_materials.git|git@github.com:yusyakai/math_materials|git@github.com:yusyakai/math_materials.git) exit 0 ;;
+esac
+echo 'git push の先は yusyakai/math_materials だけです。' >&2
 exit 1
