@@ -123,7 +123,7 @@ class Plot {
     let [x0, x1] = o.x, [y0, y1] = o.y;
     if (o.equal) { const sx = pw / (x1 - x0), sy = ph / (y1 - y0); if (sx > sy) { const c = (x0 + x1) / 2, l = pw / sy / 2; x0 = c - l; x1 = c + l; } else { const c = (y0 + y1) / 2, l = ph / sx / 2; y0 = c - l; y1 = c + l; } }
     Object.assign(this, { x0, x1, y0, y1, kx: pw / (x1 - x0), ky: ph / (y1 - y0) });
-    this.id = 'c' + (++uid); this.b = []; this.top = []; this.labels = []; this.obst = []; this.boxes = [];
+    this.id = 'c' + (++uid); this.b = []; this.top = []; this.labels = []; this.obst = []; this.boxes = []; this.labs = [];
   }
   X(x) { return this.pad[3] + (x - this.x0) * this.kx; }
   Y(y) { return this.h - this.pad[2] - (y - this.y0) * this.ky; }
@@ -203,7 +203,7 @@ class Plot {
     if (o.right) { const s = r * .6, A = P(a, s), B = P(a + d, s); D = `M${A.map(r1).join(' ')}L${r1(A[0] + B[0] - vx)} ${r1(A[1] + B[1] - vy)}L${B.map(r1).join(' ')}`; }
     else { D = ''; for (let i = 0; i <= 24; i++) D += (i ? 'L' : 'M') + P(a + d * i / 24).map(r1).join(' '); }
     this.b.push(`<path d="${D}" fill="none" ${this._st(o, { w: 2, color: C.accent })}/>`);
-    if (o.label) { const m = P(a + d / 2, r + this.fs * .85); this.text(this.ux(m[0]), this.uy(m[1]), o.label, { fixed: true, anchor: 'm', color: o.color || C.accent, size: o.size }); } return this;
+    if (o.label) { const lw = measure(parse(o.label), this.fs * (o.size || 1)).w, m = P(a + d / 2, Math.max(r + this.fs * .85, Math.min(this.fs * 4.5, (lw * .5 + this.fs * .3) / Math.max(.05, Math.sin(Math.min(Math.abs(d), Math.PI) / 2))))); this.text(this.ux(m[0]), this.uy(m[1]), o.label, { fixed: true, anchor: 'm', color: o.color || C.accent, size: o.size }); } return this;
   }
   /** a≦x≦b で f と g(省略時0) にはさまれた部分を塗る */
   area(f, g, a, b, o = {}) { if (!(b > a)) return this; const n = 160, p = []; g = g || (() => 0); for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; p.push([x, f(x)]); } for (let i = n; i >= 0; i--) { const x = a + (b - a) * i / n; p.push([x, g(x)]); } return this._path(p, `fill="${o.fill || C.main}" fill-opacity="${o.fop ?? .2}" stroke="none"`, true, false); }
@@ -218,33 +218,41 @@ class Plot {
     if (px < -20 || px > this.w + 20 || py < -20 || py > this.h + 20) return this;
     this.top.push(`<circle cx="${r1(px)}" cy="${r1(py)}" r="${r1(r)}" fill="${o.open ? '#fff' : col}" stroke="${o.open ? col : '#fff'}" stroke-width="${r1((o.open ? 2.6 : 1.6) * this.u)}"/>`);
     this.boxes.push([px - r, py - r, px + r, py + r, .6]);
-    if (o.label) this.labels.push({ px, py, gap: r + 3, t: o.label, o: { color: col, ...o } }); return this;
+    if (o.label) this.labels.push({ px, py, gap: o.gap ?? r + 3, t: o.label, o: { color: col, ...o } }); return this;
   }
   /** 文字。既定は位置のまわりで重なりを避けて置く。fixed:true でその場に固定 anchor:'l','m','r' dx,dy:px */
   text(x, y, t, o = {}) { const px = this.X(x) + (o.dx || 0), py = this.Y(y) + (o.dy || 0); r1(px); r1(py); if (o.fixed) this.fixedLab = [...(this.fixedLab || []), { px, py, t, o }]; else this.labels.push({ px, py, gap: o.gap ?? 4, t, o }); return this; }
+  /** 線分 pq の文字。いつも点 from と反対の側（図形の外側）に、線から同じ間をあけて置く。動かしても反対側へ飛ばない。at:線分上の位置(0〜1) gap:px */
+  side(p, q, t, o = {}) {
+    const k = o.at ?? .5, P = [this.X(p[0]), this.Y(p[1])], Q = [this.X(q[0]), this.Y(q[1])], F = o.from || [0, 0], L = Math.hypot(Q[0] - P[0], Q[1] - P[1]) || 1, m = [P[0] + (Q[0] - P[0]) * k, P[1] + (Q[1] - P[1]) * k];
+    let n = [(Q[1] - P[1]) / L, -(Q[0] - P[0]) / L]; if (n[0] * (this.X(F[0]) - m[0]) + n[1] * (this.Y(F[1]) - m[1]) > 0) n = [-n[0], -n[1]];
+    const f = (o.size || 1) * this.fs, z = measure(parse(t), f), d = (o.gap ?? 5 * this.u) + Math.abs(n[0]) * z.w / 2 + Math.abs(n[1]) * f * .42;
+    return this.text(this.ux(m[0] + n[0] * d), this.uy(m[1] + n[1] * d), t, { ...o, fixed: true, anchor: 'm' });
+  }
   /** fn の中で描いたものは「結果をかくす」で図からも消える */
   secret(fn) { const b = this.b.length, t = this.top.length, l = this.labels.length, k = (this.fixedLab || []).length; fn(this); const wrap = (A, i) => { if (A.length > i) A.splice(i, A.length - i, `<g class="secret">${A.slice(i).join('')}</g>`); }; wrap(this.b, b); wrap(this.top, t); this.labels.slice(l).forEach(x => { x.o = { ...x.o, secret: true }; }); (this.fixedLab || []).slice(k).forEach(x => { x.o = { ...x.o, secret: true }; }); return this; }
-  _emit(ns, f, x, base, m, o) {
+  _emit(ns, f, x, base, m, o, l) {
+    if (l) this.labs.push({ t: l.t, px: l.px, py: l.py, x, y: base - m.up, w: m.w, h: m.up + m.dn, fixed: !!o.fixed }); // 位置の検査用
     this.boxes.push([x, base - m.up, x + m.w, base + m.dn, 1]); if (this.mute) return;
     const g = `class="lab${o.secret ? ' secret' : ''}" fill="${o.color || C.ink}" stroke="${o.color || C.ink}"${o.bold ? ' font-weight="700"' : ''}`;
     const body = plain(ns) ? `<text x="${r1(x + m.w / 2)}" y="${r1(base)}" text-anchor="middle" font-size="${r1(f)}" xml:space="preserve">${inline(ns, f)}</text>` : placed(ns, x, base, f);
     this.top.push(`<g ${g}>${body}</g>`);
   }
   svg() {
-    for (const l of this.fixedLab || []) { const f = (l.o.size || 1) * this.fs, ns = parse(l.t), m = measure(ns, f), an = l.o.anchor || 'm'; const x = MA.clamp(an === 'l' ? l.px : an === 'r' ? l.px - m.w : l.px - m.w / 2, 2, Math.max(2, this.w - m.w - 2)); this._emit(ns, f, x, MA.clamp(l.py + (m.up - m.dn) / 2, m.up + 1, this.h - m.dn - 1), m, l.o); }
+    for (const l of this.fixedLab || []) { const f = (l.o.size || 1) * this.fs, ns = parse(l.t), m = measure(ns, f), an = l.o.anchor || 'm'; const x = MA.clamp(an === 'l' ? l.px : an === 'r' ? l.px - m.w : l.px - m.w / 2, 2, Math.max(2, this.w - m.w - 2)); this._emit(ns, f, x, MA.clamp(l.py + (m.up - m.dn) / 2, m.up + 1, this.h - m.dn - 1), m, l.o, l); }
     const D = { ne: [1, -1], n: [0, -1], nw: [-1, -1], e: [1, 0], w: [-1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1] };
     for (const l of this.labels) {
       if (l.px < -8 || l.px > this.w + 8 || l.py < -8 || l.py > this.h + 8) continue;
       const f = (l.o.size || 1) * this.fs, ns = parse(l.t), m = measure(ns, f), H = m.up + m.dn; let best;
       const R = m.w + H + l.gap + f * 2.2, near = this.obst.filter(q => Math.abs(q[0] - l.px) < R && Math.abs(q[1] - l.py) < R);
-      const pref = l.o.dir ? [l.o.dir, ...Object.keys(D).filter(k => k !== l.o.dir)] : Object.keys(D);
+      const want = [].concat(l.o.dir || []), pref = l.o.keep && want.length ? want : [...want, ...Object.keys(D).filter(k => !want.includes(k))];
       for (const far of [0, 1, 2.2]) if (!best || best.c > 12 + far * 10) pref.forEach((k, i) => { const [dx, dy] = D[k], g = l.gap * (dx && dy ? .72 : 1) + far * f * .8, x = l.px + dx * g + (dx > 0 ? 0 : dx < 0 ? -m.w : -m.w / 2), y = l.py + dy * g + (dy > 0 ? 0 : dy < 0 ? -H : -H / 2);
         const q = [MA.clamp(x, 2, Math.max(2, this.w - m.w - 2)), MA.clamp(y, 2, Math.max(2, this.h - H - 2))]; let c = i * 1.2 + (i ? 3 : 0) + far * 14 + 1.5 * Math.hypot(q[0] - x, q[1] - y);
         for (const b of this.boxes) { const ox = Math.min(q[0] + m.w, b[2]) - Math.max(q[0], b[0]), oy = Math.min(q[1] + H, b[3]) - Math.max(q[1], b[1]); if (ox > 0 && oy > 0) c += b[4] * (40 + ox * oy * .6); }
         if (best && c >= best.c) return;
         for (const [ox, oy] of near) if (ox > q[0] - 1 && ox < q[0] + m.w + 1 && oy > q[1] && oy < q[1] + H) c += 2.6;
         if (!best || c < best.c) best = { c, x: q[0], y: q[1] }; });
-      this._emit(ns, f, best.x, best.y + m.up, m, l.o);
+      this._emit(ns, f, best.x, best.y + m.up, m, l.o, l);
     }
     const p = this.pad;
     return `<svg viewBox="0 0 ${this.w} ${this.h}" width="${this.w}" height="${this.h}" role="img"><defs><clipPath id="${this.id}"><rect x="${p[3] - 6}" y="${p[0] - 6}" width="${this.w - p[1] - p[3] + 12}" height="${this.h - p[0] - p[2] + 12}"/></clipPath></defs><g clip-path="url(#${this.id})">${this.b.join('')}</g>${this.top.join('')}</svg>`;
@@ -257,7 +265,9 @@ MA.initState = t => Object.fromEntries((t.params || []).map(p => [p.key, p.init]
 MA.fix = (t, s) => { for (const p of t.params) if (p.type === 'range' || !p.type) { let v = +s[p.key]; if (!Number.isFinite(v)) v = p.init; const st = p.step || .1; s[p.key] = MA.round(MA.clamp(p.min + Math.round((v - p.min) / st) * st, p.min, p.max), 8); } else if (p.type === 'choice') { if (!p.options.some(o => o[0] === s[p.key])) { const h = p.options.find(o => String(o[0]) === String(s[p.key])); s[p.key] = h ? h[0] : p.init; } } else s[p.key] = s[p.key] === true || s[p.key] === 'true' || s[p.key] === '1'; if (t.normalize) Object.assign(s, t.normalize(s)); return s; };
 /** 図1枚を文字列で作る */
 MA.render = (t, i, s, w, h, fs, mute) => { const d = t.plots[i], v = typeof d.view === 'function' ? d.view(s, w, h) : d.view, g = new Plot(w, h, { ...v, fs, mute }); d.draw(g, s); return g; };
-MA.panel = (t, s) => { let h = ''; if (t.formula) h += `<div class="formula">${MA.html(t.formula(s))}</div>`; if (t.readout) h += `<dl class="readout">${t.readout(s).map(([k, v, c]) => `<div${c ? ` style="--c:${c}"` : ''}><dt>${MA.html(k)}</dt><dd>${MA.html(v)}</dd></div>`).join('')}</dl>`; if (t.cases) { const c = t.cases(s); h += (Array.isArray(c) ? [{ title: '場合分けの現在地', items: c }] : c.groups).map(g => `<div class="cases"><h3>${MA.html(g.title)}</h3><ol>${g.items.map(x => `<li class="${x.on ? 'on' : ''}"${x.on ? ' aria-current="true"' : ''}><b>${MA.html(x.when)}</b><span>${MA.html(x.then || '')}</span></li>`).join('')}</ol></div>`).join(''); } return h; };
+/** 値の表。セルは文字列か、計算ボタン { calc:名前, label:'$\\dfrac{a}{\\sin A}$', value:'$10$' }。open に名前があるボタンは結果に変わる */
+MA.table = (d, open) => `<div class="vtab">${d.title ? `<h3>${MA.html(d.title)}</h3>` : ''}<table>${d.head ? `<thead><tr>${d.head.map(x => `<th>${MA.html(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${d.rows.map(r => `<tr>${r.map(c => { if (c === null || typeof c !== 'object') return `<td>${MA.html(String(c ?? ''))}</td>`; const on = open === true || open.has(c.calc); return `<td class="cc"><button type="button" class="calc${on ? ' on' : ''}" data-calc="${c.calc}" aria-pressed="${on}">${MA.html(c.label)}${on ? `<span class="eq">${MA.html('$=$')}</span><b>${MA.html(c.value)}</b>` : `<span class="go">${c.ask || 'を計算'}</span>`}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table>${d.note ? `<p class="vnote">${MA.html(d.note)}</p>` : ''}</div>`;
+MA.panel = (t, s, open = new Set()) => { let h = ''; if (t.table) { const d = t.table(s, k => open === true || open.has(k)); if (d) h += MA.table(d, open); } if (t.formula) h += `<div class="formula">${MA.html(t.formula(s))}</div>`; if (t.readout) h += `<dl class="readout">${t.readout(s).map(([k, v, c]) => `<div${c ? ` style="--c:${c}"` : ''}><dt>${MA.html(k)}</dt><dd>${MA.html(v)}</dd></div>`).join('')}</dl>`; if (t.cases) { const c = t.cases(s); h += (Array.isArray(c) ? [{ title: '場合分けの現在地', items: c }] : c.groups).map(g => `<div class="cases"><h3>${MA.html(g.title)}</h3><ol>${g.items.map(x => `<li class="${x.on ? 'on' : ''}"${x.on ? ' aria-current="true"' : ''}><b>${MA.html(x.when)}</b><span>${MA.html(x.then || '')}</span></li>`).join('')}</ol></div>`).join(''); } return h; };
 
 /** 画面のいちばん上に出す問題文と、動かす値の説明。選んだ設定で問題が変わるときは関数にする */
 const of = (v, s) => typeof v === 'function' ? v(s) : v;
@@ -283,7 +293,7 @@ MA.mount = (el, t, nav) => {
   }).join('');
   el.innerHTML = `<header class="top"><a class="home" href="${nav.home}">一覧</a><div class="ttl"><span class="sb s${t.subject}">${MA.subjName(t.subject)}</span><h1>${t.title}</h1></div><div class="tools"><button type="button" id="b-hide" aria-pressed="false">結果をかくす</button><button type="button" id="b-big" aria-pressed="false">文字を大きく</button><button type="button" id="b-reset">最初に戻す</button></div></header>
 <main><div class="screen"><div class="problem"><div class="ptext"></div>${ctl(t.params.filter(p => p.pick))}</div><div class="stage"><div class="figs n${t.plots.length} ${t.layout || 'row'}">${t.plots.map((d, i) => `<figure>${d.title ? `<figcaption>${MA.html(d.title)}</figcaption>` : ''}<div class="fig" data-i="${i}" style="--ratio:${d.ratio || (t.plots.length > 1 ? .62 : .82)}"></div></figure>`).join('')}</div><aside><div class="controls">${ctl(t.params.filter(p => !p.pick))}</div><div class="panel" aria-live="off"></div></aside></div></div>${MA.body(t)}</main>`;
-  const $ = q => el.querySelector(q), $$ = q => [...el.querySelectorAll(q)], P = Object.fromEntries(t.params.map(p => [p.key, p])), figs = $$('.fig'); let raf = 0, timer = 0, drag = null, plots = [], ptext = '';
+  const $ = q => el.querySelector(q), $$ = q => [...el.querySelectorAll(q)], P = Object.fromEntries(t.params.map(p => [p.key, p])), figs = $$('.fig'); const open = new Set(); let raf = 0, timer = 0, drag = null, plots = [], ptext = '';
   const link = () => { const i = MA.initState(t), q = new URLSearchParams(); for (const k in s) if (P[k] && s[k] !== i[k]) q.set(k, s[k]); nav.replace(q.toString()); };
   const fsOf = (w, h) => { const big = doc.documentElement.classList.contains('big') ? 1.25 : 1; return MA.clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), 15, 24) * big; };
   const draw = () => { raf = 0;
@@ -292,7 +302,7 @@ MA.mount = (el, t, nav) => {
     figs.forEach((f, i) => { const w = Math.floor(f.clientWidth), h = Math.floor(f.clientHeight); if (w < 40 || h < 40) return; const g = plots[i] = MA.render(t, i, s, w, h, fsOf(w, h)); const hs = t.plots[i].handles ? t.plots[i].handles(s, g) : [];
       const keep = drag && drag.i === i; const html = g.svg(); if (keep) { f.querySelector('svg').outerHTML = html; } else f.innerHTML = html + hs.map((q, j) => `<div class="hd" data-j="${j}" title="${q.name || 'ドラッグできます'}"></div>`).join('');
       f.querySelectorAll('.hd').forEach((d, j) => { if (hs[j]) { d.style.left = g.X(hs[j].x) + 'px'; d.style.top = g.Y(hs[j].y) + 'px'; } }); });
-    $('.panel').innerHTML = MA.panel(t, s);
+    $('.panel').innerHTML = MA.panel(t, s, open);
     $$('.ctl').forEach(c => { const p = P[c.dataset.k], v = s[p.key]; c.hidden = p.when ? !p.when(s) : false; if (c.classList.contains('range')) { const r = c.querySelector('input'); if (+r.value !== v) r.value = v; r.style.setProperty('--f', (v - p.min) / (p.max - p.min)); c.querySelector('output').innerHTML = MA.html('$=' + (p.show ? p.show(v, s) : MA.num(v, 4)) + '$'); } else if (c.classList.contains('choice')) c.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', p.options[i][0] === v)); else c.querySelector('input').checked = v; });
   };
   const req = () => { if (!raf) raf = root.requestAnimationFrame(draw); }, set = o => { Object.assign(s, o); MA.fix(t, s); req(); link(); };
@@ -306,12 +316,12 @@ MA.mount = (el, t, nav) => {
     f.addEventListener('pointermove', e => { if (!drag || drag.i !== i || e.pointerId !== drag.id) return; const r = f.getBoundingClientRect(), g = plots[i], h = t.plots[i].handles(s, g)[drag.j]; if (h) set(h.move(g.ux(e.clientX - r.left), g.uy(e.clientY - r.top), s)); });
     const end = () => { if (drag) { drag = null; req(); } }; f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end); });
   el.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { stop(); set({ ...MA.initState(t), ...JSON.parse(b.dataset.set) }); $('.screen').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
-  $('#b-reset').addEventListener('click', () => { stop(); set(MA.initState(t)); $$('details').forEach(d => { d.open = false; }); });
+  $('#b-reset').addEventListener('click', () => { stop(); open.clear(); set(MA.initState(t)); $$('details').forEach(d => { d.open = false; }); });
   const tg = (id, cls, node, key) => { const b = $(id), up = v => { node.classList.toggle(cls, v); b.setAttribute('aria-pressed', v); req(); }; b.addEventListener('click', () => { const v = !node.classList.contains(cls); up(v); if (key) save(key, v ? 1 : 0); }); if (key) up(store(key) === '1'); return up; };
   const hide = tg('#b-hide', 'hidden-result', el); $('#b-hide').addEventListener('click', () => { $('#b-hide').textContent = el.classList.contains('hidden-result') ? '結果を出す' : '結果をかくす'; }); hide(false);
-  $('.panel').addEventListener('click', () => { if (el.classList.contains('hidden-result')) $('#b-hide').click(); });
+  $('.panel').addEventListener('click', e => { if (el.classList.contains('hidden-result')) return $('#b-hide').click(); const b = e.target.closest('[data-calc]'); if (b) { const k = b.dataset.calc; open.has(k) ? open.delete(k) : open.add(k); req(); } });
   tg('#b-big', 'big', doc.documentElement, 'ma-big');
-  const ro = root.ResizeObserver ? new ResizeObserver(req) : null; if (ro) figs.forEach(f => ro.observe(f)); draw(); MA.current = { t, s, set, draw };
+  const ro = root.ResizeObserver ? new ResizeObserver(req) : null; if (ro) figs.forEach(f => ro.observe(f)); draw(); MA.current = { t, s, set, draw, open };
   return () => { stop(); if (ro) ro.disconnect(); };
 };
 MA.boot = o => { // o.id: 1テーマだけのページ / なし: 全部入り / o.plain: 全部入りで、アドレスの # のあとをテーマIDだけにする（値は書き込まない）

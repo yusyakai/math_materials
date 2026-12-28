@@ -1,14 +1,16 @@
 (() => {
 const { C, num, clamp } = MA, M = MA.math['mB-normal'];
-const S = s => M.solve(s), f4 = v => v.toFixed(4), REF = { m: 50, sd: 5 };
+const S = s => M.solve(s), f4 = v => v.toFixed(4);
 /** 軸の下に「目盛り」「範囲の端」の2段を置けるだけの余白をとる */
-const below = (top, w, h) => { const r = 3 * clamp(w / 34, 15, 24); return [-top * r / Math.max(60, h - 24 - r), top]; };
+const below = (top, w, h) => { const r = 3.5 * clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), 15, 24); return [-top * r / Math.max(60, h - 24 - r), top]; };
+/** 軸の下の2段の文字は、余白に入る大きさにおさえる（文字を大きくしたとき） */
+const low = g => Math.min(g.fs, (g.h - g.Y(0)) / 3.6);
 /** 範囲の両端の名前を2段目に。近いときは左右に振り分けて重ねない */
 const ends = (g, L) => {
-  const f = g.fs, frac = L.some(l => /frac/.test(l[1])), y = (frac ? 2.3 : 2.05) * f;
+  const f = low(g), frac = L.some(l => /frac/.test(l[1])), y = (frac ? 2.55 : 2.05) * f;
   const p = L.map(([x, t]) => { const w = (/frac/.test(t) ? 2.2 : t.length * .62 + .2) * f; return { t, w, c: clamp(g.X(x), w / 2 + 3, g.w - w / 2 - 3) }; });
   if (p.length === 2) { const need = (p[0].w + p[1].w) / 2 + f * .4, d = need - (p[1].c - p[0].c); if (d > 0) { p[0].c -= d / 2; p[1].c += d / 2; const l = p[0].w / 2 + 3 - p[0].c, r = p[1].c + p[1].w / 2 + 3 - g.w; if (l > 0) { p[0].c += l; p[1].c += l; } if (r > 0) { p[0].c -= r; p[1].c -= r; } } }
-  p.forEach(q => g.text(g.ux(q.c), 0, q.t, { fixed: true, anchor: 'm', dy: y, color: C.gold, bold: true }));
+  p.forEach(q => g.text(g.ux(q.c), 0, q.t, { fixed: true, anchor: 'm', dy: y, size: f / g.fs, color: C.gold, bold: true }));
 };
 /** 曲線・面積・σごとの線・範囲。上の図と下の図で同じ描き方をして、対応を見せる */
 const bell = (g, mu, sd, lo, hi, L) => {
@@ -23,6 +25,8 @@ const bell = (g, mu, sd, lo, hi, L) => {
   for (const x of [lo, hi]) if (x !== null) { if (x >= g.x0 && x <= g.x1) g.pt(x, 0, { color: C.gold, r: 7 }); else { const e = x < g.x0 ? g.x0 : g.x1; g.arrow([g.ux(g.X(e) + (x < g.x0 ? 34 : -34) * u), 0], [e, 0], { color: C.gold, w: 5 }); } }
   ends(g, L);
 };
+/** 表のボタンの中で場所をとらないように、記号の前後のすき間をつめる */
+const tight = x => x.replace(/\\[lg]eqq|[+-]/g, c => `{${c}}`);
 const name = s => +s.mode ? ['-', '+'].map(e => `m${e}${s.mode === '1' ? '' : s.mode}σ`) : ['a', 'b'];
 const free = s => s.mode === 'f' || s.mode === 'u';
 const toFree = (v, s) => { const r = S(s); return +s.mode && (v === 'f' || v === 'u') ? { a: r.lo, b: r.hi } : {}; };
@@ -38,38 +42,38 @@ MA.define({
   params: [
     { key: 'mode', type: 'choice', pick: true, label: '範囲', init: 'f', onset: toFree, options: [['f', '$a\\leqq X\\leqq b$'], ['u', '$X\\geqq a$'], ['1', '$m\\pm\\sigma$'], ['2', '$m\\pm2\\sigma$']] },
     { key: 'm', label: '$m$', name: '平均', min: 40, max: 60, step: 1, init: 50, marks: [40, 50, 60] },
-    { key: 'sd', label: '$\\sigma$', name: '標準偏差', min: 4, max: 10, step: .5, init: 8, marks: [5, 10] },
+    { key: 'sd', label: '$\\sigma$', name: '標準偏差', min: 5, max: 10, step: .5, init: 8, marks: [5, 7.5, 10] },
     { key: 'a', label: '$a$', name: 'a', min: M.LO, max: M.HI - 1, step: .5, init: 42, marks: [30, 50, 70], when: free },
-    { key: 'b', label: '$b$', name: 'b', min: M.LO + 1, max: M.HI, step: .5, init: 62, marks: [30, 50, 70], when: s => s.mode === 'f' },
-    { key: 'g', type: 'toggle', label: '$N(50,\\ 5^2)$ の曲線を重ねる', init: false }
+    { key: 'b', label: '$b$', name: 'b', min: M.LO + 1, max: M.HI, step: .5, init: 62, marks: [30, 50, 70], when: s => s.mode === 'f' }
   ],
   normalize: s => s.b < s.a + 1 ? { b: s.a + 1 } : {},
   layout: 'col',
   plots: [
-    { ratio: .46, title: '$X$ の分布 $N(m,\\ \\sigma^2)$　色の<b>面積</b>が確率', view: (s, w, h) => ({ x: [8, 92], y: below(.113, w, h), pad: [10, 14, 6, 14] }),
+    { ratio: .46, title: '$X$ の分布 $N(m,\\ \\sigma^2)$　色の<b>面積</b>が確率', view: (s, w, h) => ({ x: [8, 92], y: below(.09, w, h), pad: [10, 14, 6, 14] }),
       handles: s => { const r = S(s), h = [{ x: s.m, y: r.top, name: '平均 m', move: x => ({ m: x }) }]; if (free(s)) h.push({ x: s.a, y: 0, name: 'a', move: (x, y, q) => ({ a: q.mode === 'f' ? Math.min(x, q.b - 1) : x }) }); if (s.mode === 'f') h.push({ x: s.b, y: 0, name: 'b', move: (x, y, q) => ({ b: Math.max(x, q.a + 1) }) }); return h; },
       draw(g, s) {
         const r = S(s), n = name(s), L = [[r.lo, n[0]]]; if (r.hi !== null) L.push([r.hi, n[1]]);
         g.arrow([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.8, head: 8 });
-        g.text(s.m, 0, 'm', { fixed: true, anchor: 'm', dy: g.fs * .98, bold: true, color: '#334155' });
-        if (s.g) g.fn(x => M.pdf(x, REF.m, REF.sd), { color: C.gray, w: 2.4, dash: true });
+        g.text(s.m, 0, 'm', { fixed: true, anchor: 'm', dy: low(g) * .98, size: low(g) / g.fs, bold: true, color: '#334155' });
         bell(g, s.m, s.sd, r.lo, r.hi, L);
-        const y = M.pdf(s.m + s.sd, s.m, s.sd), e = s.m > 50 ? -1 : 1;
-        g.seg([s.m, y], [s.m + e * s.sd, y], { color: C.sub, w: 3.4 }).text(s.m + e * s.sd, y, 'σ', { color: C.sub, bold: true, dir: e > 0 ? 'e' : 'w', gap: 9 * g.u });
+        const y = M.pdf(s.m + s.sd, s.m, s.sd);
+        g.seg([s.m, y], [s.m + s.sd, y], { color: C.sub, w: 3.4 }).text(s.m + s.sd, y, 'σ', { fixed: true, anchor: 'l', dx: 10 * g.u, dy: -.35 * g.fs, color: C.sub, bold: true });
         g.pt(s.m, r.top, { color: C.accent, r: 7 });
       } },
     { ratio: .46, title: '$Z=\\frac{X-m}{\\sigma}$ の分布 $N(0,\\ 1)$', view: (s, w, h) => ({ x: [-4.2, 4.2], y: below(.452, w, h), pad: [10, 14, 6, 14] }),
       draw(g, s) {
         const r = S(s), L = +s.mode ? [] : [[r.z[0], '\\frac{a-m}{σ}']]; if (s.mode === 'f') L.push([r.z[1], '\\frac{b-m}{σ}']);
         g.arrow([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.8, head: 8 });
-        for (let x = -3; x <= 3; x++) { g.seg([x, 0], [x, g.uy(g.Y(0) + 5 * g.u)], { color: C.ink, w: 1.6 }); g.text(x, 0, String(x), { fixed: true, anchor: 'm', dy: g.fs * .98, size: .82, color: '#334155' }); }
+        for (let x = -3; x <= 3; x++) { g.seg([x, 0], [x, g.uy(g.Y(0) + 5 * g.u)], { color: C.ink, w: 1.6 }); g.text(x, 0, String(x), { fixed: true, anchor: 'm', dy: low(g) * .98, size: .82 * low(g) / g.fs, color: '#334155' }); }
         bell(g, 0, 1, r.z[0], r.z[1], L);
-        const e = s.m > 50 ? -1 : 1, y = M.pdf(1);
-        g.seg([0, y], [e, y], { color: C.sub, w: 3.4 }).text(e, y, '1', { color: C.sub, bold: true, dir: e > 0 ? 'e' : 'w', gap: 9 * g.u });
+        const y = M.pdf(1);
+        g.seg([0, y], [1, y], { color: C.sub, w: 3.4 }).text(1, y, '1', { fixed: true, anchor: 'l', dx: 10 * g.u, dy: -.35 * g.fs, color: C.sub, bold: true });
       } }
   ],
-  readout: s => { const r = S(s); return [
-    ['$Z$ の範囲', `$${rng('Z', num(r.zr[0]), r.hi === null ? null : num(r.zr[1]))}$${r.exact ? '' : '（四捨五入）'}`, C.gold], ['確率', `$${f4(r.P)}$`, C.max]]; },
+  table: (s, on) => { const r = S(s), up = f4(M.area(r.lo, r.hi, s.m, s.sd)), dn = f4(M.area(r.z[0], r.z[1])), p = i => `p(${num(Math.abs(r.zr[i]))})`;
+    const how = { tail: () => `0.5-${p(0)}`, big: () => `0.5+${p(0)}`, both: () => `${p(0)}+${p(1)}`, right: () => `${p(1)}-${p(0)}`, left: () => `${p(0)}-${p(1)}` }[r.how](), zs = i => (Math.abs(r.zr[i]) < 1e-9 ? '0' : num(r.zr[i]));
+    return { rows: [['上の図', { calc: 'up', label: `$${tight(`P(${rng('X', ...tex(s))})`)}$`, value: `$${up}$` }], ['下の図', { calc: 'dn', label: `$${tight(`P(${rng('Z', zs(0), r.hi === null ? null : zs(1))})`)}$`, value: `$${dn}$` }], ['表で計算', { calc: 'tab', label: `$${how}$`, value: `$${f4(r.P)}$` }]],
+      note: `$p(z)=P(0\\leqq Z\\leqq z)$${r.exact ? (on('tab') && f4(r.P) !== up ? '。表の値は四捨五入なので少しずれる' : '') : '。$z$ は小数第2位に四捨五入'}` }; },
   points: [
     '標準化：$Z=\\dfrac{X-m}{\\sigma}$ は標準正規分布 $N(0,\\ 1)$ に従う。',
     '範囲の端が、平均から<b>標準偏差いくつ分</b>かで確率が決まる。',

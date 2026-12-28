@@ -29,19 +29,19 @@ MA.define({
       g.rect(0, 0, 1, 1, { color: C.ink, w: thin ? .8 : 2 });
       g.seg([p, 0], [p, 1], { color: C.ink, w: thin ? .8 : 2.5 });
       if (p > 0) g.seg([0, q], [p, q], { color: SICK, w: 4 }); if (p < 1) g.seg([p, r], [1, r], { color: WELL, w: 4 });
-      if (p > 0) { g.seg([-.018, 0], [-.018, q], { color: SICK, w: 5 }); g.text(-.018, MA.clamp(q / 2, .05, 1), 'q%', { fixed: true, anchor: 'r', dx: -6, color: SICK, bold: true }); }
-      if (p < 1) { g.seg([1.018, 0], [1.018, r], { color: WELL, w: 5 }); g.text(1.018, MA.clamp(r / 2, .05, 1), 'r%', { fixed: true, anchor: 'l', dx: 6, color: WELL, bold: true }); }
+      if (p > 0) { g.seg([0, 0], [0, q], { color: SICK, w: thin ? 2.5 : 5 }); g.text(-.008, MA.clamp(q / 2, .05, 1), 'q%', { fixed: true, anchor: 'r', dx: -6, color: SICK, bold: true }); }
+      if (p < 1) { g.seg([1, 0], [1, r], { color: WELL, w: thin ? 2.5 : 5 }); g.text(1.008, MA.clamp(r / 2, .05, 1), 'r%', { fixed: true, anchor: 'l', dx: 6, color: WELL, bold: true }); }
       if (p > 0) g.text(Math.min(p / 2, .81), 1.065, '病気 p%', { fixed: true, anchor: 'm', color: SICK, bold: true });
       if (p < 1) g.text(Math.max((1 + p) / 2, .3), 1.065, '病気でない', { fixed: true, anchor: 'm', color: WELL, bold: true });
-      g.pt(p, 0, { color: C.accent, r: 6 }); if (p > 0) g.pt(p / 2, q, { color: SICK, r: 6 }); if (p < 1) g.pt(p + (1 - p) * .86, r, { color: WELL, r: 6 });
+      g.pt(p, 0, { color: C.accent, r: 6 }); if (p > 0) g.pt(p * .14, q, { color: SICK, r: 6 }); if (p < 1) g.pt(p + (1 - p) * .86, r, { color: WELL, r: 6 });
     }, handles: s => { const p = s.p / 100, k = v => Math.round(MA.clamp(v, 0, 1) * 100); return [
-      { x: p, y: 0, name: '病気の人の割合', move: x => ({ p: k(x) }) }, { x: p / 2, y: s.q / 100, name: '病気の人が陽性になる割合', move: (x, y) => ({ q: k(y) }) },
+      { x: p, y: 0, name: '病気の人の割合', move: x => ({ p: k(x) }) }, { x: p * .14, y: s.q / 100, name: '病気の人が陽性になる割合', move: (x, y) => ({ q: k(y) }) },
       { x: p + (1 - p) * .86, y: s.r / 100, name: '病気でない人が陽性になる割合', move: (x, y) => ({ r: k(y) }) }]; } },
     { ratio: .4, title: '色のこい部分だけを取り出して引きのばす', view: { x: [0, 1], y: [0, 1], pad: [6, 16, 6, 16] }, draw(g, s) {
       const z = S(s), a = z.a / 10000, w = z.sel / 10000, f = g.fs, h1 = [.76, .88], h2 = [.24, .46], P = s.p / 100;
       const bar = (x0, x1, [y0, y1], col, fop) => { if (x1 > x0) g.rect(x0, y0, x1 - x0, y1 - y0, { fill: col, fop, color: 'none' }); };
       const T = (x, y, t, o) => g.text(x, y, t, { fixed: true, bold: true, ...o });
-      const top = (x, half, t, o) => T(MA.clamp(x, half * f / g.kx, 1 - half * f / g.kx), .945, t, { anchor: 'm', ...o }), other = s.neg ? '陽性' : '陰性';
+      const top = (x, half, t, o, y = .945) => T(MA.clamp(x, half * f / g.kx, 1 - half * f / g.kx), y, t, { anchor: 'm', ...o }), other = s.neg ? '陽性' : '陰性';
       if (w < .9) top(Math.max((1 + w) / 2, 4 * f / g.kx), 1.2, other, { color: C.gray, bold: false }); top(Math.min(w / 2, 1 - 4 * f / g.kx), 1.2, nm(s));
       bar(0, a, h1, SICK, .5); bar(a, w, h1, WELL, .5); bar(w, 1, h1, C.gray, .1); g.rect(0, h1[0], 1, h1[1] - h1[0], { color: C.gray, w: 1.5 });
       g.seg([w, h1[0]], [w, h1[1]], { color: C.ink, w: 3 }).rect(0, h1[0], w, h1[1] - h1[0], { color: C.ink, w: 2.5 });
@@ -50,15 +50,15 @@ MA.define({
       bar(0, t, h2, SICK, .5); bar(t, 1, h2, WELL, .5); g.rect(0, h2[0], 1, h2[1] - h2[0], { color: C.ink, w: 2.5 });
       if (t > 0 && t < 1) g.seg([t, h2[0]], [t, h2[1]], { color: C.ink, w: 3 });
       const wide = (v, n) => v * g.kx > f * (n * 1.1 + .6), my = (h2[0] + h2[1]) / 2;
-      if (wide(t, 2)) T(t / 2, my, '病気', { anchor: 'm', size: 1.1 }); else if (t > 0) T(0, .15, '病気', { anchor: 'l', color: SICK });
-      if (wide(1 - t, 5)) T((1 + t) / 2, my, '病気でない', { anchor: 'm', size: 1.1 }); else if (t < 1) T(1, .15, '病気でない', { anchor: 'r', color: WELL });
-      g.seg([P, h2[0] - .03], [P, h2[1] + .05], { color: C.sub, w: 3, dash: true }); T(P, h2[1] + .1, '全体での割合 p%', { color: C.sub, anchor: P < .3 ? 'l' : P > .7 ? 'r' : 'm' });
+      if (wide(t, 2)) T(t / 2, my, '病気', { anchor: 'm', size: 1.1 }); else if (t > 0) T(0, .05, '病気', { anchor: 'l', color: SICK });
+      if (wide(1 - t, 5)) T((1 + t) / 2, my, '病気でない', { anchor: 'm', size: 1.1 }); else if (t < 1) T(1, .05, '病気でない', { anchor: 'r', color: WELL });
+      g.seg([P, h2[0] - .03], [P, h2[1] + .03], { color: C.sub, w: 3, dash: true }); top(P, 4.1, '全体での割合 p%', { color: C.sub }, .155);
     } }
   ],
-  readout: s => { const z = S(s), n = nm(s), e = Math.abs(z.rate * 1000 - Math.round(z.rate * 1000)) < 1e-9 ? '=' : '\\fallingdotseq '; return [
-    ['病気で' + n, '$' + num(s.p / 100) + '\\times ' + num(z.qs / 100) + '=' + cut(z.a) + '$', SICK],
-    ['病気でなく' + n, '$' + num(1 - s.p / 100) + '\\times ' + num(z.rs / 100) + '=' + cut(z.b) + '$', WELL],
-    [n + 'の人が病気', '$\\dfrac{' + cut(z.a) + '}{' + cut(z.a) + '+' + cut(z.b) + '}' + e + num(z.rate, z.rate > 0 && z.rate < .01 || z.rate > .99 ? 4 : 3) + '$', C.ink]]; },
+  table: (s, on) => {
+    const row = neg => { const z = M.solve(s.p, s.q, s.r, neg), k = neg ? '陰性' : '陽性', e = Math.abs(z.rate * 1000 - Math.round(z.rate * 1000)) < 1e-9 ? '' : '約 '; return [k, `$${cut(z.a)}$`, `$${cut(z.b)}$`, { calc: neg ? 'neg' : 'pos', label: `$\\dfrac{${cut(z.a)}}{${cut(z.sel)}}$`, value: `${e}$${num(z.rate, z.rate > 0 && z.rate < .01 || z.rate > .99 && z.rate < 1 ? 4 : 3)}$` }]; };
+    return { head: ['', `<span style="color:${SICK}">病気</span>`, `<span style="color:${WELL}">病気でない</span>`, '病気の割合'], rows: [['全体', `$${num(s.p / 100)}$`, `$${num(1 - s.p / 100)}$`, `$p=${num(s.p / 100)}$`], row(false), row(true)],
+      note: on('pos') && on('neg') && s.q === s.r ? '3つとも同じ。検査の結果と病気は<b>独立</b>。' : '' }; },
   cases: s => { const k = S(s).kind, T = ['$p\\%$ より高い', '$p\\%$ のまま（独立）', '$p\\%$ より低い'], K = ['up', 'same', 'down'], o = s.neg ? [2, 1, 0] : [0, 1, 2];
     return { groups: [{ title: nm(s) + 'の人の中での病気の割合', items: ['q>r', 'q=r', 'q<r'].map((w, i) => ({ when: '$' + w + '$', then: T[o[i]], on: k === K[o[i]] })) }] }; },
   points: [

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m } = load('mA-repeated-trials');
+const { m, t } = load('mA-repeated-trials');
 /** 別の方法：○×の並び 2^n 通りを全部作る（nCk の公式も p^k の式も使わない） */
 const all = n => Array.from({ length: 2 ** n }, (_, b) => Array.from({ length: n }, (_, i) => !(b >> i & 1)));
 /** 並び1つの重み：1回ごとに成功なら a、失敗なら b-a をかける。確率は 重み/b^n */
@@ -17,6 +17,8 @@ for (const p of ['1/6', '1/3', '1/2', '2/3']) test(`k回成功する確率・本
         const M = Math.max(...N); assert.deepEqual([...r.modes], N.flatMap((v, i) => v === M ? [i] : [])); assert.equal(r.side === 1, N[k] === M); if (r.side === 0) assert.ok(N[k + 1] > N[k]); if (r.side === 2) assert.ok(N[k - 1] > N[k]); }
       assert.equal(seen.size, cnt[k], '番号ごとに違う道'); }
     assert.equal(N.reduce((x, y) => x + y), b ** n); } });
+test('表の計算ボタンの結果が全数え上げと一致し、道を変えても1本の確率は同じ', () => { const val = c => { const x = c.value.replace(/\$/g, ''), z = x.match(/^\\frac\{(\d+)\}\{(\d+)\}$/); return z ? z[1] / z[2] : Number(x); }, near = (x, y) => assert.ok(Math.abs(x - y) < 1e-12, `${x} ${y}`);
+  for (const p of ['1/6', '1/3', '1/2', '2/3']) for (let n = 1; n <= 6; n++) for (let k = 0; k <= n; k++) { const [a, b] = p.split('/').map(Number), A = all(n).filter(s => wins(s) === k); for (let j = 1; j <= A.length; j++) { const R = t.table({ p, n, k, j }, () => true).rows.map(r => r[1]); near(val(R[0]), weight(A[0], a, b) / b ** n); near(val(R[1]), A.length); near(val(R[2]), total(n, a, b, s => wins(s) === k) / b ** n); near(R[0].label.match(/\{\d+\}\{\d+\}/g).reduce((w, f) => { const [x, y] = f.match(/\d+/g); return w * x / y; }, 1), val(R[0])); } } });
 test('道の本数は手前の2点の和（足し算だけの表と一致）', () => { let row = [1]; for (let n = 1; n <= 8; n++) { row = [...row, 0].map((v, i) => v + (row[i - 1] || 0)); row.forEach((v, k) => assert.equal(m.comb(n, k), v)); } assert.equal(m.comb(3, 4), 0); assert.equal(m.comb(3, -1), 0); });
 test('発問：n=5 はどの p でも頂上が2つ並び、n=6 では並ばない', () => { for (const p of ['1/6', '1/3', '1/2', '2/3']) { assert.equal(m.solve({ p, n: 5, k: 0 }).modes.length, 2); assert.equal(m.solve({ p, n: 6, k: 0 }).modes.length, 1); } });
 test('発問：p=1/3, n=4 では1本の確率は k=0、合計は k=1 が最大', () => { const w = k => m.solve({ p: '1/3', n: 4, k }).one; assert.equal(w(0), 16); assert.equal(w(1), 8); assert.deepEqual([...m.solve({ p: '1/3', n: 4, k: 0 }).N], [16, 32, 24, 8, 1]); });

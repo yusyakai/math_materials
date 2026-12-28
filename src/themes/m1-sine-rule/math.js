@@ -1,9 +1,10 @@
 /* 正弦定理と外接円：計算だけ。表示は view.js */
 MA.math['m1-sine-rule'] = (() => {
-  const RAD = Math.PI / 180, EPS = 1e-9, R = 5, b = 8;
-  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), at = t => [R * Math.cos(t * RAD), R * Math.sin(t * RAD)];
-  /** 半径5の円に弦 BC=a を水平に置く。d：A′（BA′が直径）から時計まわりに A を回した角（度） */
-  const tri = (a, d) => {
+  const RAD = Math.PI / 180, EPS = 1e-9, b = 8;
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  /** 半径Rの円に弦 BC=a を水平に置く。d：A′（BA′が直径）から時計まわりに A を回した角（度） */
+  const tri = (a, d, R) => {
+    const at = t => [R * Math.cos(t * RAD), R * Math.sin(t * RAD)];
     const al = Math.asin(Math.min(1, a / (2 * R))) / RAD, tB = -90 - al, tC = -90 + al, tP = 90 - al, tA = tP - d;
     const O = [0, 0], A = at(tA), B = at(tB), C = at(tC), P = at(tP), toC = 180 - 2 * al; // toC：A が C に重なる d
     const kind = Math.abs(d - toC) < 1e-7 || Math.abs(Math.abs(d) - 180) < 1e-7 ? 'none' : a > 2 * R - EPS ? 'right' : d < toC ? 'acute' : 'obtuse';
@@ -22,5 +23,5 @@ MA.math['m1-sine-rule'] = (() => {
     const zone = T < 90 ? (D < -EPS ? 0 : D < EPS ? 1 : a < b - EPS ? 2 : 3) : a <= b + EPS ? 0 : 1;
     return { T, a, b, h, m, C, sols, out, sinB, zone, n: sols.length };
   };
-  return { R, b, tri, ssa, dist };
+  return { b, tri, ssa, dist };
 })();

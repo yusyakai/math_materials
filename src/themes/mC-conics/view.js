@@ -1,66 +1,45 @@
 (() => {
-const { C, num, clamp } = MA, M = MA.math['mC-conics'];
-const c = s => ({ e: s.ce, h: s.ch, p: s.p })[s.k], I = s => M.info(s.k, c(s), s.t), whole = s => s.w === 'w';
+const { C, num } = MA, M = MA.math['mC-conics'];
+const c = s => ({ e: s.ce, h: s.ch, p: s.p })[s.k], I = s => M.info(s.k, c(s), s.t), whole = s => s.w === 'w', triOn = s => s.tri && whole(s) && s.k !== 'p';
 const zero = v => Math.abs(v) < 1e-9, PF = C.max, PG = C.min;
-/* 図の下（縦長の枠）か右（横長の枠）に、図と同じ目盛の棒を置く */
-const SZ = { e: { X: 6.2, Y: 5.5, W: 9, H: 5.6 }, h: { X: 8.2, Y: 7, W: 9.4, H: 6 }, p: { X: 8.2, Y: 7, W: 9.4, H: 6 } };
-const F0 = (w, h) => clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), w < 300 ? w / 26 : 15, 24), isSide = (w, h) => w > h * 1.12;
-function view(s, w, h) {
-  const z = SZ[s.k], f = F0(w, h), side = isSide(w, h), k = side ? Math.min((w - 28 - z.W * f) / 2 / z.X, (h - 24) / 2 / z.Y) : Math.min((w - 28) / 2 / z.X, (h - 24 - z.H * f) / 2 / z.Y);
-  return side ? { x: [-z.X, z.X + z.W * f / k], y: [-z.Y, z.Y], equal: true } : { x: [-z.X, z.X], y: [-z.Y - z.H * f / k, z.Y], equal: true };
-}
-function bars(g, s, r) {
-  const z = SZ[s.k], side = isSide(g.w, g.h), f = F0(g.w, g.h), k = g.kx, T = { fixed: true, bold: true };
-  const e = side ? g.x1 - z.W * f / k : g.y0 + z.H * f / k, big = 40;
-  if (side) g.rect(e, g.y0 - big, big, 2 * big + g.y1 - g.y0, { fill: '#f8fafc', fop: 1, color: 'none' }).seg([e, g.y0 - big], [e, g.y1 + big], { color: C.light, w: 1.5 });
-  else g.rect(g.x0 - big, e - big, 2 * big + g.x1 - g.x0, big, { fill: '#f8fafc', fop: 1, color: 'none' }).seg([g.x0 - big, e], [g.x1 + big, e], { color: C.light, w: 1.5 });
-  const cr = q => side ? e + q * f / k : e - q * f / k, pos = (u, q) => side ? [cr(q), u] : [u, cr(q)];      // u: 長さの向き、q: 幅の向き(文字の大きさが単位)
-  const bar = (u0, u1, q0, q1, o) => { if (u1 - u0 > 1e-6) g.poly([pos(u0, q0), pos(u1, q0), pos(u1, q1), pos(u0, q1)], { fop: .85, w: 1.5, ...o }); };
-  const t1 = 'PF', t2 = s.k === 'p' ? 'PH' : "PF'";
-  if (s.k === 'e') {
-    const a = -5, m = a + r.d1, [q0, q1, q2, q3] = side ? [4.9, 6.5, 6.8, 7.7] : [1.75, 2.85, 3.1, 3.75], L = side ? 4.6 : 1;
-    bar(a, m, q0, q1, { fill: PF, color: PF }); bar(m, 5, q0, q1, { fill: PG, color: PG }); bar(-5, 5, q2, q3, { fill: C.gold, color: C.gold, fop: .35 });
-    const lim = side ? 4.75 : 3.9;
-    g.text(...pos(clamp((a + m) / 2, -lim, lim), L), t1, { ...T, anchor: side ? 'r' : 'm', color: PF }).text(...pos(clamp((m + 5) / 2, -lim, lim), L), t2, { ...T, anchor: side ? 'r' : 'm', color: PG });
-    if (side) g.text(cr(5.7), -5, '和', { ...T, color: C.ink, dy: .8 * g.fs }).text(cr(7.25), -5, '10', { ...T, color: C.gold, dy: .8 * g.fs });
-    else g.text(0, cr(4.6), '10', { ...T, color: C.gold });
-    return;
-  }
-  const u0 = side ? g.y0 + 2.5 * g.fs / k : Math.min(g.x0 + 4.7 * g.fs / k, g.x1 - 12.4), Q = side ? [[1, 3.6], [5.2, 7.8]] : [[.8, 2.5], [3.2, 4.9]], sh = r.d1 < r.d2 ? 0 : 1, lo = Math.min(r.d1, r.d2), hi = Math.max(r.d1, r.d2);
-  bar(u0, u0 + r.d1, ...Q[0], { fill: PF, color: PF }); bar(u0, u0 + r.d2, ...Q[1], { fill: PG, color: PG });
-  if (s.k === 'h') { bar(u0 + lo, u0 + hi, ...Q[sh], { fill: C.band, color: C.gold, dash: true, w: 2 }); g.text(...pos(u0 + (lo + hi) / 2, (Q[sh][0] + Q[sh][1]) / 2), '6', { ...T, color: C.gold, size: side ? .9 : 1 }); }
-  const qa = side ? .4 : .3, qb = side ? 8.4 : 5.4; g.seg(pos(u0 + hi, qa), pos(u0 + hi, qb), { color: C.ink, dash: true, w: 1.6 }); if (s.k === 'h') g.seg(pos(u0 + lo, qa), pos(u0 + lo, qb), { color: C.ink, dash: true, w: 1.6 });
-  [[t1, PF], [t2, PG]].forEach(([t, col], i) => { const m = (Q[i][0] + Q[i][1]) / 2; if (side) g.text(cr(m), u0, t, { ...T, color: col, dy: .8 * g.fs }); else g.text(u0, cr(m), t, { ...T, anchor: 'r', color: col, dx: -.35 * g.fs }); });
-}
+const SZ = { e: [6.2, 5.9], h: [8.2, 7], p: [8.2, 7.8] }, view = s => ({ x: [-SZ[s.k][0], SZ[s.k][0]], y: [-SZ[s.k][1], SZ[s.k][1]], equal: true });
+/** P の文字の向き（上を正とする単位ベクトル）。楕円は外側、双曲線は2本の線分にはさまれない側、放物線は曲線の外側 */
+const away = (k, f, P) => { const n = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }, up = P[1] < -1e-9 ? -1 : 1, B = M.b2(k, f);
+  if (k === 'e') return zero(B) ? n(Math.abs(P[0]) > 4.99 ? P[0] : 0, Math.abs(P[0]) > 4.99 ? 0 : 1) : n(P[0] / 25, P[1] / B);
+  if (k === 'h') return n(-Math.sign(P[0]), up * 1.1);
+  return zero(f) ? [0, 1] : n(-Math.sign(f) * .35, up); };
 function draw(g, s) {
-  const k = s.k, f = c(s), r = I(s), W = whole(s), z = SZ[k], side = isSide(g.w, g.h), q = F0(g.w, g.h) / g.kx, xr = side ? g.x1 - z.W * q : g.x1, yb = side ? g.y0 : g.y0 + z.H * q, tri = s.tri && W && k !== 'p' && r.b2 > 1e-9 && f > 0, b = Math.sqrt(r.b2);
+  const k = s.k, f = c(s), r = I(s), W = whole(s), tri = triOn(s), solid = r.b2 > 1e-9 && f > 0, b = Math.sqrt(r.b2), F = g.fs, FX = { fixed: true, anchor: 'm' };
   const flat = k === 'p' ? zero(f) : zero(r.b2), over = zero(f) || (k === 'h' && flat);   // 曲線が x 軸に重なる／PF と PF' が重なる
-  g.arrow([g.x0, 0], [xr - .3 * q, 0], { color: C.ink, w: 1.6, head: 7 }).arrow([0, yb], [0, g.y1], { color: C.ink, w: 1.6, head: 7 });
-  g.text(xr, 0, 'x', { fixed: true, dx: -.9 * g.fs, dy: .85 * g.fs }).text(0, g.y1, 'y', { fixed: true, dx: -.7 * g.fs, dy: .5 * g.fs });
-  if (k === 'p') { g.seg([-f, yb], [-f, g.y1], { color: C.sub, w: 3.5 }).text(-f, g.y1, '準線 ℓ', { fixed: true, anchor: f <= 0 ? 'l' : 'r', dx: f <= 0 ? .4 * g.fs : -.4 * g.fs, dy: 1.1 * g.fs, color: C.sub, bold: true }); }
-  if (W && k === 'h' && r.b2 > 1e-9) { for (const m of [b / 3, -b / 3]) g.line([0, 0], [1, m], { color: C.gray, w: 2, dash: true }); }
-  if (tri && k === 'h') g.rect(-3, -b, 6, 2 * b, { color: C.gray, w: 1.5 });
+  const px = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) * g.kx, clear = p => px(p, r.P) > 2.1 * F, tag = (p, t, x, y, o) => g.text(...p, t, { ...FX, dx: x * F, dy: y * F, ...o });
+  g.axes({ xticks: false, yticks: false, origin: false });
+  if (k === 'p') g.vline(-f, { color: C.sub, w: 3.5 }).text(-f, g.y1, '準線 ℓ', { fixed: true, anchor: f <= 0 ? 'l' : 'r', dx: (f <= 0 ? .4 : -.4) * F, dy: (f === 0 ? 2.4 : 1) * F, color: C.sub, bold: true });
+  if (W && k === 'h' && r.b2 > 1e-9) for (const m of [b / 3, -b / 3]) g.line([0, 0], [1, m], { color: C.gray, w: 2, dash: true });
+  if (tri && solid && k === 'h') g.rect(-3, -b, 6, 2 * b, { color: C.gray, w: 1.5 });
   // 曲線：全体、または出発点からPまでの跡
-  const LIM = [22, 20], [br, v] = M.place(k, s.t), arc = (B, v1, o, ...L) => { if (v1 > -1 + 1e-9) g.param(v => M.at(k, f, B, v, ...L), { from: -1, to: v1, n: 260, color: C.main, w: 5, ...o }); };
+  const LIM = [26, 22], [br, v] = M.place(k, s.t), arc = (B, v1, o, ...L) => { if (v1 > -1 + 1e-9) g.param(v => M.at(k, f, B, v, ...L), { from: -1, to: v1, n: 260, color: C.main, w: 5, ...o }); };
   if (W) (k === 'h' ? [1, -1] : [1]).forEach(B => arc(B, 1, flat ? { w: 18, op: .35 } : {}, ...LIM));
-  else { const o = { w: 6, dash: `0.1 ${num(9 * g.u, 1)}` }; if (br < 0) arc(1, 1, o); arc(br, v, o); g.pt(...M.point(k, f, 0), { open: true, r: 5, color: C.main }); }
-  bars(g, s, r);
-  const op = tri ? .3 : 1;
-  g.seg(r.P, r.F, { color: PF, w: over ? 11 : 5, op }).seg(r.P, r.G, { color: PG, w: over ? 4 : 5, op });
+  else { const o = { w: 6, dash: `0.1 ${num(9 * g.u, 1)}` }; if (br < 0) arc(1, 1, o); arc(br, v, o); }
+  if (!tri) g.seg(r.P, r.F, { color: PF, w: over ? 11 : 5 }).seg(r.P, r.G, { color: PG, w: over ? 4 : 5 });
   if (k === 'p' && !flat && r.d2 * g.kx > 30) g.angle(r.G, r.P, [r.G[0], r.G[1] + (r.P[1] > 0 ? -1 : 1)], { right: true, color: C.accent, r: 20 });
-  if (tri) {
+  if (tri && solid) {
     const V = k === 'e' ? [[0, 0], [f, 0], [0, b]] : [[0, 0], [3, 0], [3, b]], L = k === 'e' ? ['c', 'a', 'b'] : ['a', 'b', 'c'];
     g.poly(V, { fill: C.gold, fop: .35, color: C.gold, w: 4 }).angle(k === 'e' ? V[0] : V[1], k === 'e' ? V[1] : V[0], V[2], { right: true, r: 20, color: C.gold });
-    const G = [(V[0][0] + V[1][0] + V[2][0]) / 3, (V[0][1] + V[1][1] + V[2][1]) / 3];
-    V.forEach((p, i) => { const n = V[(i + 1) % 3], m = [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2]; let u = [p[1] - n[1], n[0] - p[0]]; const l = Math.hypot(...u); u = u.map(t => t / l); if ((G[0] - m[0]) * u[0] + (G[1] - m[1]) * u[1] > 0) u = u.map(t => -t); g.text(...m, L[i], { fixed: true, dx: u[0] * .8 * g.fs, dy: -u[1] * .8 * g.fs, color: C.gold, bold: true, size: 1.15 }); });
+    V.forEach((p, i) => g.side(p, V[(i + 1) % 3], L[i], { from: k === 'h' && i === 1 ? [9, 0] : V[(i + 2) % 3], color: C.gold, bold: true, size: 1.15 }));
   }
-  if (k === 'p' && flat) g.pt(0, 0, { r: 7, color: PF, label: 'F=H', bold: true, dir: 'sw' });
-  else if (k === 'p') { g.pt(...r.G, { r: 5, color: PG, label: 'H', bold: true, dir: f < 0 ? 'e' : 'w' }); g.pt(f, 0, { r: 7, color: PF, label: 'F', bold: true, dir: 's' }); }
-  else if (zero(f)) g.pt(0, 0, { r: 7, color: C.ink, label: 'F=F\'', bold: true, dir: 'se' });
-  else g.pt(f, 0, { r: 7, color: PF, label: 'F', bold: true, dir: 's' }).pt(-f, 0, { r: 7, color: PG, label: "F'", bold: true, dir: 's' });
-  if (W && k !== 'p' && !tri) { [5, 3].filter(a => a === M.A[k] && !zero(f - a)).forEach(a => g.pt(a, 0, { r: 4, color: C.main, label: 'a', dir: k === 'e' ? 'ne' : 'nw' }).pt(-a, 0, { r: 4, color: C.main, label: '-a', dir: k === 'e' ? 'nw' : 'ne' })); if (k === 'e' && b > 1) g.pt(0, b, { r: 4, color: C.main, label: 'b', dir: 'ne' }).pt(0, -b, { r: 4, color: C.main, label: '-b', dir: 'se' }); }
-  if (k === 'h' && !W && br < 0) g.text(0, yb, 'P は反対側へ移った', { fixed: true, dy: -.9 * g.fs, color: C.accent, bold: true, size: .85 });
-  g.pt(...r.P, { r: 10, color: C.accent, label: 'P', bold: true, dir: r.P[1] >= 0 ? 'n' : 's' });
+  // F, F' の文字は、P と反対の側（x 軸の上か下）
+  const dn = !tri && r.P[1] < -1e-9 ? -1 : 1, fl = (x, t, color, o = 0) => { g.pt(x, 0, { r: 7, color }); tag([x, 0], t, o, dn * 1.05, { color, bold: true }); };
+  if (k === 'p' && flat) fl(0, 'F=H', PF, -1.4);
+  else if (k === 'p') { fl(f, 'F', PF); g.pt(...r.G, { r: 5, color: PG }); tag(r.G, 'H', f < 0 ? .85 : -.85, 0, { color: PG, bold: true }); }
+  else if (zero(f)) fl(0, "F=F'", C.ink, 1.5);
+  else { fl(f, 'F', PF); fl(-f, "F'", PG); }
+  if (W && k !== 'p' && !tri && !flat) { // 頂点の文字は曲線から離れた側。P が近いときは書かない
+    const q = k === 'e' ? 1 : -1, a = M.A[k];
+    for (const z of [1, -1]) if (clear([z * a, 0])) { g.pt(z * a, 0, { r: 4, color: C.main }); tag([z * a, 0], z > 0 ? 'a' : '-a', z * q * (z > 0 ? .7 : .95), -q * dn * .75, { color: C.main }); }
+    if (k === 'e') for (const z of [1, -1]) if (clear([0, z * b])) { g.pt(0, z * b, { r: 4, color: C.main }); tag([0, z * b], z > 0 ? 'b' : '-b', z > 0 ? -.7 : -.95, -z * .8, { color: C.main }); }
+  }
+  if (tri) return;
+  const u = away(k, f, r.P); g.pt(...r.P, { r: 10, color: C.accent }); tag(r.P, 'P', 1.15 * u[0], -1.15 * u[1], { color: C.accent, bold: true });
 }
 /** 0.25 の倍数 q の平方根 */
 const root = q => { const n = Math.round(4 * q), t = MA.sqrtTex(n); if (n % 4 === 0) return MA.sqrtTex(n / 4); return `\\frac{${t}}{2}`; };
@@ -80,20 +59,23 @@ MA.define({
   params: [
     { key: 'k', type: 'choice', pick: true, label: '条件', init: 'e', options: [['e', '和が一定'], ['h', '差が一定'], ['p', '点と直線']], onset: () => ({ w: 't', t: 20, tri: false }) },
     { key: 'w', type: 'choice', label: '見せ方', init: 't', options: [['t', '通った所だけ'], ['w', '曲線全体']] },
-    { key: 't', label: '点 $\\mathrm P$', name: '点Pの位置', min: 0, max: 100, step: 1, init: 34, show: (v, s) => { const P = I(s).P; return `(${num(P[0], 1)},\\ ${num(P[1], 1)})`; } },
+    { key: 't', label: '点 $\\mathrm P$', name: '点Pの位置', min: 0, max: 100, step: 1, init: 34, show: (v, s) => { const P = I(s).P; return `(${num(P[0], 1)},\\ ${num(P[1], 1)})`; }, when: s => !triOn(s) },
     { key: 'ce', label: '$c$', name: 'c', min: 0, max: 5, step: .5, init: 4, marks: [0, 3, 4, 5], when: s => s.k === 'e' },
     { key: 'ch', label: '$c$', name: 'c', min: 3, max: 6, step: .5, init: 5, marks: [3, 4, 5, 6], when: s => s.k === 'h' },
     { key: 'p', label: '$p$', name: 'p', min: -3, max: 3, step: .5, init: 2, marks: [-3, 0, 3], when: s => s.k === 'p' },
     { key: 'tri', type: 'toggle', label: '$a,\\ b,\\ c$ の直角三角形', init: false, when: s => s.k !== 'p' && s.w === 'w' }
   ],
   thumb: { k: 'e', w: 'w', t: 17, ce: 4 },
-  plots: [{ ratio: 1.08, view, draw, handles: s => { const r = I(s), f = c(s); return [
+  plots: [{ ratio: .88, view, draw, handles: s => { const r = I(s), f = c(s); return [
     { x: f, y: 0, name: '焦点F', move: (x, y, s) => ({ [{ e: 'ce', h: 'ch', p: 'p' }[s.k]]: x }) },
-    { x: r.P[0], y: r.P[1], name: '点P', move: (x, y, s) => ({ t: M.nearest(s.k, c(s), x, y) }) }]; } }],
-  readout: s => { const r = I(s), k = s.k, B = r.b2, f = c(s), W = whole(s), o = W ? [['軌跡', locus(s), C.main]] : [];
-    if (k === 'e') { o.push(["$\\mathrm{PF}+\\mathrm{PF'}$", `$${num(r.d1)}+${num(10 - MA.round(r.d1, 2))}=${num(r.d1 + r.d2)}$`, C.gold]); if (W) o.push(['$b^2=a^2-c^2$', `$25-${sq(f * f)}=${num(B)}$`, C.gray]); }
-    if (k === 'h') { o.push(["$|\\mathrm{PF}-\\mathrm{PF'}|$", `$|${num(r.d1)}-${num(r.d2)}|=${num(Math.abs(r.d1 - r.d2))}$`, C.gold]); if (W) o.push(['漸近線', zero(B) ? 'なし' : `$y=\\pm${Math.round(B * 4) === 36 ? '' : MA.sqrtTex(Math.round(B)) === String(Math.sqrt(B)) ? `\\frac{${Math.sqrt(B)}}{3}` : `\\frac{${root(B)}}{3}`}x$`, C.gray]); }
-    if (k === 'p') o.push(['$\\mathrm{PF}=\\mathrm{PH}$', `$${num(r.d1)}$`, C.gold]);
+    ...(triOn(s) ? [] : [{ x: r.P[0], y: r.P[1], name: '点P', move: (x, y, s) => ({ t: M.nearest(s.k, c(s), x, y) }) }])]; } }],
+  table: s => { if (triOn(s)) return null; const r = I(s), v = x => { const z = MA.round(x, 6); return Number.isInteger(z) ? num(z) : MA.round(x, 2).toFixed(2); }, T = x => `$${v(x)}$`, F = '$\\mathrm{PF}$', G = "$\\mathrm{PF'}$", e = s.k === 'e';
+    if (s.k === 'p') return { head: [F, ''], rows: [[T(r.d1), { calc: 'ph', label: '$\\mathrm{PH}$', value: T(r.d2) }]] };
+    return { head: [F, G, ''], rows: [[T(r.d1), T(e ? 10 - MA.round(r.d1, 2) : r.d2), { calc: 'sum', label: e ? "$\\mathrm{PF}+\\mathrm{PF'}$" : "$|\\mathrm{PF}-\\mathrm{PF'}|$", value: T(e ? r.d1 + r.d2 : Math.abs(r.d1 - r.d2)) }]] }; },
+  readout: s => { const k = s.k, f = c(s), B = M.b2(k, f); if (!whole(s)) return [];
+    const o = [['軌跡', locus(s), C.main]];
+    if (k === 'e') o.push(['$b^2=a^2-c^2$', `$25-${sq(f * f)}=${num(B)}$`, C.gray]);
+    if (k === 'h') o.push(['漸近線', zero(B) ? 'なし' : `$y=\\pm${Math.round(B * 4) === 36 ? '' : MA.sqrtTex(Math.round(B)) === String(Math.sqrt(B)) ? `\\frac{${Math.sqrt(B)}}{3}` : `\\frac{${root(B)}}{3}`}x$`, C.gray]);
     return o; },
   cases: s => { const f = c(s), k = s.k, h = t => whole(s) ? t : '？';
     if (k === 'e') return { groups: [{ title: "$\\mathrm{FF'}=2c$ と $10$ の大小", items: [{ when: '$c=0$', then: h('円（2つの焦点が重なる）'), on: zero(f) }, { when: '$0<c<5$', then: h('楕円'), on: f > 0 && f < 5 }, { when: '$c=5$', then: h("線分 $\\mathrm{FF'}$"), on: f === 5 }] }] };
@@ -113,7 +95,7 @@ MA.define({
     { level: '標準', q: '2点 $(6,\\ 0),\\ (-6,\\ 0)$ からの距離の差が $8$ である点の軌跡の方程式と、その漸近線の方程式を求めよ。', hint: '$2a=8,\\ c=6$。斜辺が $c$ の直角三角形を考える。',
       a: '$a=4,\\ c=6$ から $b^2=c^2-a^2=36-16=20$。<br>軌跡は双曲線 $\\dfrac{x^2}{16}-\\dfrac{y^2}{20}=1$、漸近線は $y=\\pm\\dfrac{2\\sqrt5}{4}x=\\pm\\dfrac{\\sqrt5}{2}x$。' },
     { level: '標準', q: '2点 $(0,\\ 2),\\ (0,\\ -2)$ からの距離の和が $8$ である点の軌跡の方程式を求めよ。', hint: '焦点が $y$ 軸上にある。長いのは縦と横のどちらか。',
-      a: '焦点が $y$ 軸上なので縦長の楕円。縦の半分の長さは $8\\div2=4$、焦点までの距離は $2$ なので、横の半分の長さの2乗は $4^2-2^2=12$。<br>よって $\\dfrac{x^2}{12}+\\dfrac{y^2}{16}=1$。' },
+      a: '焦点が $y$ 軸上なので縦長の楕円。縦の半分の長さは $\\dfrac{8}{2}=4$、焦点までの距離は $2$ なので、横の半分の長さの2乗は $4^2-2^2=12$。<br>よって $\\dfrac{x^2}{12}+\\dfrac{y^2}{16}=1$。' },
     { level: '発展', q: '円 $(x+3)^2+y^2=16$ に外接し、点 $\\mathrm A(3,\\ 0)$ を通る円の中心 $\\mathrm P$ の軌跡を求めよ。', hint: '動く円の半径を $r$ として、$\\mathrm P$ から円の中心 $\\mathrm C(-3,\\ 0)$ までと $\\mathrm A$ までの距離を $r$ で表す。',
       a: '半径を $r$ とすると、外接するので $\\mathrm{PC}=r+4$、$\\mathrm A$ を通るので $\\mathrm{PA}=r$。よって $\\mathrm{PC}-\\mathrm{PA}=4$（一定）。<br>$\\mathrm C,\\ \\mathrm A$ を焦点とし $2a=4,\\ c=3$ の双曲線で、$b^2=9-4=5$。$\\mathrm{PC}>\\mathrm{PA}$ なので $\\mathrm A$ に近い側だけ。<br>軌跡は、双曲線 $\\dfrac{x^2}{4}-\\dfrac{y^2}{5}=1$ の $x>0$ の部分。' }
   ]

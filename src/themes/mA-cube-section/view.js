@@ -16,34 +16,45 @@ const chev = (g, p, q, n, dir, o) => {
 };
 const dirOf = (r, i) => i === 0 ? [r.Q, r.R] : i === 1 ? [r.P, r.R] : [r.Q, r.P];
 
+/** 点から出る線の向き ds（図の座標）のすき間のうち、広くて pref に近いものの真ん中の向き */
+const gapDir = (ds, pref) => { const t = ds.filter(d => Math.hypot(...d) > .02).map(d => Math.atan2(d[1], d[0])).sort((a, b) => a - b); let best = null;
+  t.forEach((a, i) => { const w = (i + 1 < t.length ? t[i + 1] : t[0] + 2 * Math.PI) - a, n = [Math.cos(a + w / 2), Math.sin(a + w / 2)], c = Math.min(w, 2.6) + (pref ? 1.3 * (n[0] * pref[0] + n[1] * pref[1]) : 0) - (w < .75 ? 3 : 0); if (!best || c > best.c) best = { c, n }; }); return best.n; };
+const mark = (g, p, n, t, gap, o = {}) => { const f = g.fs * (o.size || 1), d = gap * g.u + Math.abs(n[0]) * f * .36 * t.length + Math.abs(n[1]) * f * .4; g.text(...p, t, { fixed: true, anchor: 'm', dx: n[0] * d, dy: -n[1] * d, ...o }); };
+
+/** 枠：立方体の大きさがなるべく変わらないように、P・Q は 9 まで、R は 6 までは同じ枠にする */
 const solidView = s => { const c = cam(s), h = S / 2 * Math.SQRT2, v = S / 2 * Math.cos(EL) + h * Math.sin(EL); let a = -h, b = h, d = -v, e = v;
-  for (const k of 'pqr') { const [x, y] = c.at(RAY[k].map(z => z * s[k])); a = Math.min(a, x); b = Math.max(b, x); d = Math.min(d, y); e = Math.max(e, y); }
+  for (const k of 'pqr') { const [x, y] = c.at(RAY[k].map(z => z * Math.max(s[k], k === 'r' ? 6 : 9))); a = Math.min(a, x); b = Math.max(b, x); d = Math.min(d, y); e = Math.max(e, y); }
   const m = Math.max(b - a, e - d) * .035; return { x: [a - m, b + m], y: [d - m, e + m], equal: true, pad: [20, 22, 20, 22] }; };
 const drawSolid = (g, s) => {
-  const r = R3(s), c = cam(s), P = c.at, hid = [], vis = [];
+  const r = R3(s), c = cam(s), P = c.at, eye = c.d.map(v => -v), hid = [], vis = [], T = { p: r.P, q: r.Q, r: r.R };
   for (const e of M.EDGES) { const [a, b] = e.map(k => V[k]), on = [0, 1, 2].flatMap(i => [0, 1].filter(k => a[i] === k * S && b[i] === k * S).map(k => [i, k])); (on.some(f => seen(c, f)) ? vis : hid).push([P(a), P(b)]); }
   for (const f of [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1]]) if (seen(c, f)) { const o = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const p = [0, 0, 0]; p[f[0]] = f[1] * S; p[(f[0] + 1) % 3] = u * S; p[(f[0] + 2) % 3] = v * S; return P(p); }); g.poly(o, { fill: '#94a3b8', fop: f[0] === 2 ? .06 : .12, color: 'none' }); }
   for (const [a, b] of hid) g.seg(a, b, { color: C.gray, w: 1.8, dash: true });
   g.poly(r.ps.map(P), { fill: C.gold, fop: .3, color: 'none' });
-  g.poly([r.P, r.Q, r.R].map(P), { color: C.gold, w: 1.7 });
-  for (const k of 'pqr') if (s[k] > S) g.seg(P(RAY[k].map(z => z * S)), P(RAY[k].map(z => z * s[k])), { color: C.ink, w: 1.6, dash: '2 5' });
+  for (const [a, b] of [[r.P, r.Q], [r.Q, r.R], [r.R, r.P]]) for (const [u, v, h] of M.outer(a, b, eye)) g.seg(P(u), P(v), { color: C.gold, w: 1.9, dash: h });
+  for (const k of 'pqr') if (s[k] > S) g.seg(P(RAY[k].map(z => z * S)), P(T[k]), { color: C.ink, w: 1.6, dash: '2 5' });
   for (const [a, b] of vis) g.seg(a, b, { color: C.ink, w: 2.8 });
   for (const back of [true, false]) for (const e of r.edges) if (seen(c, e.face) !== back) g.seg(P(e.a), P(e.b), { color: AX[e.face[0]], w: back ? 3.4 : 5.5, dash: back });
   for (const e of r.edges) if (r.par.includes(e.face[0])) { const [a, b] = dirOf(r, e.face[0]).map(P); chev(g, P(e.a), P(e.b), e.face[0] + 1, [b[0] - a[0], b[1] - a[1]], { color: AX[e.face[0]] }); }
   for (const p of r.ps) g.pt(...P(p), { r: 4.5, color: C.ink });
-  for (const k in V) { const [x, y] = P(V[k]), dir = Math.abs(x) < 1.4 ? (y > 0 ? 'n' : 's') : x > 0 ? (y > 0 ? 'ne' : 'se') : (y > 0 ? 'nw' : 'sw'); g.text(x, y, k, { dir, gap: 7, size: .92, color: '#334155' }); }
-  for (const k of 'pqr') { const [x, y] = P(RAY[k].map(z => z * s[k])); g.pt(x, y, { r: 7.5, color: C.accent, label: NAME[k], bold: true, dir: x < -.5 ? 'nw' : x > .5 ? 'ne' : 'w' }); }
+  // 頂点の文字は、そこから出る線（辺と延長線）のすき間の広い所に置く。P・Q・R とは反対の側
+  const dir = (a, b) => { const p = P(a), q = P(b); return [q[0] - p[0], q[1] - p[1]]; }, far = { B: 'p', D: 'q', E: 'r' }, side = s.t < -90 ? -1 : 1;
+  for (const k in V) { const es = M.EDGES.filter(e => e.includes(k)).map(e => V[e[0] === k ? e[1] : e[0]]), ds = es.map(q => dir(V[k], q)), ray = far[k], hor = es.filter(q => q[2] === V[k][2]).map(q => dir(V[k], q)), t = ds.map(d => Math.atan2(d[1], d[0])).sort((a, b) => a - b), in3 = t.every((a, i) => (i < 2 ? t[i + 1] : t[0] + 2 * Math.PI) - a < Math.PI - 1e-6);
+    const n = in3 ? gapDir(ds, [0, V[k][2] ? -6 : 6]) : gapDir(ray ? [...ds, dir(V.A, V[k])] : ds, ray ? (k === 'E' ? [-side, 0] : [0, -1]) : null);
+    mark(g, P(V[k]), n, k, 7, { size: .92, color: '#334155' }); }
+  for (const k of 'pqr') { const p = P(T[k]), u = dir(V.A, RAY[k]); g.pt(...p, { r: 7.5, color: C.accent }); mark(g, p, gapDir([u, [-u[0], -u[1]], ...['p', 'q', 'r'].filter(j => j !== k).map(j => dir(T[k], T[j]))], k === 'r' ? [side, 0] : [k === 'p' ? -.4 : .4, 1]), NAME[k], 12, { color: C.accent, bold: true }); }
 };
 
-const flatView = s => { const r = R3(s), F = M.flat(r.P, r.Q, r.R), p = [r.P, r.Q, r.R].map(F), x = p.map(q => q[0]), y = p.map(q => q[1]); return { x: [Math.min(...x), Math.max(...x)], y: [Math.min(...y), Math.max(...y)], equal: true, pad: [30, 36, 34, 36] }; };
+/** 平面に置き直した図の枠。小さい切り口は小さいままに見せる */
+const flatView = s => { const r = R3(s), F = M.flat(r.P, r.Q, r.R), p = [r.P, r.Q, r.R].map(F), fit = (v, w) => { const a = Math.min(...v), b = Math.max(...v), e = Math.max(0, w - (b - a)) / 2; return [a - e, b + e]; }; return { x: fit(p.map(q => q[0]), 8.6), y: fit(p.map(q => q[1]), 7.4), equal: true, pad: [30, 44, 34, 44] }; };
 const drawFlat = (g, s) => {
-  const r = R3(s), F = M.flat(r.P, r.Q, r.R), T = [r.P, r.Q, r.R].map(F), ps = r.ps.map(F), o = [0, 1].map(i => ps.reduce((t, p) => t + p[i], 0) / r.n);
-  if (r.out) g.poly(T, { color: C.gold, w: 1.7 });
+  const r = R3(s), F = M.flat(r.P, r.Q, r.R), T = [r.P, r.Q, r.R].map(F), ps = r.ps.map(F), o = [0, 1].map(i => ps.reduce((t, p) => t + p[i], 0) / r.n), same = (p, q) => M.len(M.sub(p, q)) < 1e-7;
+  if (r.out) g.poly(T, { color: C.gold, w: 1.9 });
   g.poly(ps, { fill: C.gold, fop: .3, color: 'none' });
   r.edges.forEach(e => { const a = F(e.a), b = F(e.b), k = e.face[0]; g.seg(a, b, { color: AX[k], w: 5.5 }); if (r.par.includes(k)) { const [u, v] = dirOf(r, k).map(F); chev(g, a, b, k + 1, [v[0] - u[0], v[1] - u[1]], { color: AX[k] }); } });
   ps.forEach(p => g.pt(...p, { r: 4.5, color: C.ink }));
-  [['P', T[0], 'e'], ['Q', T[1], 'w'], ['R', T[2], 's']].forEach(([n, p, dir]) => g.pt(...p, { r: 6.5, color: C.accent, label: n, bold: true, dir }));
-  for (const k of r.thru) if (!r.ps.some(p => p === V[k]) || ![r.P, r.Q, r.R].some(p => M.len(M.sub(p, V[k])) < 1e-7)) { const p = F(V[k]); g.text(...p, k, { gap: 8, color: '#334155', dir: Math.abs(p[0] - o[0]) < .5 ? (p[1] > o[1] ? 'n' : 's') : p[0] > o[0] ? 'e' : 'w' }); }
+  [['P', r.P, [1, 0], 'B'], ['Q', r.Q, [-1, 0], 'D'], ['R', r.R, [0, -1], 'E']].forEach(([n, p, d, k]) => { g.pt(...F(p), { r: 6.5, color: C.accent }); mark(g, F(p), d, same(p, V[k]) ? n + '(' + k + ')' : n, 11, { color: C.accent, bold: true }); });
+  for (const k of r.thru) if (![r.P, r.Q, r.R].some(p => same(p, V[k]))) { const p = F(V[k]), d = [p[0] - o[0], p[1] - o[1]], l = Math.hypot(...d); mark(g, p, d.map(v => v / l), k, 9, { color: '#334155' }); }
 };
 const slider = (k, to, on) => ({ key: k, label: `$\\mathrm{A${NAME[k]}}$`, name: 'A' + NAME[k], min: 1, max: 12, step: .5, init: { p: 9, q: 8, r: 4 }[k], marks: [[6, to], 9, 12], when: on });
 const all = v => ({ p: v, q: v, r: v });
@@ -66,7 +77,7 @@ MA.define({
   layout: 'row',
   plots: [
     { ratio: .6, title: '見取り図', view: solidView, draw: drawSolid, handles: s => { const c = cam(s), O = c.at(V.A); return [...'pqr'].map(k => { const e = c.at(RAY[k]), d = [e[0] - O[0], e[1] - O[1]], z = d[0] ** 2 + d[1] ** 2, at = c.at(RAY[k].map(v => v * s[k])); return { x: at[0], y: at[1], name: '点' + NAME[k], move: (x, y, n) => { const v = ((x - O[0]) * d[0] + (y - O[1]) * d[1]) / z; return n.mv === 'all' ? all(v) : { [k]: v, mv: k }; } }; }); } },
-    { ratio: .42, title: '切り口を正面から見た形', view: flatView, draw: drawFlat }
+    { ratio: .42, title: '切り口を平面に置き直した図（実際の形）', view: flatView, draw: drawFlat }
   ],
   thumb: { p: 9, q: 9, r: 9, t: -15 }, thumbPlot: 0,
   readout: s => { const r = R3(s), k = KIND[r.kind], n = NG[r.n] + '角形'; return [

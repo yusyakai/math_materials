@@ -9,10 +9,10 @@ MA.math['m2-tangent'] = (() => {
   const rate = (k, a, h) => Math.abs(h) < 1e-9 ? null : (f(k, a + h) - f(k, a)) / h;
   /** 接線 y=mx+b */
   const tangent = (k, a) => { const m = df(k, a); return { m, b: f(k, a) - m * a }; };
-  /** 虫めがねの枠：A と B が必ず入り、縦横の縮め方は元の図（W×H）と同じ。h=0 では h=0.01 と同じ倍率で A を中央に置く */
+  /** 虫めがねの枠：A と B が必ず入り、縦横の縮め方は元の図（W×H）と同じ。h=0 では h=0.01 と同じ倍率。B の外側を広くとって、文字を置く場所にする */
   const lens = (k, a, h, W, H) => {
-    const e = Math.abs(h) < 1e-9 ? .01 : h, D = f(k, a + e) - f(k, a), r = Math.max(Math.abs(e) / (.62 * W), Math.abs(D) / (.62 * H));
-    const c = h === 0 || Math.abs(h) < 1e-9 ? [a, f(k, a)] : [a + h / 2, f(k, a) + D / 2];
+    const e = Math.abs(h) < 1e-9 ? .01 : h, D = f(k, a + e) - f(k, a), r = Math.max(Math.abs(e) / (.56 * W), Math.abs(D) / (.6 * H)), sx = (e < 0 ? -1 : 1) * .07 * r * W;
+    const c = Math.abs(h) < 1e-9 ? [a, f(k, a)] : [a + h / 2 + sx, f(k, a) + D / 2];
     return { x: [c[0] - r * W / 2, c[0] + r * W / 2], y: [c[1] - r * H / 2, c[1] + r * H / 2], zoom: 1 / r };
   };
   return { F, f, df, diff, rate, tangent, lens };

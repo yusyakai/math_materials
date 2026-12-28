@@ -11,31 +11,34 @@ const eq = v => (Math.abs(v - MA.round(v, 4)) < 1e-9 ? '=' : '\\fallingdotseq ')
 const tan = s => s.t || s.v === 'd';   // 接線を見せているか
 const lens = s => M.lens(s.fn, s.a, s.h, W, T[s.fn].y[1] - T[s.fn].y[0]);
 /** 直線が枠から出る手前の点（文字を置く場所）。side: 1 右、-1 左 */
-const edge = (m, y0, x0, V, side) => {
-  const dx = V.x[1] - V.x[0], dy = V.y[1] - V.y[0]; let x = side > 0 ? V.x[1] - .13 * dx : V.x[0] + .13 * dx; const y = y0 + m * (x - x0), lo = V.y[0] + .09 * dy, hi = V.y[1] - .09 * dy;
-  if (y > hi) x = x0 + (hi - y0) / m; else if (y < lo) x = x0 + (lo - y0) / m; return [x, y0 + m * (x - x0)];
+const edge = (m, y0, x0, V, side, k = .13) => {
+  const dx = V.x[1] - V.x[0], dy = V.y[1] - V.y[0]; let x = side > 0 ? V.x[1] - k * dx : V.x[0] + k * dx; const y = y0 + m * (x - x0), lo = V.y[0] + (k > .13 ? .24 : .09) * dy, hi = V.y[1] - (k > .13 ? .24 : .09) * dy;
+  if (y > hi && y0 < hi) x = x0 + (hi - y0) / m; else if (y < lo && y0 > lo) x = x0 + (lo - y0) / m; return [x, y0 + m * (x - x0)];
 };
-/** 直線の名前を、曲線のない側に置く向き */
-const away = (fn, p, m) => M.f(fn, p[0]) > p[1] ? (m >= 0 ? 'se' : 'sw') : (m >= 0 ? 'nw' : 'ne');
+/** 傾き m の直線から垂直に離して文字を置く。up: 1 線の上側、-1 下側。wide: 文字の幅（字数） */
+const beside = (g, p, m, up, t, o = {}) => { const k = m * g.ky / g.kx, L = Math.hypot(1, k), F = g.fs, w = (o.wide || .8) * F / 2, nx = -up * k / L, ny = -up / L, d = .5 * F + Math.abs(nx) * w + Math.abs(ny) * .45 * F; g.text(p[0], p[1], t, { fixed: true, anchor: 'm', dx: nx * d, dy: ny * d, bold: true, color: o.color }); };
 /** 接線・直線AB・横h縦の三角形・2点。元の図と虫めがねで共通 */
 const lines = (g, s, V, big) => {
-  const { fn, a, h } = s, y = M.f(fn, a), t = M.tangent(fn, a), r = M.rate(fn, a, h), z = r === null, side = h < 0 ? -1 : 1;
+  const { fn, a, h } = s, y = M.f(fn, a), t = M.tangent(fn, a), r = M.rate(fn, a, h), z = r === null, side = h < 0 ? -1 : 1, up = z || r * h >= 0 ? 1 : -1; // up: 三角形と反対の側
+  const far = big || Math.abs(h) >= .3;
   g.fn(x => M.f(fn, x), { w: big ? 7.5 : 4.5, n: 300 });
   if (tan(s)) g.fn(x => t.m * x + t.b, { color: C.min, w: 3 });
   if (!z) {
-    const b = [a + h, M.f(fn, a + h)];
+    const b = [a + h, M.f(fn, a + h)], c = [b[0], y];
     g.fn(x => y + r * (x - a), { color: C.max, w: 3, dash: true });
-    if (big || Math.abs(h) >= .3) {
-      g.seg([a, y], [b[0], y], { color: C.gold, w: 3.4 }).seg([b[0], y], b, { color: C.gold, w: 3.4 });
-      if (big) g.text(a + h / 2, y, 'h', { color: C.gold, bold: true, dir: r * h >= 0 ? 's' : 'n', gap: 7 });
-      if (big) g.text(b[0], (y + b[1]) / 2, 'f(a+h)-f(a)', { color: C.gold, bold: true, dir: h > 0 ? 'e' : 'w', gap: 8 });
+    if (far) g.seg([a, y], c, { color: C.gold, w: 3.4 }).seg(c, b, { color: C.gold, w: 3.4 });
+    if (big) {
+      g.text(a + h / 2, y, 'h', { fixed: true, anchor: 'm', dy: up * .8 * g.fs, color: C.gold, bold: true });
+      const q = tan(s) ? t.m / r : 0, at = q > 0 && q < 1 ? (q > .5 ? q / 2 : (1 + q) / 2) : .5; // 接線が横切る所をさける高さ
+      if (Math.abs(b[1] - y) * g.ky > 3.2 * g.fs) g.text(b[0], y + (b[1] - y) * at, 'f(a+h)-f(a)', { fixed: true, anchor: side > 0 ? 'l' : 'r', dx: side * .5 * g.fs, color: C.gold, bold: true, size: .9 });
     }
-    g.pt(b[0], b[1], { color: C.max, r: 8, label: big || Math.abs(h) >= .2 ? 'B' : undefined, bold: true, dir: h > 0 ? 'se' : 'nw' });
-    if (big || Math.abs(h) >= .12) { const p = edge(r, y, a, V, side); g.text(...p, '直線AB', { color: C.max, bold: true, dir: away(fn, p, r), gap: 9 }); }
+    g.pt(b[0], b[1], { color: C.max, r: 8 }); if (far) beside(g, b, r, up, 'B', { color: C.max });
+    // 直線の名前は、曲線と反対の側・枠の端に置く
+    if (big) { const p = edge(r, y, a, V, side); beside(g, p, r, M.f(fn, p[0]) > p[1] ? -1 : 1, '直線AB', { color: C.max, wide: 3.5 }); }
   }
   const apart = big && !z && Math.abs(r - t.m) * (V.x[1] - V.x[0]) > .16 * (V.y[1] - V.y[0]); // 開いている側に名前を置く
-  const q = edge(t.m, y, a, V, apart ? side : -side); if (tan(s)) g.text(...q, '接線', { color: C.min, bold: true, dir: away(fn, q, t.m), gap: 9 });
-  g.pt(a, y, { color: C.accent, r: 9, label: 'A', bold: true, dir: h > 0 ? 'nw' : 'se' });
+  if (tan(s) && big) { const e = apart ? side : -side, q = edge(t.m, y, a, V, e, apart ? .2 : .13); beside(g, q, t.m, apart ? ((r - t.m) * e > 0 ? -1 : 1) : -up, '接線', { color: C.min, wide: 2 }); }
+  g.pt(a, y, { color: C.accent, r: 9 }); beside(g, [a, y], z ? t.m : r, up, 'A', { color: C.accent });
 };
 const snap = x => MA.clamp(MA.round(Math.round(x * 10) / 10, 1), -1.5, 1.5);
 MA.define({
@@ -56,12 +59,13 @@ MA.define({
   plots: [
     { ratio: R, view: s => ({ x: VX, y: T[s.fn].y }), draw(g, s) {
       const V = { x: VX, y: T[s.fn].y };
-      g.axes({ xticks: false, yticks: false });
+      const foots = [s.a, ...(Math.abs(s.h) >= .6 ? [s.a + s.h] : [])];
+      g.axes({ xticks: false, yticks: false, origin: !foots.some(x => x > -.7 && x < .35) });
       // 問題文の a と a+h を x 軸の上に示す
-      const foot = (x, t, color) => { g.seg([x, 0], [x, M.f(s.fn, x)], { color: C.gray, w: 1.6, dash: true }).pt(x, 0, { r: 4, color, label: t, bold: true, dir: M.f(s.fn, x) < 0 ? 'n' : 's' }); };
-      foot(s.a, 'a', C.accent); if (Math.abs(s.h) >= .5) foot(s.a + s.h, 'a+h', C.max);
+      const foot = (x, t, color) => { g.seg([x, 0], [x, M.f(s.fn, x)], { color: C.gray, w: 1.6, dash: true }).pt(x, 0, { r: 4, color, label: t, bold: true, keep: true, dir: M.f(s.fn, x) < 0 ? 'n' : 's' }); };
+      foot(s.a, 'a', C.accent); if (Math.abs(s.h) >= .6) foot(s.a + s.h, 'a+h', C.max);
       if (s.v === 'zoom') { const l = lens(s); g.rect(l.x[0], l.y[0], l.x[1] - l.x[0], l.y[1] - l.y[0], { color: C.gray, w: 2, fill: C.gold, fop: .1 }); }
-      lines(g, s, V, false);
+      lines(g, s, V, false); // 直線の名前は拡大図にだけ書く（色は結果の欄と同じ）
     },
     handles: s => [
       { x: s.a, y: M.f(s.fn, s.a), name: '点A', move: x => ({ a: snap(x) }) },
@@ -71,19 +75,27 @@ MA.define({
     } },
     { ratio: R, when: s => s.v === 'd', title: '横軸は $a$：<b style="color:#0b7a75">接線の傾き</b>を点で記録', view: s => ({ x: VX, y: T[s.fn].dy }), draw(g, s) {
       const { fn, a, h } = s, m = M.df(fn, a), r = M.rate(fn, a, h), tall = T[fn].dy[1] > 8;
-      g.axes({ x: 'a', y: '', xticks: fn === 'cub' ? [[-1, '-1'], [1, '1']] : false, yticks: false });
+      g.axes({ x: 'a', y: '', xticks: fn === 'cub' ? [[-1, '-1'], [1, '1']] : false, yticks: false, origin: a > .3 || a < -1.3 || Math.min(Math.abs(m), Math.abs(r ?? m)) > 2.9 });
       if (s.d) g.fn(x => M.df(fn, x), { color: C.main, w: 3 });
       MA.range(-1.5, a, .1).forEach(x => g.pt(x, M.df(fn, x), { color: C.min, r: 4 }));
-      if (r !== null) g.seg([a, m], [a, r], { color: C.max, w: 2, dash: true }).pt(a, r, { color: C.max, r: 7, open: true, label: Math.abs(r - m) > (tall ? 1.4 : .9) ? 'ABの傾き' : undefined, dir: r > m ? 'n' : 's' });
-      g.pt(a, m, { color: C.min, r: 9, label: "f '(a)", bold: true, dir: r !== null && r > m ? 's' : 'n' });
+      if (r !== null) g.seg([a, m], [a, r], { color: C.max, w: 2, dash: true }).pt(a, r, { color: C.max, r: 7, open: true });
+      if (r !== null && Math.abs(r - m) > (tall ? 1.4 : .9) && (fn !== 'cub' || Math.abs(r) * g.ky > 1.9 * g.fs)) g.text(a, r, 'ABの傾き', { fixed: true, anchor: 'm', dy: (r > m ? -1.05 : 1.05) * g.fs, color: C.max });
+      // 記録した点は左に並ぶので、文字は右。右上がりなら下、右下がりなら上へよせる
+      const k = (M.df(fn, a + .01) - m) / .01; g.pt(a, m, { color: C.min, r: 9 }).text(a, m, "f '(a)", { fixed: true, anchor: 'l', dx: .8 * g.fs, dy: MA.clamp(k, -1, 1) * .6 * g.fs, color: C.min, bold: true });
       if (s.d) { const x = fn === 'cub' || fn === 'half' ? -1.9 : -2.1; g.text(x, M.df(fn, x), "f '(x)", { color: C.main, bold: true, dir: fn === 'sq' ? 'w' : fn === 'cap' ? 'e' : 'w', gap: 10 }); }
     } }
   ],
+  // h を 0 に近づけたときの傾き。右から（h>0）と左から（h<0）が同じ値に近づくのを、押して確かめる
+  table: (s, on) => {
+    const { fn, a } = s, H = [1, .1, .01], cell = (h, k) => ({ calc: k, label: '傾き', value: `$${num(M.rate(fn, a, h), 4)}$` });
+    return { head: ['$h$', '$h>0$', '$h<0$'], rows: H.map((h, i) => [`$\\pm${h}$`, cell(h, 'p' + i), cell(-h, 'n' + i)]),
+      note: ['p1', 'p2', 'n1', 'n2'].every(on) ? `右からも左からも <b>$f'(${num(a)})=${num(M.df(fn, a), 4)}$</b> に近づく。` : '' };
+  },
   readout: s => {
     const { fn, a, h } = s, r = M.rate(fn, a, h), t = M.tangent(fn, a);
     return [
       ['直線 $\\mathrm{AB}$ の傾き', r === null ? '$\\dfrac{0}{0}$ の形で、決まらない' : `$\\dfrac{f(a+h)-f(a)}{h}${eq(r)}$`, C.max],
-      ["近づく値 $f'(a)$（接線の傾き）", tan(s) ? `$f'(${num(a)})${eq(t.m)}$` : '？（「接線を見せる」で出る）', C.min]
+      ...(tan(s) ? [["接線の傾き $f'(a)$", `$f'(${num(a)})${eq(t.m)}$`, C.min]] : [])
     ];
   },
   points: [

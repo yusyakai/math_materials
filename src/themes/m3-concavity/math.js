@@ -33,5 +33,14 @@ MA.math['m3-concavity'] = (() => {
   };
   /** [x0,x1] を変曲点で区切り、下に凸(1)・上に凸(-1)を付ける。区間の中に f''=0 の点があってもよいよう、左端のすぐ右で決める */
   const pieces = (k, x0, x1) => { const c = [x0, ...F[k].infl, x1]; return c.slice(1).map((b, i) => [c[i], b, at(k, c[i]).right]); };
-  return { F, at, parts, pieces };
+  /** 増減表の列。x:値（区間なら null） mid:代表の x  s1,s2:f',f'' の符号  ext:極大・極小  infl:変曲点か */
+  const cols = k => {
+    const { lo, hi, ext, infl } = F[k], X = [...new Set([...ext.map(e => e[0]), ...infl])].sort((a, b) => a - b), E = [lo, ...X, hi], out = [];
+    const col = (x, mid, from) => { const r = at(k, mid); out.push({ x, mid, from, s1: r.s1, s2: r.s2, ext: x === null ? null : r.ext, infl: x !== null && r.infl }); };
+    for (let i = 0; i < E.length - 1; i++) { col(null, (E[i] + E[i + 1]) / 2, E[i]); if (i < X.length) col(X[i], X[i], X[i]); }
+    return out;
+  };
+  /** 接点 t がいる列の番号 */
+  const colAt = (k, t) => { const c = cols(k), j = c.findIndex(e => e.x !== null && Math.abs(e.x - t) < EPS); if (j >= 0) return j; let n = 0; c.forEach((e, i) => { if (e.x === null && t > e.from - EPS) n = i; }); return n; };
+  return { F, at, parts, pieces, cols, colAt };
 })();

@@ -14,25 +14,33 @@ const signs = (q, x0, x1) => {
 const colS = k => k > 0 ? C.max : C.min;
 const drawF = (g, s) => {
   const q = Q(s), f = x => M.val(q, x), e = M.ext(q), a = isP(s) ? 0 : A(s), split = isP(s) || s.d;
-  g.axes({ xticks: false, yticks: false });
+  // 原点の文字は、解の文字が下に並んで重なるときは消す
+  g.axes({ xticks: false, yticks: false, origin: isP(s) || a < 0 || !M.roots(q, a).some(r => r.x > -.45 && r.x < .2) });
   if (e && split) for (const k of ['max', 'min']) g.vline(e[k].x, { color: C.gray, dash: true, w: 1.6 });
   if (split) signs(q, g.x0, g.x1).forEach(([l, r, k]) => g.fn(f, { from: l, to: r, color: colS(k), w: 5 })); else g.fn(f, { w: 4.5 });
-  if (e) for (const [k, t] of [['max', '極大'], ['min', '極小']]) g.pt(e[k].x, e[k].y, { r: 6, open: true, color: C.ink, label: t, dir: k === 'max' ? (split ? 'ne' : 'n') : !isP(s) && s.f === 'B' ? 'n' : !isP(s) && s.f === 'C' ? 'se' : split ? 'sw' : 's' });
+  // 極大の文字は点の上、極小は点の下。極小が x 軸の上にあるときは、解の文字の1段下
+  if (e) for (const [k, t] of [['max', '極大'], ['min', '極小']]) {
+    const up = k === 'max', onAxis = !isP(s) && Math.abs(e[k].y) < 1e-9, side = split || (onAxis && Math.abs(e[k].x) < 1e-9);
+    g.pt(e[k].x, e[k].y, { r: 6, open: true, color: C.ink }).text(e[k].x, e[k].y, t, { fixed: true, anchor: side ? 'l' : 'm', dx: side ? .4 * g.fs : 0, dy: (up ? -1.05 : onAxis ? 2.25 : 1.05) * g.fs });
+  }
   else g.pt(0, 0, { r: 6, open: true, color: C.ink });
   if (isP(s)) return;
   // 境目の高さ：極大値・極小値だけを y 軸に示す
-  g.secret(() => { for (const k of ['max', 'min']) if (Math.abs(e[k].x) > 1e-9 && Math.abs(e[k].y) > 1e-9) g.seg([0, e[k].y], [e[k].x, e[k].y], { color: C.gray, dash: true, w: 1.8 }).text(0, e[k].y, num(e[k].y), { color: C.ink, bold: true, dir: e[k].x < 0 ? 'e' : 'w' }); });
+  g.secret(() => { for (const k of ['max', 'min']) if (Math.abs(e[k].x) > 1e-9 && Math.abs(e[k].y) > 1e-9) g.seg([0, e[k].y], [e[k].x, e[k].y], { color: C.gray, dash: true, w: 1.8 }).text(0, e[k].y, num(e[k].y), { color: C.ink, bold: true, fixed: true, anchor: e[k].x < 0 ? 'l' : 'r', dx: (e[k].x < 0 ? .5 : -.5) * g.fs }); });
   g.hline(a, { color: C.sub, w: 3.5 });
   // 直線の名前：a<0 では x 軸の目盛の文字を避けて下に置く（下に余地がなければ上）
   const Y = g.Y(a), down = Math.max(Y + g.fs * .8, g.Y(0) + g.fs * 2.3), low = a < 0 && down < g.h - g.pad[2] - g.fs * .5;
   const dy = low ? down - Y : -g.fs * .8;
   g.text(g.x1, a, 'y=a', { color: C.sub, bold: true, fixed: true, anchor: 'r', dx: a < 0 && Y + dy - g.Y(0) < g.fs * 2.8 ? -g.fs * 1.7 : -4, dy });
   const rs = M.roots(q, a);
+  const near = Math.abs(a) * g.ky < 2 * g.fs, low1 = a > 0 || (a === 0 && e.min.y === 0); // near: 曲線が文字の高さを通る
   rs.forEach((r, i) => {
-    const c = colX(r.x), big = r.m > 1;
+    const c = colX(r.x), big = r.m > 1, gap = k => rs[k] ? Math.abs(rs[k].x - r.x) * g.kx : 1e9;
     if (Math.abs(a) > 1e-9) g.seg([r.x, a], [r.x, 0], { color: c, dash: true, w: 2.6 });
-    g.pt(r.x, a, { color: c, r: big ? 10 : 7.5 });
-    g.pt(r.x, 0, { color: c, r: big ? 10 : 7.5, label: NAME[i] + (big ? '（重解）' : ''), bold: true, size: 1.1, dir: a > 0 ? 's' : 'n' });
+    g.pt(r.x, a, { color: c, r: big ? 10 : 7.5 }).pt(r.x, 0, { color: c, r: big ? 10 : 7.5 });
+    // 解の文字：直線と反対の側。曲線が近いときは曲線のない側へ、となりの解が近いときは離れる向きへよせる
+    const slope = Math.sign(M.der(q, r.x)) || 1, dx = big ? 0 : gap(i + 1) < 1.6 * g.fs ? -.45 : gap(i - 1) < 1.6 * g.fs ? .45 : near ? slope * (low1 ? .6 : -.6) : 0;
+    g.text(r.x, 0, NAME[i] + (big ? '（重解）' : ''), { fixed: true, anchor: 'm', dx: dx * g.fs, dy: (low1 ? 1.15 : -1.15) * g.fs, color: c, bold: true, size: 1.1 });
   });
 };
 const drawD = (g, s) => {
@@ -50,7 +58,7 @@ const drawD = (g, s) => {
     if (w > n * 1.2) g.text(c, ym, k > 0 ? '＋' : '−', { fixed: true, dx: -off, color: colS(k), bold: true, size: 1.15 });
     if (wide) { const o = c + px(off), a = px(n * .5), b = py(n * .42) * k; g.arrow([o - a, ym - b], [o + a, ym + b], { color: colS(k), w: 3 }); }
   });
-  if (e) for (const k of ['max', 'min']) g.pt(e[k].x, 0, { r: 7, open: true, color: C.ink, label: isP(s) && s.p > .15 ? (k === 'max' ? '-' : '') + '\\sqrt{p}' : '', dir: k === 'max' ? 'sw' : 'se' });
+  if (e) for (const k of ['max', 'min']) g.pt(e[k].x, 0, { r: 7, open: true, color: C.ink, label: isP(s) && s.p > .15 ? (k === 'max' ? '-' : '') + '\\sqrt{p}' : '', keep: true, dir: k === 'max' ? 'sw' : 'se' });
   else if (Math.abs(q.P) < 1e-9) g.pt(0, 0, { r: 7, open: true, color: C.ink });
 };
 MA.define({

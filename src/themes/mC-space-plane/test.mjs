@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('mC-space-plane');
+const { m, t: T0, MA } = load('mC-space-plane');
 const near = (a, b, msg, e = 1e-7) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0), len = a => Math.sqrt(dot(a, a));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -25,6 +25,13 @@ test('真横から見た図：長さを変えない射影で、見取り図の�
   for (const a of c) for (const b of c) { const x = p(a), y = p(b), v = m.side(a), z = m.side(b); near(Math.hypot(x[0] - y[0], x[1] - y[1]), Math.hypot(v[0] - z[0], v[1] - z[1]), '図の上の距離'); near(v[1], pl.d(a), '高さ'); }
 });
 test('平面で分けた線分は、それぞれ片側だけにある', () => { for (const a of m.BOX) for (const b of m.BOX) { const p = m.split(a, b); for (const [x, y, d] of p) for (const w of [.01, .5, .99]) { const h = pl.d(x.map((v, i) => v + (y[i] - v) * w)); assert.ok(h * d >= -1e-7); } near(len(sub(p[0][0], a)) + len(sub(p[p.length - 1][1], b)), 0, '両端'); } });
+test('「平面の上だけ」：全目盛りで u が範囲に収まり、P は外積で作った平面の上。表の和はいつも 1', () => { const seen = new Set(); for (const s of vals) for (const t of vals) { const z = MA.fix(T0, { ...MA.initState(T0), mv: 'h', s, t }), w = `${s},${t}`; near(z.s, s, 's はそのまま ' + w); assert.ok([z.t, z.u].every(v => v >= m.LO - 1e-9 && v <= m.HI + 1e-9), w); near(pl.d(comb([z.s, z.t, z.u], T)), 0, w);
+  const d = T0.table(z, () => true); assert.equal(d.rows[0][3].value, '$1$', w); near(d.rows[0].slice(0, 3).reduce((a, x) => a + +x.replace(/\$/g, ''), 0), 1, '表の値の和 ' + w); assert.match(d.note, /平面 .* 上：和は \$1\$$/); seen.add(m.solve(z.s, z.t, z.u).tri); } assert.deepEqual([...seen].sort(), [0, 1, 2]); });
+test('Q の式：書いてある係数を読み取ると、直線と平面の交点になる（1 や 0 の係数は書かない）', () => each((s, t, u, r, w) => { if (r.line !== 'cross' || r.pos === 1) return; const x = T0.readout({ s, t, u, q: true })[1][1]; assert.doesNotMatch(x, /(^|[^}\d])[10]\\overrightarrow/, x);
+  const cs = ['A', 'B', 'C'].map(n => { const h = x.split('=')[1].match(new RegExp(`([+-]?)(\\\\frac\\{(\\d+)\\}\\{(\\d+)\\}|[\\d.]+)?\\\\overrightarrow\\{\\\\mathrm\\{O${n}\\}\\}`)); return h ? (h[1] === '-' ? -1 : 1) * (h[3] ? h[3] / h[4] : h[2] ? +h[2] : 1) : 0; });
+  const P = comb([s, t, u], T), k = pl.c / dot(pl.n, P); comb(cs, T).forEach((v, i) => near(v, P[i] * k, `${w} ${x}`, .05)); }));
+test('表の結論：平面のどちら側か（距離の符号）と和の大小の文が、全目盛りで合う。押す前は出さない', () => each((s, t, u, r, w) => { const h = pl.d(comb([s, t, u], T)), n = T0.table({ s, t, u }, () => true).note, k = +T0.table({ s, t, u }, () => true).rows[0][3].value.replace(/\$/g, ''); assert.equal(T0.table({ s, t, u }, () => false).note, '');
+  if (Math.abs(h) < 1e-9) { assert.match(n, /上：和は/); assert.equal(k, 1); } else if (h < 0) { assert.match(n, /のある側：.*小さい/); assert.ok(k < 1, w); } else { assert.match(n, /のない側：.*大きい/); assert.ok(k > 1, w); } }));
 const X = [[3, 1, 0], [-1, 2, 1], [1, 0, 4]], det = (a, b, c) => dot(a, cross(b, c)); // 一般の四面体で確かめる
 /** 直線 a+k(b-a) と平面の交点の k */
 const hit = (p, a, b) => -p.d(a) / (p.d(b) - p.d(a));

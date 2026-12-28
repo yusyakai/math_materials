@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m1-root-location');
+const { m, t, MA } = load('m1-root-location');
 /** 別の方法：解の公式も判別式も使わず、細かい刻みで符号が変わる所を探し、二分法でつめる */
 const scan = (f, lo = -30.00317, hi = 30, n = 12000) => {
   const out = [], h = (hi - lo) / n; let y = f(lo);
@@ -37,3 +37,13 @@ test('練習2 正と負 -3<m<3', () => drill((x, a) => x * x + (a - 1) * x + a *
 test('練習3 ともに2より大 3<m<10/3', () => drill((x, a) => x * x - 2 * a * x + a + 6, r => r[0] > 2, [[3, 10 / 3]]));
 test('練習4 0と1の間、1と4の間 3<m<9/2', () => drill((x, a) => x * x - a * x + 2, r => r[0] > 0 && r[0] < 1 && r[1] > 1 && r[1] < 4, [[3, 4.5]]));
 test('練習5 ともに0と3の間 1<m<11/7', () => drill((x, a) => x * x - 2 * a * x + 2 - a, r => r[0] > 0 && r[1] < 3, [[1, 11 / 7]]));
+test('表：〇✕と、ボタンに出る m の範囲・共通部分の文字が、探索した解の配置と一致する', () => {
+  /** 画面の不等式を読みとって、m が入るかを調べる */
+  const read = (h, v) => h.replace(/.*<b>|<\/b>|\$/g, '').split(',\\ ').some(p => p.includes('<') && p.split('<').map(w => w === 'm' ? v : +w).every((x, i, a) => !i || a[i - 1] < x - 1e-9) || (p.includes('>') && v > +p.split('>')[1] + 1e-9));
+  for (const g of Object.keys(wish)) for (const a of ms) {
+    const s = scan(x => x * x - 2 * a * x + a + 2), T1 = t.table({ goal: g, m: a }, () => true), k = m.solve(g, a).k, f = k * k - 2 * a * k + a + 2, side = m.solve(g, a).side;
+    const real = side ? [s.length === 2, side * (a - k) > 1e-9, f > 1e-9] : [f < -1e-9];
+    T1.rows.forEach((r, i) => { assert.equal(r[1].includes('〇'), real[i], `〇✕ ${g} m=${a}`); assert.equal(read(r[2].value, a), real[i], `範囲 ${g} m=${a} ${r[2].value}`); });
+    assert.equal(read(T1.note, a), s.length === 2 && wish[g](s), `共通部分 ${g} m=${a} ${T1.note}`); assert.equal(t.table({ goal: g, m: a }, () => false).note, '');
+  }
+});

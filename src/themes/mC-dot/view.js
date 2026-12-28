@@ -1,77 +1,76 @@
 (() => {
 const { C, num } = MA, M = MA.math['mC-dot'], A = '\\vec{a}', B = '\\vec{b}', DOT = `${A}\\cdot${B}`, DEG = '^\\circ';
-const D = s => s.dir || 'flat', S = s => s.mode === 'polar' ? M.polar(D(s), s.k, s.r, s.th) : M.at(D(s), s.k, s.p, s.t);
-const par = v => MA.round(v, 2) < 0 ? `(${num(v)})` : num(v);
-const eq = (...v) => v.every(x => Math.abs(x - MA.round(x, 2)) < 1e-9) ? '=' : '\\fallingdotseq ';
-const half = v => Math.round(v * 2) / 2;
+const D = s => s.dir || 'flat', S = s => s.mode === 'polar' ? M.polar(D(s), s.k, s.r, s.th) : M.at(D(s), 5, s.p, s.t); // 垂線の上では |a|=5
+const half = v => Math.round(v * 2) / 2, perp = s => s.mode === 'perp';
+/** 2けたで止まる値はそのまま、止まらない値は 12.85… と書く */
+const dec = v => { const z = MA.round(v, 2); return Math.abs(v - z) < 1e-9 ? num(z) : `${(Math.trunc(v * 100) / 100).toFixed(2)}\\cdots`; };
 const COL = [C.max, C.gray, C.min, C.gray];
+const draw = (g, s) => {
+  const q = S(s), { a, b, H, p, t, k } = q, O = [0, 0], c = COL[q.kind], on = perp(s), sg = p < 0 ? -1 : 1, up = t < 0 ? -1 : 1, flat = Math.abs(p) < 1e-9, { fs, u: z } = g, f = fs / 18;
+  // 点 v から (i, j) px（18pxの文字のとき）ずらした所に固定して置く
+  const lab = (v, i, j, w, o) => g.text(v[0], v[1], w, { fixed: true, bold: true, dx: i * f, dy: -j * f, ...o });
+  g.line(O, [1, 0], { color: C.gray, w: 1.6, dash: true });
+  if (on) { g.line(H, [p, 1], { color: C.accent, w: 2.5 }); lab([p, g.y1], -sg * 15, -12, 'ℓ', { color: C.accent, size: 1.2 }); }
+  if (!flat) g.seg(O, H, { color: c, w: 18, op: .42 });
+  if (Math.abs(t) > 1e-9) {
+    g.seg(b, H, { color: on ? C.accent : C.gray, w: 2.2, dash: !on });
+    const m = Math.min(22, .55 * Math.abs(t) * g.kx / z, .55 * Math.abs(p) * g.kx / z); if (m > 7) g.angle(H, O, b, { right: true, r: m, color: C.gray });
+  }
+  g.arrow(O, a, { color: C.main, w: 5, head: 4 }); if (!q.zero) g.arrow(O, b, { color: C.sub, w: 4.5, head: 4.4 });
+  // 角 θ。細い角では、文字を b の外側に出す
+  if (!q.zero && q.th > 0) {
+    const w = q.th * Math.PI / 180, thin = q.th < 28, R = Math.min(thin ? 52 : 34, .7 * q.r * g.kx / z);
+    if (flat) g.angle(O, a, b, { right: true, r: 30 }); else g.arc(O, R * z / g.kx, 0, up * w, { color: C.accent, w: 2.6 });
+    const m = thin ? w : w / 2, e = thin ? 16 : 0, r = R * z / f + (thin ? 0 : flat ? 20 : 15);
+    lab(O, r * Math.cos(m) - e * Math.sin(m), up * (r * Math.sin(m) + e * Math.cos(m)), 'θ', { color: C.accent, bold: false });
+  }
+  // 名前。b が上にあるあいだ、O・H・a は直線の下
+  const near = Math.max(0, Math.min(1, 1.7 - Math.abs(p - k) * g.kx / f / 26)), hx = Math.max(0, 21 - Math.abs(p) * g.kx / f);
+  lab(a, 4, on ? -24 : -23 - 24 * near, '\\vec{a}', { color: C.main, size: 1.15 });
+  if (q.zero) lab(O, 34, 20, '\\vec{b}=\\vec{0}', { color: C.sub });
+  else if (on) lab(b, sg * 21, up * 14, '\\vec{b}', { color: C.sub, size: 1.15 });
+  else { const m = (40 + q.th * 100 / 180) * Math.PI / 180; lab(b, 25 * Math.cos(m), 25 * Math.sin(m), '\\vec{b}', { color: C.sub, size: 1.15 }); }
+  if (!flat) { g.pt(...H, { color: c, r: 7 }); lab(H, sg * (on ? 15 : hx), -21 * (on ? up : 1), 'H', { color: c }); }
+  g.pt(...O, { r: 5 }); lab(O, on ? flat ? -32 : -sg * 13 : 0, -21 * (on ? up : 1), flat ? 'O=H' : 'O', {});
+};
+const handles = s => { const q = S(s), B = { x: q.b[0], y: q.b[1], name: 'bの終点', move: (x, y, s) => { const [p, t] = M.coord(D(s), x, y); return perp(s) ? { t } : t < 0 ? { r: Math.abs(p), th: p < 0 ? 180 : 0 } : { r: Math.hypot(p, t), th: Math.hypot(p, t) < .25 ? s.th : Math.atan2(t, p) * 180 / Math.PI }; } };
+  return perp(s) ? [B] : [{ x: q.a[0], y: q.a[1], name: 'aの終点', move: (x, y, s) => ({ k: M.coord(D(s), x, y)[0] }) }, B]; };
 MA.define({
   id: 'mC-dot', subject: 'C', unit: '平面上のベクトル',
   title: '内積と正射影',
-  lead: `$${B}$ の終点を動かして、直線に落とした影 $\\mathrm{OH}$ と<b>長方形</b>がどう変わるかを見よう。`,
-  problem: s => s.mode === 'polar' ? `始点が $\\mathrm{O}$ で $\\vec{0}$ でない $${A},\\ ${B}$ のなす角を $\\theta$ とする。$${B}$ の終点から $${A}$ をふくむ直線に垂線を下ろし、足を $\\mathrm{H}$ とする。$${DOT}$ を $|${A}|$ と $\\mathrm{OH}$ の長さで表せ。`
-    : `$${A}\\neq\\vec{0}$ とし、$${A}$ に垂直な直線を $\\ell$ とする。$${A}$ と $${B}$ の始点は $\\mathrm{O}$ で、$${B}$ の終点が $\\ell$ の上を動くとき、$${DOT}$ はどう変わるか。`,
-  vary: s => s.mode === 'polar' ? `$\\theta$（なす角）を $0${DEG}$ から $180${DEG}$ まで、$|${B}|$ と $|${A}|$` : `$t$（$${B}$ の終点の位置）を $-4$ から $4$ まで、$p$（$\\ell$ の位置）と $|${A}|$`,
+  lead: `$${B}$ の終点を動かして、直線に落とした影 $\\mathrm{OH}$ と内積の関係を見よう。`,
+  problem: s => !perp(s) ? `始点が $\\mathrm{O}$ で $\\vec{0}$ でない $${A},\\ ${B}$ のなす角を $\\theta$、$${B}$ の終点から $${A}$ をふくむ直線に下ろした垂線の足を $\\mathrm{H}$ とする。$${DOT}$ を $|${A}|$ と $\\mathrm{OH}$ の長さで表せ。`
+    : `$|${A}|=5$ とし、$${A}$ に垂直な直線を $\\ell$ とする。$${A}$ と $${B}$ の始点は $\\mathrm{O}$ で、$${B}$ の終点が $\\ell$ の上を動くとき、$${DOT}$ はどう変わるか。`,
+  vary: s => !perp(s) ? `$\\theta$（なす角）を $0${DEG}$ から $180${DEG}$ まで、$|${B}|$ と $|${A}|$` : `$t$（$${B}$ の終点の、$\\ell$ の上での位置）を $-4$ から $4$ まで、$p$（$\\ell$ の位置）`,
   params: [
     { key: 'mode', type: 'choice', pick: true, label: `$${B}$ の動き`, init: 'polar', options: [['polar', '角と大きさ'], ['perp', '垂線の上']],
       onset: (v, s) => { const q = S(s); return v === s.mode ? {} : v === 'perp' ? { p: half(q.p), t: half(q.t) } : { r: half(q.r), th: q.zero ? s.th : 5 * Math.round(q.th / 5) }; } },
-    { key: 'th', label: '$\\theta$', name: 'θ', min: 0, max: 180, step: 5, init: 60, marks: [0, 90, 180], show: v => v + DEG, when: s => s.mode === 'polar' },
-    { key: 'r', label: `$|${B}|$`, name: 'bの大きさ', min: .5, max: 5, step: .5, init: 4, when: s => s.mode === 'polar' },
-    { key: 't', label: '$t$', name: 't', min: -4, max: 4, step: .5, init: 3.5, marks: [0], when: s => s.mode === 'perp' },
-    { key: 'p', label: '$p$', name: 'p', min: -4, max: 4, step: .5, init: 2, marks: [0], when: s => s.mode === 'perp' },
-    { key: 'k', label: `$|${A}|$`, name: 'aの大きさ', min: 1, max: 5, step: .5, init: 5 }
+    { key: 'th', label: '$\\theta$', name: 'θ', min: 0, max: 180, step: 5, init: 60, marks: [0, 60, 90, 120, 180], show: v => v + DEG, when: s => !perp(s) },
+    { key: 'r', label: `$|${B}|$`, name: 'bの大きさ', min: 2, max: 5, step: .5, init: 4, when: s => !perp(s) },
+    { key: 'k', label: `$|${A}|$`, name: 'aの大きさ', min: 2, max: 5, step: .5, init: 5, when: s => !perp(s) },
+    { key: 't', label: '$t$', name: 't', min: -4, max: 4, step: .5, init: 3.5, marks: [0], when: perp },
+    { key: 'p', label: '$p$', name: 'p', min: -3, max: 3, step: .5, init: 2, marks: [0], when: perp }
   ],
-  plots: [{ ratio: .9, view: { x: [-5.8, 6.2], y: [-5.8, 5.9], equal: true, pad: [8, 10, 8, 10] }, draw(g, s) {
-    const q = S(s), { u, n, a, b, H, p, t, k, r, rect } = q, O = [0, 0], c = COL[q.kind], sg = p < 0 ? -1 : 1, flat = Math.abs(p) < 1e-9;
-    const P = (x, y) => [x * u[0] + y * n[0], x * u[1] + y * n[1]];
-    // 点 v から、a の向きに i px・垂直な向きに j px ずらして文字を置く
-    const lab = (v, i, j, w, o) => { const d = P(i, j), z = g.fs / 18; g.text(v[0], v[1], w, { fixed: true, dx: d[0] * z, dy: -d[1] * z, ...o }); };
-    g.line(O, u, { color: C.gray, w: 1.6, dash: true });
-    if (s.mode === 'perp') g.line(H, P(p, 1), { color: C.accent, w: 2.5 }).text(...P(p, t > 0 ? -5.2 : 5.2), 'ℓ', { color: C.accent, bold: true, dir: 'e', size: 1.2 });
-    // 長方形（横が影、縦が |a|）
-    if (flat) g.seg(O, P(0, -k), { color: C.gray, w: 4 });
-    else {
-      g.poly(rect, { fill: c, fop: .22, color: c, w: 2.5 });
-      if (Math.abs(p) > .9 && k > 1.6) g.text(...P(p / 2, -k / 2), sg > 0 ? '+' : '-', { fixed: true, color: c, size: 2.2, bold: true });
-    }
-    const dn = -Math.max(k * (t < 0 && !flat ? .75 : .5), (t < 0 && !flat ? 60 : 42) * g.fs / 18 / g.kx); lab(P(t < 0 ? 0 : p, dn), (flat ? (k < 2 ? -1 : 1) : sg) * (t < 0 && !flat ? -24 : 24), 0, '|\\vec{a}|', { color: C.main });
-    if (flat) lab(P(0, -k), ...(k < 2 ? [34, -34] : [0, -20]), '面積 0', { color: C.gray, bold: true });
-    // 影 OH と垂線
-    if (!flat) g.seg(O, H, { color: c, w: 13 });
-    if (Math.abs(t) > 1e-9) { g.seg(b, H, { color: s.mode === 'perp' ? C.accent : C.gray, w: 2.2, dash: s.mode !== 'perp' }); if (!flat) g.angle(H, O, b, { right: true, r: 22, color: C.gray }); }
-    const da = () => g.arrow(O, a, { color: C.main, w: 6, head: 3.6 }), db = () => { if (!q.zero) g.arrow(O, b, { color: C.sub, w: 4.5, head: 4.4 }); };
-    da(); db();
-    if (!q.zero && q.th > 0) {
-      const w = q.th * Math.PI / 180, R = q.th < 30 ? 58 : 34, m = (t < 0 ? -1 : 1) * w / 2, e = R + (q.th < 30 ? 22 : 16);
-      if (flat) g.angle(O, a, b, { right: true, r: 34 }); else { const o = Math.atan2(u[1], u[0]); g.arc(O, R * g.u / g.kx, o, o + 2 * m, { color: C.accent, w: 2.6 }); }
-      lab(O, e * Math.cos(m), e * Math.sin(m), 'θ', { color: C.accent });
-    }
-    const together = Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.1;
-    lab(a, ...(together || t < 0 || q.th < 32 && p < k ? [34, 0] : q.th < 32 ? [-4, -26] : k < 1.6 && p > k ? [4, -26] : k < 2.2 && p > k ? [16, 34] : k < 2.2 ? [30, 8] : [14, 30]), '\\vec{a}', { color: C.main, bold: true, size: 1.2 });
-    if (q.zero) lab(O, 0, 34, '\\vec{b}=\\vec{0}', { color: C.sub, bold: true });
-    else lab(b, 30 * p / r, 30 * (Math.abs(t) < 1e-9 ? 1 : t / r), '\\vec{b}', { color: C.sub, bold: true, size: 1.2 });
-    if (!flat) g.pt(...H, { color: c, r: 7 }), lab(H, sg * (t < 0 ? 8 : 14), t < 0 ? 22 : -17, 'H', { color: c, bold: true });
-    const z = g.fs / 18, [ox, oy] = t < 0 ? [flat ? -32 : -14, -14] : flat ? [38, 13] : sg > 0 ? [-10, 18] : [20, 13];
-    g.pt(...O, { r: 5 }).text(0, 0, flat ? 'O=H' : 'O', { fixed: true, dx: ox * z, dy: oy * z });
-  }, handles: s => { const q = S(s); return [
-    { x: q.a[0], y: q.a[1], name: 'aの終点', move: (x, y, s) => ({ k: M.coord(D(s), x, y)[0] }) },
-    { x: q.b[0], y: q.b[1], name: 'bの終点', move: (x, y, s) => { const [p, t] = M.coord(D(s), x, y); return s.mode === 'perp' ? { t } : t < 0 ? { r: Math.abs(p), th: p < 0 ? 180 : 0 } : { r: Math.hypot(p, t), th: Math.hypot(p, t) < .25 ? s.th : Math.atan2(t, p) * 180 / Math.PI }; } }
-  ]; } }],
-  readout: s => { const q = S(s), { k, p } = q, c = COL[q.kind], sg = p < -1e-9 ? '-' : ''; return [
-    ...(s.mode === 'perp' ? [['なす角 $\\theta$', q.zero ? `決まらない（$${B}=\\vec{0}$）` : `$${num(q.th, 1)}${DEG}$`, C.accent]] : []),
-    ['$\\mathrm{OH}$ の長さ', `$${num(Math.abs(p))}$`, c],
-    [`$${DOT}$`, `$${sg}${num(k)}\\times ${num(Math.abs(p))}${eq(p, q.dot)}${num(q.dot)}$`, c]
-  ]; },
-  cases: s => { const k = S(s).kind; return [
-    { when: `$0${DEG}\\leqq\\theta<90${DEG}$`, then: `$${DOT}=|${A}|\\times\\mathrm{OH}$`, on: k === 0 },
-    { when: `$\\theta=90${DEG}$`, then: `$${DOT}=0$（垂直）`, on: k === 1 },
-    { when: `$90${DEG}<\\theta\\leqq 180${DEG}$`, then: `$${DOT}=-|${A}|\\times\\mathrm{OH}$`, on: k === 2 },
-    ...(s.mode === 'perp' ? [{ when: `$${B}=\\vec{0}$`, then: `$${DOT}=0$ と定める`, on: k === 3 }] : [])
-  ]; },
+  plots: [
+    { ratio: .66, when: s => !perp(s), view: { x: [-5.6, 5.9], y: [-1.3, 5.7], equal: true, pad: [8, 10, 8, 10] }, draw, handles },
+    { ratio: .86, when: perp, view: { x: [-4.4, 6], y: [-4.6, 5], equal: true, pad: [6, 10, 6, 10] }, draw, handles }
+  ],
+  table: (s, on) => {
+    const q = S(s), OH = '\\mathrm{OH}', v = `$${dec(q.dot)}$`, c = x => `\\textcolor{${COL[q.kind]}}{${x}}`;
+    if (!perp(s)) return { rows: [
+      ['定義の式', { calc: 'def', label: `$|${A}||${B}|\\cos\\theta$`, value: v }],
+      [`$${c(OH)}=${dec(Math.abs(q.p))}$`, { calc: 'oh', label: `$|${A}|\\times ${c(OH)}$`, value: `$${dec(Math.abs(q.dot))}$` }]],
+      note: !(on('def') && on('oh')) ? '' : q.kind === 0 ? `同じ値。$${DOT}=|${A}|\\times\\mathrm{OH}$` : q.kind === 1 ? `どちらも $0$。$${A}\\perp ${B}$ のとき $${DOT}=0$` : `符号だけが逆。$${DOT}=-|${A}|\\times\\mathrm{OH}$` };
+    const VH = '\\overrightarrow{\\mathrm{OH}}', zero = '決まらない';
+    return { head: ['', '大きさ', `$${A}$ との角`, ''], rows: [
+      [`$\\textcolor{${C.sub}}{${B}}$`, `$${dec(q.r)}$`, q.zero ? zero : `$${dec(q.th)}${DEG}$`, { calc: 'b', label: `$${DOT}$`, value: v }],
+      [`$${c(VH)}$`, `$${dec(Math.abs(q.p))}$`, q.p ? `$${q.p > 0 ? 0 : 180}${DEG}$` : zero, { calc: 'h', label: `$${A}\\cdot ${VH}$`, value: v }]],
+      note: !(on('b') && on('h')) ? '' : `どちらも $${dec(q.dot)}$。$${B}$ の終点が $\\ell$ のどこにあっても同じ。` };
+  },
   points: [
-    `$${DOT}=|${A}||${B}|\\cos\\theta$。$|${B}|\\cos\\theta$ は、$${A}$ の向きを正として測った $\\mathrm{OH}$`,
-    `符号は $\\theta$ で決まる：$90${DEG}$ より小さいと正、$90${DEG}$ で $0$、大きいと負`,
-    `成分では $${DOT}=a_1b_1+a_2b_2$`,
+    `定義：$${DOT}=|${A}||${B}|\\cos\\theta$。成分では $${DOT}=a_1b_1+a_2b_2$`,
+    `$0${DEG}\\leqq\\theta<90${DEG}$ なら $${DOT}=|${A}|\\times\\mathrm{OH}$`,
+    `$90${DEG}<\\theta\\leqq180${DEG}$ なら $${DOT}=-|${A}|\\times\\mathrm{OH}$。$\\theta=90${DEG}$ なら $0$`,
     `正射影のベクトル：$\\overrightarrow{\\mathrm{OH}}=\\dfrac{${DOT}}{|${A}|^2}\\,${A}$`
   ],
   exercises: [

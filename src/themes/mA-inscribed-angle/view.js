@@ -16,12 +16,24 @@ function wedge(g, V, mid, a, col, o = {}) {
 const bis = (u, v) => Math.atan2(u[1] + v[1], u[0] + v[0]), dir = (a, b) => { const d = M.sub(b, a), L = Math.hypot(...d); return [d[0] / L, d[1] / L]; };
 /** 円の外側に点の名前を置く */
 const name = (g, t, th, col, r = M.R) => { const e = g.fs * (1.15 + (t.length > 1 ? 1.1 * Math.abs(Math.cos(th * RAD)) : 0)) / g.kx; g.text((r + e) * Math.cos(th * RAD), (r + e) * Math.sin(th * RAD), t, { fixed: true, anchor: 'm', color: col, bold: true, size: 1.1 }); };
+/** 候補の場所を決まった順に見て、線（segs。点は同じ点を2つ）にもほかの文字にも当たらない最初の場所に文字を置く。全部だめなら、いちばん当たりの少ない場所 */
+function free(g, t, spots, segs, o = {}) {
+  const f = g.fs * (o.size || 1), hw = (o.wide || .72) * f / 2 + 3 * g.u, hh = f * .42 + 3 * g.u; let best = null;
+  for (const [x, y] of spots) { let c = 0; const px = g.X(x), py = g.Y(y);
+    for (const [p, q] of segs) { const a = [g.X(p[0]), g.Y(p[1])], b = [g.X(q[0]), g.Y(q[1])], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3) + 1; for (let i = 0; i <= n; i++) if (Math.abs(a[0] + (b[0] - a[0]) * i / n - px) < hw && Math.abs(a[1] + (b[1] - a[1]) * i / n - py) < hh) c++; }
+    for (const l of g.fixedLab || []) if (Math.abs(l.px - px) < hw + f * .4 && Math.abs(l.py - py) < hh + f * .45) c += 40;
+    if (px < hw || px > g.w - hw || py < hh || py > g.h - hh) c += 40;
+    if (!best || c < best.c) best = { c, x, y }; if (!c) break; }
+  g.text(best.x, best.y, t, { fixed: true, anchor: 'm', bold: true, ...o }); return best;
+}
+/** 点Vから、向き（度）ds の順に距離 px だけ離れた場所 */
+const around = (g, V, px, ds) => ds.map(d => [V[0] + px / g.kx * Math.cos(d * Math.PI / 180), V[1] + px / g.kx * Math.sin(d * Math.PI / 180)]);
 const ring = (g, r, center) => { g.circle([0, 0], M.R, { color: '#64748b', w: 2.6 }).arc([0, 0], M.R, r.tA * RAD, r.tB * RAD, { color: C.gold, w: 7 });
-  if (center) g.seg([0, 0], r.A, { color: CC, w: 2.4 }).seg([0, 0], r.B, { color: CC, w: 2.4 }); if (center) wedge(g, [0, 0], -Math.PI / 2, r.c, CC, { r: 25, fop: .16, noRight: true, label: 'θ' }); };
+  if (center) g.seg([0, 0], r.A, { color: CC, w: 2.4 }).seg([0, 0], r.B, { color: CC, w: 2.4 }); if (center) wedge(g, [0, 0], -Math.PI / 2, r.c, CC, { r: 25, fop: .16, noRight: true }); };
 
 function drawOn(g, s) {
   const r = S(s), { A, B, P, Q, w } = r;
-  if (s.h && (w === 'up' || w === 'arc')) { g.poly([[0, 0], P, A], { fill: C.sub, fop: .13, color: 'none' }).poly([[0, 0], P, B], { fill: CB, fop: .13, color: 'none' }); g.seg(P, [-P[0], -P[1]], { color: C.sub, w: 2.6, dash: true }).pt(-P[0], -P[1], { r: 4.5, color: C.sub }); if (w === 'up' && Math.min(...[A, B].map(X => Math.hypot(X[0] + P[0], X[1] + P[1]))) * g.kx > g.fs * 2) name(g, 'D', r.tP + 180, C.sub); }
+  const po = s.h && w === 'up'; if (po) { g.poly([[0, 0], P, A], { fill: C.sub, fop: .13, color: 'none' }).poly([[0, 0], P, B], { fill: CB, fop: .13, color: 'none' }); g.seg(P, [-P[0], -P[1]], { color: C.sub, w: 2.6, dash: true }).pt(-P[0], -P[1], { r: 4.5, color: C.sub }); if (Math.min(...[A, B].map(X => Math.hypot(X[0] + P[0], X[1] + P[1]))) * g.kx > g.fs * 2) name(g, 'D', r.tP + 180, C.sub); }
   ring(g, r, true);
   if (w === 'arc') { g.seg(Q, A, { color: C.sub, w: 2.4 }).seg(Q, B, { color: C.sub, w: 2.4 }); wedge(g, Q, -Math.PI / 2, r.half, CA, { r: 30, label: HALF, secret: true }); }
   const T = [P[0] + r.u[0], P[1] + r.u[1]], V = [P[0] + r.v[0], P[1] + r.v[1]];
@@ -29,26 +41,32 @@ function drawOn(g, s) {
   const la = w === 'A' || (w !== 'B' && !(r.nearB)), lt = (p, q, hot) => g.line(p, q, { color: hot ? CA : C.gray, w: hot ? 3 : 1.4, dash: !hot });
   if (w === 'A' || w === 'B') { lt(P, w === 'A' ? T : V, true); g.seg(A, B, { color: C.ink, w: 4.5 }); g.angle(P, [0, 0], w === 'A' ? T : V, { right: true, color: CC, r: 20, w: 1.8 });
     const d = w === 'A' ? r.u : r.v; g.text(P[0] - d[0] * 1.5, P[1] - d[1] * 1.5, '接線', { color: CA, bold: true, dir: w === 'A' ? 'nw' : 'ne', gap: 6 * g.u }); }
-  else { la ? lt(P, A, true) : lt(P, B, true); g.seg(P, A, { color: C.ink, w: 4.5 }).seg(P, B, { color: C.ink, w: 4.5 }); }
+  else { if (w === 'arc' || Math.min(Math.abs(r.p), Math.abs(((r.p + r.c) % 360 + 540) % 360 - 180)) <= 45) la ? lt(P, A, true) : lt(P, B, true); g.seg(P, A, { color: C.ink, w: 4.5 }).seg(P, B, { color: C.ink, w: 4.5 }); }
   if (w === 'arc') { wedge(g, P, bis(dir(P, A), dir(P, B)), r.apb, CB, { r: 24 }); }
-  wedge(g, P, bis(r.u, r.v), r.half, CA, { r: 40, label: HALF, secret: true });
+  wedge(g, P, bis(r.u, r.v), r.half, CA, { r: 40, label: w === 'arc' ? '' : HALF, secret: true }); // 弧の上では、同じ色の∠AQBにだけ文字
   // 名前：近いときは円周にそってずらす
   const p = r.p, back = ((p + r.c) % 360 + 540) % 360 - 180, G = 15; let tn = r.tP; if (Math.abs(p) < G) tn = r.tA - Math.sign(p) * G; else if (Math.abs(back) < G) tn = r.tB - Math.sign(back) * G;
   if (w === 'A') name(g, 'P=A', r.tA, CA); else name(g, 'A', r.tA, C.ink); if (w === 'B') name(g, 'P=B', r.tB, CA); else name(g, 'B', r.tB, C.ink);
   if (w === 'arc') { name(g, 'Q', 90, C.sub); g.pt(...Q, { r: 5, color: C.sub }); }
-  g.pt(...A, { r: 5.5 }).pt(...B, { r: 5.5 }).pt(0, 0, { r: 5, color: CC }).text(0, 0, 'O', { color: CC, bold: true, dir: 'n', gap: 8 * g.u }).pt(...P, { r: 9.5, color: CA });
+  g.pt(...A, { r: 5.5 }).pt(...B, { r: 5.5 }).pt(0, 0, { r: 5, color: CC }).pt(...P, { r: 9.5, color: CA });
   if (w === 'up' || w === 'arc') name(g, 'P', tn, CA);
+  const Z = [0, 0], segs = [[Z, Z], [Z, A], [Z, B], ...(w === 'A' || w === 'B' ? [[A, B]] : [[P, A], [P, B]]), ...(w === 'arc' ? [[Q, A], [Q, B]] : []), ...(po ? [[P, [-P[0], -P[1]]]] : [])], th = Math.min(r.half - 12, 32);
+  free(g, 'θ', around(g, Z, 25 * g.u + g.fs * (r.c < 60 ? 1.5 : .85), [-90, -90 - th, -90 + th]), segs, { color: CC, wide: .5 });
+  free(g, 'O', [...around(g, Z, 7 * g.u + g.fs * .75, [90, 45, 135, 0, 180]), ...around(g, Z, 7 * g.u + g.fs * 1.2, [62, 118])], segs, { color: CC });
 }
 function drawOff(g, s) {
   const r = S(s), { A, B, P, Q, w } = r; ring(g, r);
-  g.seg(A, B, { color: C.gray, w: 1.6 }).seg(r.M, w === 'out' ? P : Q, { color: C.gray, w: 1.3, dash: true }); // 破線：Pが動く道
+  g.seg(A, B, { color: C.gray, w: 1.6 });
   if (w !== 'on') { g.poly(w === 'in' ? [A, Q, B, P] : [A, P, B, Q], { fill: C.sub, fop: .12, color: 'none' }); g.seg(Q, A, { color: C.sub, w: 2.4, dash: true }).seg(Q, B, { color: C.sub, w: 2.4, dash: true }); }
   g.seg(P, A, { color: C.ink, w: 4.5 }).seg(P, B, { color: C.ink, w: 4.5 });
-  const near = Math.hypot(P[0] - Q[0], P[1] - Q[1]) * g.kx < 4.4 * g.fs, bp = bis(dir(P, A), dir(P, B)), col = w === 'on' ? CA : w === 'in' ? C.max : CB;
-  if (w !== 'on') wedge(g, Q, bis(dir(Q, A), dir(Q, B)), r.half, CA, { r: near && w === 'out' ? 24 : 28 });
+  const bp = bis(dir(P, A), dir(P, B)), bq = bis(dir(Q, A), dir(Q, B)), col = w === 'on' ? CA : w === 'in' ? C.max : CB, tQ = Math.atan2(Q[1], Q[0]) / RAD;
+  if (w !== 'on') wedge(g, Q, bq, r.half, CA, { r: w === 'out' ? 24 : 28 });
   wedge(g, P, bp, r.apb, col, { r: 36 });
-  if (near && w !== 'on') { const e = w === 'in' ? Q : P; g.text(...e, w === 'in' ? 'Q' : 'P', { color: w === 'in' ? CA : col, bold: true, dir: s.f > 90 ? 'nw' : 'ne', gap: 12 * g.u }); g.text(...(w === 'in' ? P : Q), w === 'in' ? 'P' : 'Q', { color: w === 'in' ? col : CA, bold: true, dir: s.f > 90 ? 'w' : 'e', gap: 12 * g.u }); }
-  else { g.text(...P, w === 'on' ? 'P=Q' : 'P', { color: col, bold: true, dir: 'n', gap: 12 * g.u, size: 1.1 }); if (w !== 'on') g.text(...Q, 'Q', { color: CA, bold: true, dir: s.f > 90 ? 'nw' : 'ne', gap: 8 * g.u, size: 1.1 }); }
+  // 文字：円の外へ出せる点は円の外、あとは角の印の先（A,B の側）。線に当たるときだけ別の側
+  const segs = [[A, B], [P, A], [P, B], [Q, A], [Q, B], [P, P], [Q, Q]], o = { size: 1.1 }, tip = (V, d, k) => around(g, V, k * g.u + g.fs * 1.05, [d / RAD])[0], ds = [90, s.f > 90 ? 180 : 0, s.f > 90 ? 0 : 180];
+  if (w === 'on') name(g, 'P=Q', tQ, CA);
+  else if (w === 'in') { name(g, 'Q', tQ, CA); free(g, 'P', [tip(P, bp, 36), ...around(g, P, 10 * g.u + g.fs * .95, ds)], segs, { ...o, color: col }); }
+  else { g.text(...around(g, P, 10 * g.u + g.fs * .95, [Math.atan2(P[1], P[0]) / RAD])[0], 'P', { ...o, fixed: true, anchor: 'm', bold: true, color: col }); free(g, 'Q', [tip(Q, bq, 24), ...around(g, Q, g.fs * 1.7, ds.slice(1))], segs, { ...o, color: CA }); }
   name(g, 'A', r.tA, C.ink); name(g, 'B', r.tB, C.ink);
   g.pt(...A, { r: 5.5 }).pt(...B, { r: 5.5 }).pt(...Q, { r: 5.5, color: CA }).pt(...P, { r: 9.5, color: col });
 }
@@ -66,8 +84,8 @@ MA.define({
     { key: 'k', label: '$\\mathrm{P}$ の遠さ', name: '遠さ', min: .4, max: 1.3, step: .05, init: .7, marks: [[1, '円周']], when: s => s.mode === 'off' },
     { key: 'f', label: '$\\mathrm{P}$ の方向', name: 'Pの方向', min: 40, max: 140, step: 5, init: 75, marks: [[90, '真上']], show: v => `${v}^\\circ`, when: s => s.mode === 'off' },
     { key: 'e', label: '弧 $\\mathrm{AB}$ の中心角', name: '中心角', min: 40, max: 220, step: 10, init: 110, marks: [[180, '半円']], show: v => `${v}^\\circ`, when: s => s.mode === 'off' },
-    { key: 'h', type: 'toggle', label: '直線 $\\mathrm{PO}$ を引く', init: false, when: s => s.mode === 'on' },
-    { key: 'g', type: 'toggle', label: '角の大きさをグラフにする', init: false }
+    { key: 'h', type: 'toggle', label: '直線 $\\mathrm{PO}$ を引く', init: false, when: s => s.mode === 'on' && S(s).w === 'up' },
+    { key: 'g', type: 'toggle', label: '角の大きさをグラフにする', init: false, when: s => s.mode === 'off' }
   ],
   layout: 'row',
   plots: [
@@ -76,24 +94,13 @@ MA.define({
       handles: s => { const r = S(s); return [{ x: r.P[0], y: r.P[1], name: '点P', move: (x, y) => {
         if (s.mode === 'on') { if (Math.hypot(x, y) < .2) return {}; let p = Math.round(r.tA - Math.atan2(y, x) / RAD); p = ((p + 180) % 360 + 360) % 360 - 180; const b = r.c > 180 ? 360 - r.c : -r.c; if (Math.abs(p) <= 2) p = 0; if (Math.abs(p - b) <= 2) p = b; return { p }; }
         const dx = x - r.M[0], dy = y - r.M[1], f = MA.clamp(Math.atan2(Math.max(dy, .01), dx) / RAD, 40, 140), F = Math.round(f / 5) * 5; return { f: F, k: MA.clamp(Math.hypot(dx, dy) / M.off(s.e, F, 1).L, .4, 1.3) }; } }]; } },
-    { ratio: .6, when: s => s.g, title: '縦軸は $\\angle\\mathrm{APB}$ の大きさ',
-      view: s => s.mode === 'on' ? { x: [-215, 215], y: [-22, 200], pad: [14, 16, 12, 10] } : { x: [.3, 1.36], y: [-22, 200], pad: [14, 16, 12, 10] }, draw(g, s) {
-      const r = S(s), tx = (x, y, t, col, d) => g.text(x, y, t, { color: col, bold: true, dir: d });
-      if (s.mode === 'on') {
-        const c = r.c, h = r.half, b = c > 180 ? 360 - c : -c, seg = (p, q, y, col) => q > p && g.seg([p, y], [q, y], { color: col, w: 5 });
-        g.axes({ x: '', y: '', origin: false, xticks: [[b, 'B']], yticks: false });
-        if (b < 0) { seg(-180, b, h, CA); seg(b, 0, 180 - h, CB); seg(0, 180, h, CA); } else { seg(-180, 0, 180 - h, CB); seg(0, b, h, CA); seg(b, 180, 180 - h, CB); }
-        for (const x of Math.abs(b) === 180 ? [0, -180, 180] : [0, b]) { g.seg([x, 0], [x, 180], { color: C.gray, w: 1.2, dash: true }); g.pt(x, h, { open: true, color: CA, r: 5 }); if (c !== 180) g.pt(x, 180 - h, { open: true, color: CB, r: 5 }); }
-        g.text(0, 0, 'A', { fixed: true, anchor: 'm', dy: g.fs * .95, dx: -g.fs * .1, bold: true });
-        const up = b < 0 ? 95 : b / 2, lo = b < 0 ? b / 2 : -95, lab = (x, y, t, col) => g.text(x, y, t, { color: col, bold: true, dir: y > 90 ? 's' : 'n', gap: 8 * g.u, secret: true }); lab(up, h, 'θ/2', CA); if (c !== 180) lab(lo, 180 - h, '180°-θ/2', CB);
-        if (r.apb !== null) { g.seg([r.p, 0], [r.p, r.apb], { color: CA, w: 2, dash: true }); g.pt(r.p, r.apb, { r: 9, color: r.w === 'up' ? CA : CB }); }
-        else tx(r.p, 0, '決まらない', CA, 'ne');
-      } else {
+    { ratio: .6, when: s => s.g && s.mode === 'off', title: '縦軸は $\\angle\\mathrm{APB}$ の大きさ',
+      view: { x: [.3, 1.36], y: [-22, 200], pad: [14, 16, 12, 10] }, draw(g, s) {
+        const r = S(s), tx = (x, y, t, col, d) => g.text(x, y, t, { color: col, bold: true, dir: d });
         g.axes({ x: '', y: '', origin: false, xticks: [[1, '円周']], yticks: false }).seg([.36, r.half], [1.34, r.half], { color: CA, w: 2.6, dash: true });
         const F = k => M.off(s.e, s.f, k).apb; g.fn(F, { from: .4, to: 1, color: C.max, w: 5 }).fn(F, { from: 1, to: 1.3, color: CB, w: 5 }).seg([1, 0], [1, 180], { color: C.gray, w: 1.2, dash: true });
         g.text(.42, r.half, '∠AQB', { color: CA, bold: true, dir: 'se' });
         const col = r.w === 'on' ? CA : r.w === 'in' ? C.max : CB; g.seg([s.k, 0], [s.k, r.apb], { color: col, w: 2, dash: true }).pt(s.k, r.apb, { r: 9, color: col }); if (r.w !== 'on') tx(s.k, r.apb, '∠APB', col, 'ne');
-      }
     } }
   ],
   readout: s => { const r = S(s);
@@ -110,7 +117,7 @@ MA.define({
   ],
   exercises: [
     { level: '基本', q: '中心 $\\mathrm{O}$ の円周上に2点 $\\mathrm{A},\\mathrm{B}$ があり、$\\angle\\mathrm{AOB}=146^\\circ$ である。長いほうの弧 $\\mathrm{AB}$ の上に点 $\\mathrm{P}$、短いほうの弧 $\\mathrm{AB}$ の上に点 $\\mathrm{Q}$ をとる。$\\angle\\mathrm{APB}$ と $\\angle\\mathrm{AQB}$ を求めよ。', hint: 'それぞれ、自分を含まないほうの弧を見る。',
-      a: '$\\angle\\mathrm{APB}=146^\\circ\\div2=73^\\circ$。<br>$\\mathrm{Q}$ が見る弧の中心角は $360^\\circ-146^\\circ=214^\\circ$ なので $\\angle\\mathrm{AQB}=107^\\circ$（$73^\\circ+107^\\circ=180^\\circ$ で確かめられる）。' },
+      a: '$\\angle\\mathrm{APB}=\\dfrac{146^\\circ}{2}=73^\\circ$。<br>$\\mathrm{Q}$ が見る弧の中心角は $360^\\circ-146^\\circ=214^\\circ$ なので $\\angle\\mathrm{AQB}=\\dfrac{214^\\circ}{2}=107^\\circ$（$73^\\circ+107^\\circ=180^\\circ$ で確かめられる）。' },
     { level: '基本', q: '円に内接する四角形 $\\mathrm{ABCD}$ で、$\\angle\\mathrm{A}=(3x+10)^\\circ$、$\\angle\\mathrm{B}=(x+35)^\\circ$、$\\angle\\mathrm{C}=(2x+20)^\\circ$ である。$x$ の値と $\\angle\\mathrm{D}$ を求めよ。', hint: '向かい合う角は $\\mathrm{A}$ と $\\mathrm{C}$、$\\mathrm{B}$ と $\\mathrm{D}$。',
       a: '$(3x+10)+(2x+20)=180$ から $x=30$。<br>$\\angle\\mathrm{B}=65^\\circ$ なので $\\angle\\mathrm{D}=180^\\circ-65^\\circ=115^\\circ$。' },
     { level: '標準', q: '$\\mathrm{AB}=\\mathrm{AC}$ の三角形 $\\mathrm{ABC}$ が円に内接している。$\\mathrm{A}$ における接線と弦 $\\mathrm{AB}$ のつくる鋭角が $52^\\circ$ のとき、$\\angle\\mathrm{BAC}$ を求めよ。また、この接線が辺 $\\mathrm{BC}$ と平行であることを示せ。', hint: '接弦定理で $52^\\circ$ と等しい角を探す。',

@@ -3,7 +3,7 @@ const { C, clamp } = MA, M = MA.math['mA-repeated-trials'];
 const S = s => M.solve(s);
 const fr = (a, b) => { const [x, y] = M.red(a, b); return y === 1 ? String(x) : `\\frac{${x}}{${y}}`; };
 const ox = q => q.map(v => v ? '○' : '×').join('');
-const pw = (a, b, k) => k ? `\\left(${fr(a, b)}\\right)^{${k}}` : '';
+const pw = (a, b, k) => k ? `\\left(${fr(a, b)}\\right)${k > 1 ? `^{${k}}` : ''}` : '';
 const EYE = { '1/6': '1の目', '1/3': '3の倍数の目', '1/2': '偶数の目', '2/3': '3以上の目' };
 const LINE = '#cbd5e1', PALE = '#93b4f5';
 MA.define({
@@ -23,7 +23,7 @@ MA.define({
   layout: 'row',
   plots: [
     { ratio: .56, title: '○（その目が出た回）は右へ、×は上へ進む',
-      view: (s, w) => { const f = clamp(w / 34, 15, 24); return { x: [-.2, s.n + .2], y: [-.2, s.n + .2], equal: true, pad: [f * 1.2, f * 2.6, f * 1.8, f * 1.6] }; },
+      view: (s, w) => { const f = clamp(w / 34, 15, 24); return { x: [-.2, s.n + .2], y: [-.2, s.n + .2], equal: true, pad: [f * 1.2, f * 3.4, f * 1.8, f * 1.6] }; },
       handles: s => [{ x: s.k, y: s.n - s.k, name: '着く点', move: (x, y, q) => ({ k: clamp(Math.round((x + q.n - y) / 2), 0, q.n) }) }],
       draw(g, s) {
         const r = S(s), { n, k } = r, h = n - k, u = g.u, out = { fixed: true, anchor: 'l', dx: 10 * u, dy: -14 * u };
@@ -33,7 +33,7 @@ MA.define({
         if (!s.c || g.kx > 40) r.seq.forEach((v, i) => { const [x, y] = r.pts[i]; g.text(v ? x + .5 : x, v ? y : y + .5, v ? '○' : '×', { fixed: true, dx: v ? 0 : -14 * u, dy: v ? 15 * u : 0, color: C.max, bold: true, size: 1.1 }); });
         for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) { const end = i + j === n, me = end && i === k, on = i <= k && j <= h;
           if (s.c && i + j) g.text(i, j, M.comb(i + j, i) + (me ? '本' : ''), { ...(me ? { ...out, dx: 21 * u } : end ? out : { fixed: true, anchor: 'l', dx: 7 * u, dy: -12 * u }), bold: true, size: end ? 1 : .85, color: me ? C.max : on ? C.main : C.gray });
-          else if (me) g.text(i, j, '○が k 回', { ...out, dx: 21 * u, bold: true, color: C.max });
+          else if (me) g.text(i, j, 'k 回', { ...out, dx: 21 * u, bold: true, color: C.max });
           g.pt(i, j, { r: me ? 9 : 4, color: me ? C.max : on ? C.main : '#94a3b8' }); }
         g.pt(0, 0, { r: 6, color: C.ink });
       } },
@@ -50,10 +50,12 @@ MA.define({
       } }
   ],
   thumb: { n: 5, k: 3, j: 4, p: '1/2' }, thumbPlot: 0,
-  readout: s => { const r = S(s); return [
-    ['道1本の確率', `$${pw(r.a, r.b, r.k)}${pw(r.q, r.b, r.n - r.k)}=${fr(r.one, r.den)}$`, C.max],
-    ['道の本数', `$\{}_{${r.n}}\\mathrm{C}_{${r.k}}=${r.count}$`, C.main],
-    [`○が $k$ 回の確率`, `$${r.count}\\times ${fr(r.one, r.den)}=${fr(r.N[r.k], r.den)}$`, C.max]]; },
+  table: (s, on) => { const r = S(s), one = `${pw(r.a, r.b, r.k)}${pw(r.q, r.b, r.n - r.k)}`;
+    return { rows: [
+      ['太い道の確率', { calc: 'one', label: `$${r.seq.map(v => fr(v ? r.a : r.q, r.b)).join('\\cdot ')}$`, value: `$${fr(r.one, r.den)}$` }],
+      ['道の本数', { calc: 'cnt', label: `$\{}_{${r.n}}\\mathrm{C}_{${r.k}}$`, value: `$${r.count}$` }],
+      ['○が $k$ 回の確率', { calc: 'all', label: `$\{}_{${r.n}}\\mathrm{C}_{${r.k}}${one}$`, value: `$${fr(r.N[r.k], r.den)}$` }]],
+      note: on('one') ? '太い道の確率は、○と×の順番を変えても同じ。' : '' }; },
   points: [
     '1回の確率が $p$ の道1本の確率は、順番によらず $p^k(1-p)^{n-k}$。',
     '道の本数は、$n$ 回のうち○の $k$ 回を選ぶ ${}_n\\mathrm{C}_k$ 本。',

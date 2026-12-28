@@ -24,3 +24,11 @@ test('練習4 (1,-1) を通り放物線と重解をもつ直線の傾きは ±4 
   const D = k => (k + 2) ** 2 - 4 * (5 + k); assert.deepEqual([...MA.range(-20, 20, .5)].filter(k => Math.abs(D(k)) < 1e-9), [-4, 4]);
   for (const [k, b] of [[-4, 3], [4, -5]]) near(k + b, -1, 1e-12, '点を通る'); });
 test('練習5 真ん中の微分係数との差は x^2 で 0、x^3 で h^2/4', () => { for (const a of [-2, 0, 1.3]) for (const h of [-1, .4, 2]) { const q = f => (f(a + h) - f(a)) / h; near(q(x => x * x), oneSided(x => x * x, a + h / 2, 1), 1e-8, 'x^2'); near(q(x => x ** 3) - oneSided(x => x ** 3, a + h / 2, 1), h * h / 4, 1e-8, 'x^3'); } });
+test('表：6つの傾きが約分後の式の値と一致し、h が小さいほど微分係数に近い。結論は 0.1 と 0.01 を両側とも押したときだけ出る', () => {
+  const val = c => +c.value.replace(/\$/g, '');
+  for (const k of Object.keys(G)) for (const a of as) { const s = { fn: k, a, h: 1 }, R = t.table(s, () => false).rows, lim = oneSided(G[k], a, 1);
+    assert.equal(t.table(s, () => false).note, '');
+    [1, .1, .01].forEach((h, i) => [h, -h].forEach((q, j) => near(val(R[i][j + 1]), reduced[k](a, q), 5.1e-5, `${k} a=${a} h=${q}`)));
+    for (const j of [1, 2]) assert.ok(Math.abs(val(R[2][j]) - lim) <= Math.abs(val(R[1][j]) - lim) + 1e-4, '近づく');
+    near(+t.table(s, () => true).note.match(/=(-?[\d.]+)\$/)[1], lim, 5.1e-5, '近づく値'); }
+});

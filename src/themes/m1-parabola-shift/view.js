@@ -21,12 +21,14 @@ MA.define({
     { key: 'c', label: '$c$', name: 'c', min: -3, max: 3, step: .5, init: 1, marks: [0], when: bc },
     { key: 'path', type: 'toggle', label: '$b$ を動かしたときの頂点の跡', init: false, when: bc }
   ],
-  plots: [{ ratio: 1, view: { x: [-6.6, 6.6], y: [-7.6, 7.6], equal: true },
+  plots: [{ ratio: 1, view: s => ({ x: [-6.6, 6.6], y: pq(s) ? [-7.6, 7.6] : [-9.6, 9.6], equal: true }),
     handles: s => { const v = V(s); return [{ x: v.p, y: v.q, name: '頂点', move: (x, y, t) => pq(t) ? { p: x, q: y } : { b: -2 * t.a * x, c: y + t.a * x * x } }];
     },
     draw(g, s) {
-      const { a } = s, v = V(s), up = a > 0;
-      g.axes({ xticks: false, yticks: false });
+      const { a } = s, v = V(s), F = g.fs, U = a > 0 ? 1 : -1, R = v.p < 0 ? -1 : 1; // U: 開く向き、R: 頂点が y 軸の右か左か
+      /** 点 (x,y) から (dx,dy)px ずらした所に置く。文字は曲線の外側・もとの放物線と反対の側にそろえる */
+      const put = (x, y, t, dx, dy, o) => g.text(x, y, t, { fixed: true, anchor: dx > 0 ? 'l' : dx < 0 ? 'r' : 'm', dx, dy, bold: true, ...o });
+      g.axes({ y: '', xticks: false, yticks: false, origin: false }).text(0, g.y1, 'y', { fixed: true, anchor: 'm', dx: -R * .8 * F, dy: .6 * F });
       if (pq(s)) {
         g.fn(x => a * x * x, { color: '#93a4c3', w: 2.5 });
         const moved = s.p !== 0 || s.q !== 0;
@@ -34,18 +36,23 @@ MA.define({
         g.vline(s.p, { color: C.sub, dash: true, w: 2 });
         g.fn(x => M.value(a, s.p, s.q, x), { w: 5 });
         // 頂点の動き：原点から横に p、縦に q
-        if (s.p) g.seg([0, 0], [s.p, 0], { color: C.gold, w: 5 }).text(s.p / 2, 0, 'p', { color: C.gold, bold: true, dir: s.q > 0 ? 's' : 'n' });
-        if (s.q) g.seg([s.p, 0], [s.p, s.q], { color: C.gold, w: 5 }).text(s.p, s.q / 2, 'q', { color: C.gold, bold: true, dir: s.p >= 0 ? 'e' : 'w' });
+        const down = s.q > 0 ? 1 : -1;
+        if (s.p) { g.seg([0, 0], [s.p, 0], { color: C.gold, w: 5 }); if (Math.abs(s.p) >= 1) put(s.p / 2, 0, 'p', 0, down * .95 * F, { color: C.gold }); }
+        if (s.q) { g.seg([s.p, 0], [s.p, s.q], { color: C.gold, w: 5 }); if (Math.abs(s.q) >= 1) put(s.p, s.q / 2, 'q', -R * .5 * F, 0, { color: C.gold }); }
         if (moved) g.arrow([0, 0], [s.p, s.q], { color: C.min, w: 4 }).pt(0, 0, { color: C.min, r: 6, open: true });
       } else {
         g.fn(x => a * x * x + s.c, { color: '#93a4c3', w: 2.5 });
         if (s.path) { g.fn(M.path(a, s.c), { color: C.max, w: 2.5, dash: true }); for (let b = -3; b <= 3; b++) { const w = M.vertex(a, b, s.c); g.pt(w.p, w.q, { color: C.max, r: 4, open: true }); } }
         g.vline(v.p, { color: C.sub, dash: true, w: 2 });
         g.fn(x => a * x * x + s.b * x + s.c, { w: 5 });
+        if (s.b) { g.pt(0, s.c, { color: C.main, r: 7 }); put(0, s.c, 'c', -R * .55 * F, U * .85 * F, { color: C.main }); } // b を変えても動かない点
       }
-      g.pt(v.p, v.q, { color: C.accent, r: 9, label: pq(s) ? '頂点 (p, q)' : '頂点', bold: true, dir: up ? 's' : 'n' });
-      g.text(v.p, up ? -6.9 : 6.9, pq(s) ? '軸 x=p' : '軸', { color: C.sub, dir: v.p > 2 ? 'w' : 'e' });
-      if (pq(s) && (s.p || s.q) || bc(s) && s.b) { const e = pq(s) ? 0 : s.c, side = v.p > 0 ? -1 : 1, Y = Math.sign(a) * 5.6, r = Math.sqrt(Math.max(0, (Y - e) / a)); g.text(side * r, Y, pq(s) ? 'y=ax^{2}' : 'b=0 のとき', { color: '#5b6f94', dir: side < 0 ? 'w' : 'e', size: .85 }); }
+      // 原点の文字：曲線・p, q・頂点の文字とぶつかる側をさけ、置けないときは消す
+      const oy = pq(s) && a < 0 && !(s.q > 0) ? -1 : 1, hit = pq(s) ? s.q && Math.abs(s.p) < 1 && Math.sign(s.q) === -oy : Math.abs(v.p) < 1.8 && Math.abs(v.q) < 1.8 || Math.abs(s.c) < 1;
+      if (!hit) g.text(0, 0, 'O', { fixed: true, anchor: 'm', dx: (pq(s) ? -R : R) * .75 * F, dy: oy * .75 * F });
+      g.pt(v.p, v.q, { color: C.accent, r: 9 }); put(v.p, v.q, pq(s) ? '頂点 (p, q)' : '頂点', R * .7 * F, U * .95 * F, { color: C.accent });
+      put(v.p, U * (pq(s) ? -6.9 : -9.05), pq(s) ? '軸 x=p' : '軸', R * .45 * F, 0, { color: C.sub, bold: false });
+      if (pq(s) && (s.p || s.q) || bc(s) && s.b) { const e = pq(s) ? 0 : s.c, Y = U * 5.6, r = Math.sqrt(Math.max(0, (Y - e) / a)); put(-R * r, Y, pq(s) ? 'y=ax^{2}' : 'b=0 のとき', -R * .5 * F, U * .3 * F, { color: '#5b6f94', size: .85, bold: false }); }
     } }],
   readout: s => { const v = V(s); return [
     pq(s) ? ['移した放物線', `$y=${vf(s.a, s.p, s.q)}$`, C.main] : ['平方完成', `$y=${ex(s)}=${vf(s.a, v.p, v.q)}$`, C.main],

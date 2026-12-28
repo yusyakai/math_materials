@@ -23,5 +23,7 @@ MA.math['m3-revolution'] = (() => {
   };
   /** 輪郭（手前と奥の境）の角。ない所は空 */
   const rim = (d, th) => { const c = d * cx / A; if (Math.abs(c) >= 1) return []; const h = half(d); return [P0 - h, P0 + h].map((p, i) => [i, p]).filter(q => ((q[1] % (2 * PI)) + 2 * PI) % (2 * PI) <= th + 1e-9); };
-  return { F, S: (k, x) => PI * F[k].s(x), V: (k, x) => PI * F[k].v(x), at, pos, half, spans, rim, eye: [cx, cy, cz] };
+  /** 線分の長さをそのまま半径にした円の面積（穴を無視した、よくある誤り） */
+  const solid = (k, x) => PI * (F[k].f(x) - F[k].g(x)) ** 2;
+  return { F, solid, S: (k, x) => PI * F[k].s(x), V: (k, x) => PI * F[k].v(x), at, pos, half, spans, rim, eye: [cx, cy, cz] };
 })();

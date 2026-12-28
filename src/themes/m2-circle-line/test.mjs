@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m2-circle-line');
+const { m, t, MA } = load('m2-circle-line');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 /** 別の方法：円の上を角度で1周し、直線の式 L の符号が変わる所を二分法でつめる。接する所は |L| の極小が 0 かどうかで見る（d の公式も D も使わない） */
 const walk = (cx, cy, R, L, n = 3600) => { const r = Math.sqrt(R), P = t => [cx + r * Math.cos(t), cy + r * Math.sin(t)], F = t => L(...P(t)), out = [], h = 2 * Math.PI / n, o = .000123;
@@ -32,3 +32,10 @@ test('練習4 接線は x=3 と y=4x/3+5 の2本', () => { const hit = []; const
   assert.equal(hit.length, 2); near(Math.tan(hit[0]), 4 / 3, 1e-5, '傾き'); near(hit[1], Math.PI / 2, 1e-5, '縦'); near(L(hit[0])(0, 5), 0, 1e-4, 'y切片');
   const w = [walk(0, 0, 9, (x, y) => y - 4 * x / 3 - 5), walk(0, 0, 9, x => x - 3)]; assert.deepEqual(w.map(z => z.length), [1, 1]); near(w[0][0][0], -2.4, 1e-5, '接点x'); near(w[0][0][1], 1.8, 1e-5, '接点y'); });
 test('練習5 個数と弦の最大', () => { let best = [0, 0]; for (const a of MA.range(.25, 6, .25)) { const w = walk(0, 0, 2 * a, (x, y) => x + y - a); assert.equal(w.length, a < 4 ? 2 : a === 4 ? 1 : 0, a); if (w.length === 2) { const l = Math.hypot(w[0][0] - w[1][0], w[0][1] - w[1][1]); if (l > best[0] + 1e-9) best = [l, a]; } } assert.equal(best[1], 2); near(best[0], 2 * Math.SQRT2, 1e-9, '最大'); });
+
+test('表：2つのボタンの値の大小が、円周を1周して数えた共有点の個数といつも合う（全目盛り）', () => {
+  const v = c => +c.value.replace(/\$/g, ''), side = (x, y) => Math.abs(x - y) < .006 ? 0 : x > y ? 1 : -1;
+  const all = [...[...MA.range(-7, 7, .5)].map(k => [{ mode: 'slide', k }, walk(0, 0, 5, (x, y) => y - 2 * x - k).length, Math.sqrt(5)]), ...m.DIR.map(([a, b], i) => [{ mode: 'spin', i }, walk(0, 0, 4, (x, y) => b * (x - 2) - a * (y - 1)).length, 2])];
+  for (const [o, n, r] of all) { const s = MA.fix(t, { ...MA.initState(t), ...o }), T = t.table(s, () => true), at = JSON.stringify(o); assert.equal(side(r, v(T.rows[0][1])), n - 1, at); if (o.i === m.V) assert.equal(typeof T.rows[1][1], 'string'); else assert.equal(side(v(T.rows[1][1]), 0), n - 1, at);
+    assert.match(T.note, new RegExp(['共有点なし', '接する', '2点で交わる'][n])); assert.equal(t.table(s, k => k === 'D').note, ''); if (o.mode === 'spin') assert.equal(t.readout(s)[0][0], n === 1 ? '接線' : '今の直線'); }
+});

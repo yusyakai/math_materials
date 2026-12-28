@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, t } = load('mB-sample-mean');
+const { m, t, MA } = load('mB-sample-mean');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 const KEYS = ['flat', 'skew', 'two'], W = { flat: [1, 1, 1, 1, 1, 1], skew: [6, 1, 1, 1, 1, 0], two: [5, 4, 2, 0, 1, 4] }, MV = { flat: [7 / 2, 35 / 12], skew: [2, 2], two: [3, 4] };
 /** 別の方法：n 個の値の組 6^n 通りをすべて作り、合計ごとに重みの積（整数）を足す */
@@ -9,6 +9,7 @@ const integ = (f, a, b, N = 2000) => { const h = (b - a) / N; let s = f(a) + f(b
 const phi = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
 test('標本平均の分布が 6^n 通りの全数え上げと一致（n=1〜7、3種）', () => { for (const pop of KEYS) for (let n = 1; n <= 7; n++) { const r = m.solve({ pop, n }), { c, all } = enumerate(W[pop], n); assert.equal(r.D.length, 5 * n + 1); for (const q of r.D) { const k = Math.round(q.x * n); near(q.p, (c[k] || 0) / all, 1e-12, `${pop} n=${n} 合計${k}`); near(q.d / n, q.p, 1e-12, '棒の面積'); } } });
 test('平均・分散が公式 m, σ²/n と一致し、面積の合計は1（全スライダー値）', () => { for (const pop of KEYS) { const [mu, v] = MV[pop]; for (let n = 1; n <= 30; n++) { const r = m.solve({ pop, n }); near(r.M.m, mu, 1e-12, '母平均'); near(r.M.v, v, 1e-12, '母分散'); near(r.X.m, mu, 1e-10, `平均 ${pop} n=${n}`); near(r.X.v, v / n, 1e-10, `分散 ${pop} n=${n}`); near(r.se ** 2, v / n, 1e-12, '標準偏差'); near(r.D.reduce((a, q) => a + q.d / n, 0), 1, 1e-10, '面積'); } } });
+test('表のボタン：棒から計算した標準偏差と、公式の値がそろう（全スライダー値）', () => { for (const pop of KEYS) for (let n = 1; n <= 30; n++) { const v = t.table(MA.fix(t, { ...MA.initState(t), pop, n }), () => true).rows.map(r => r[1].value); assert.equal(v[0], `$${MV[pop][0]}$`); assert.equal(v[1], v[2], `${pop} n=${n}`); near(+v[1].match(/[\d.]+/)[0], Math.sqrt(MV[pop][1] / n), 5.1e-4); } });
 test('さいころ：包除原理の公式との一致（n=10 まで）', () => { const C = (a, b) => { let r = 1; for (let i = 0; i < b; i++) r = r * (a - i) / (i + 1); return r; }; for (const n of [1, 2, 3, 5, 8, 10]) for (const q of m.solve({ pop: 'flat', n }).D) { const s = Math.round(q.x * n); let c = 0; for (let j = 0; s - 6 * j >= n; j++) c += (-1) ** j * C(n, j) * C(s - 6 * j - 1, n - 1); near(q.p, c / 6 ** n, 1e-9, `n=${n} s=${s}`); } });
 test('曲線の面積は1、n=30 では棒の累積確率との差が小さい', () => { for (const pop of KEYS) { const r = m.solve({ pop, n: 30 }), f = x => m.pdf(x, r.M.m, r.se); near(integ(f, r.M.m - 8 * r.se, r.M.m + 8 * r.se), 1, 1e-9, '面積'); let c = 0; for (const q of r.D) { c += q.p; near(c, integ(f, r.M.m - 9 * r.se, q.x + 1 / 60), .02, `累積 ${pop} ${q.x}`); } } });
 test('発問の答え：山の数、頂上の位置、標準偏差', () => {

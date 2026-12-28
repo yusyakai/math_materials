@@ -43,6 +43,14 @@ test('O,G,H は一直線で OG:GH=1:2、2つ重なるのは正三角形だけ、
 test('結果の欄の角と面積：中心角は2A、∠BIC=90°+A/2、鋭角なら∠BHC=180°-A、△GBC=S/3', () => { for (const A of As) {
   const r = m.make(A), msg = `A=${A} `, a = cosA(r.A, r.B, r.C); near(cosA(r.I, r.B, r.C), 90 + a / 2, 1e-5, msg); near(cosA(r.O, r.B, r.C), a > 90 ? 360 - 2 * a : 2 * a, 1e-4, msg); if (r.kind === 'acute') near(m.ang(r.H, r.B, r.C), 180 - a, 1e-5, msg); near(r.S / 3, area(r.G, r.B, r.C), 1e-9, msg);
 } });
+test('表：3本の中線の比は、画面の長さで計算しても2。∠BIC-∠A/2 は画面の角でも90°。結論は全部押したときだけ', () => {
+  const val = x => +x.replace(/<[^>]*>|\\mathrm\{[^}]*\}|\\angle|\\circ|\\fallingdotseq|[^\d.]/g, ''); for (const [x, y] of As) for (const eq of [false, true]) {
+    const s = { ...MA.initState(t), x, y: Math.min(y, 9), eq }, P = [eq ? m.EQ : [x, s.y], m.B, m.C], msg = JSON.stringify(s), { G, I } = centers(P), T = t.table({ ...s, mode: 'g' }, () => true);
+    T.rows.forEach(([p, q, c], i) => { const f = mid(P[(i + 1) % 3], P[(i + 2) % 3]); near(val(p), dist(P[i], G), .00501, msg); near(val(q), dist(G, f), .00501, msg); near(val(p) / val(q), 2, .02, msg); assert.equal(c.value, '$2$', msg); });
+    assert.match(T.note, /1:3/); assert.equal(t.table({ ...s, mode: 'g' }, k => k !== 'CG').note, '');
+    const U = t.table({ ...s, mode: 'i' }, () => false), a = val(U.rows[0][0]), b = val(U.rows[0][1]); near(a, cosA(P[0], P[1], P[2]), .0501, msg); near(b, cosA(I, P[1], P[2]), .0501, msg); near(b - a / 2, 90, .101, msg); assert.equal(U.rows[1][0].value, '$90^\\circ$', msg); assert.equal(U.note, '');
+  }
+});
 test('4つの中心は、つねに枠の中にある', () => { const v = t.plots[0].view; for (const A of As) { const r = m.make(A); for (const k of 'GOIH') assert.ok(r[k][0] > v.x[0] + .5 && r[k][0] < v.x[1] - .5 && r[k][1] > v.y[0] + .5 && r[k][1] < v.y[1] - .5, `${A} ${k}`); } });
 const area = (P, Q, R) => Math.abs((Q[0] - P[0]) * (R[1] - P[1]) - (R[0] - P[0]) * (Q[1] - P[1])) / 2;
 test('練習1 AG=8、面積はどちらも18', () => { for (const th of [40, 75, 110]) { const A = [12 * Math.cos(th / D), 12 * Math.sin(th / D)], h = 54 / A[1], P = [A, [-h, 0], [h, 0]], { G } = centers(P); near(area(...P), 54, 1e-9, '面積'); near(dist(A, G), 8, 1e-9, 'AG'); near(area(G, P[1], P[2]), 18, 1e-9, 'GBC'); near(area(A, P[1], G), 18, 1e-9, 'ABG'); } });

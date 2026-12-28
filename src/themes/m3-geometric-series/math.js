@@ -12,9 +12,11 @@ MA.math['m3-geometric-series'] = (() => {
   const conv = (a, r) => [0, 3, 4].includes(kind(a, r));
   /** 無限級数の和。発散するときは null */
   const total = (a, r) => is(a, 0) ? 0 : conv(a, r) ? R(a / (1 - r)) : null;
+  /** a/(1-r) の値。r≠1 なら発散するときも計算だけはできる（部分和とくらべるため） */
+  const limitForm = (a, r) => is(r, 1) ? null : R(a / (1 - r));
   /** 残り S-S_n。発散するときは null */
   const rest = (a, r, n) => conv(a, r) ? R(total(a, r) - sum(a, r, n)) : null;
   /** 長方形の列：k 番目は横が S_{k-1} から S_k まで、縦が 0 から第 k 項まで。[左右の x, 縦] */
   const boxes = (a, r, n) => { const o = []; for (let k = 1; k <= n; k++) o.push({ k, x0: sum(a, r, k - 1), x1: sum(a, r, k), t: term(a, r, k) }); return o; };
-  return { term, sum, kind, conv, total, rest, boxes };
+  return { term, sum, kind, conv, total, limitForm, rest, boxes };
 })();

@@ -9,7 +9,7 @@ MA.math['mC-dot'] = (() => {
     p = z(p); t = z(t);
     const a = P(k, 0), b = P(p, t), r = Math.hypot(p, t), zero = r < EPS;
     return { u, n, k, p, t, a, b, H: P(p, 0), r, zero, th: zero ? null : Math.atan2(Math.abs(t), p) * 180 / Math.PI,
-      dot: z(k * p), comp: z(a[0] * b[0] + a[1] * b[1]), rect: [[0, 0], P(p, 0), P(p, -k), P(0, -k)],
+      dot: z(k * p), comp: z(a[0] * b[0] + a[1] * b[1]),
       kind: zero ? 3 : p > EPS ? 0 : p < -EPS ? 2 : 1 };                       // 0:正 1:垂直 2:負 3:零ベクトル
   };
   const polar = (dir, k, r, deg) => at(dir, k, r * Math.cos(deg * Math.PI / 180), r * Math.sin(deg * Math.PI / 180));

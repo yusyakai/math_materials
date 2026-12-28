@@ -12,4 +12,5 @@
 - `npm test` 全テスト（詳しい出力は `npm run test:full`）
 - `npm run build` → `dist/index.html` をブラウザで開く。`dist/all-in-one.html` は1ファイル版
 - `node scripts/shots.mjs <テーマID>` 画像検査（playwright と @sparticuz/chromium を入れた場所を `PW_DIR` で渡す）
+- `node scripts/labels.mjs <テーマID>` 値を動かしたとき、図の文字が飛ぶ・線に乗る所の一覧
 - クローン後に一度 `git config core.hooksPath .githooks`

@@ -4,8 +4,8 @@ MA.math['m1-quadratic-a'] = (() => {
   /** mode: 'axis' 軸が動く / 'right' 定義域の右端が動く / 'slide' 定義域ごと動く。up: 上に凸 */
   const setup = (mode, up, a) => {
     const p = mode === 'axis' ? a : 2, lo = mode === 'slide' ? a : 0, hi = mode === 'axis' ? 2 : mode === 'right' ? a : a + 2;
-    const g = x => (x - p) ** 2 + 1, f = up ? x => 10 - g(x) : g;
-    return { p, q: up ? 9 : 1, lo, hi, mid: (lo + hi) / 2, f };
+    const g = x => (x - p) ** 2 + 2, f = up ? x => 11 - g(x) : g;
+    return { p, q: up ? 9 : 2, lo, hi, mid: (lo + hi) / 2, f };
   };
   /** 軸と定義域の位置関係だけから最大・最小を決める（場合分けの考え方そのもの） */
   const solve = (mode, up, a) => {
@@ -16,5 +16,7 @@ MA.math['m1-quadratic-a'] = (() => {
     N.v = f(N.x[0]); F.v = f(F.x[0]);
     return { ...s, near: N, far: F, max: up ? N : F, min: up ? F : N };
   };
-  return { setup, solve };
+  /** 高さをくらべる3か所（左端・頂点・右端）：軸からの距離 d と y の値 v。頂点が定義域の外なら inside が false */
+  const places = (mode, up, a) => { const { p, lo, hi, f } = setup(mode, up, a); return [lo, p, hi].map(x => ({ x, d: Math.abs(x - p), v: f(x), inside: x > lo - EPS && x < hi + EPS })); };
+  return { setup, solve, places };
 })();

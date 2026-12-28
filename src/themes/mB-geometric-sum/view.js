@@ -5,6 +5,9 @@ const par = v => v[0] < 0 ? `(${tex(v)})` : tex(v);
 /** ar^k の書き方。最後の2つは n の式で書く */
 const pw = (k, n) => k === 0 ? 'a' : k === 1 ? 'ar' : k === n ? 'ar^{n}' : k === n - 1 ? 'ar^{n-1}' : `ar^{${k}}`;
 const full = s => s.shift && s.k >= s.n - 1;
+/** 図は比だけで決まるので、初項は 2 で代表させる */
+const A = 2;
+const rt = r => Number.isInteger(r) ? String(r) : `\\frac{${2 * r}}{2}`, rp = r => r < 0 ? `(${r})` : Number.isInteger(r) ? `${r}` : `\\left(${rt(r)}\\right)`;
 /** 段の下端：文字の行 .19、棒の場所、上の余白 */
 const Y1 = .42, Y2 = 1.9, ROW = 1.36;
 MA.define({
@@ -12,13 +15,12 @@ MA.define({
   title: '等比数列とその和',
   lead: '和 $S$ と、全部の項を $r$ 倍した $rS$ を上下に並べる。引き算をすると、<b>どの棒が残るか</b>を見つけよう。',
   problem: '初項 $a$、公比 $r$ の等比数列の、初項から第 $n$ 項までの和 $S$ を求めよ。',
-  vary: '$r$（公比）、$n$（項数）、$a$（初項）と、$rS-S$ で打ち消した棒の組の数',
+  vary: '$rS-S$ で打ち消した棒の組の数と、$r$（公比）、$n$（項数）。図と計算は $a=2$ の場合',
   params: [
     { key: 'shift', type: 'choice', label: '$rS$ の並べ方', init: true, options: [[false, 'そのまま'], [true, 'ずらす']] },
-    { key: 'k', label: '打ち消した組の数', name: '打ち消した組の数', min: 0, max: 7, step: 1, init: 2, marks: [0, 7], show: v => `${v}`, when: s => s.shift },
-    { key: 'r', type: 'choice', label: '公比 $r$', init: 2, options: [[-2, '−2'], [-1, '−1'], [.5, '0.5'], [1, '1'], [1.5, '1.5'], [2, '2'], [3, '3']] },
-    { key: 'n', label: '項数 $n$', name: 'n', min: 1, max: 8, step: 1, init: 5, marks: [1, 8] },
-    { key: 'a', type: 'choice', label: '初項 $a$', init: 2, options: [[1, '1'], [2, '2'], [3, '3'], [4, '4']] }
+    { key: 'k', label: '打ち消した組の数', name: '打ち消した組の数', min: 0, max: 5, step: 1, init: 2, marks: [0, 5], show: v => `${v}`, when: s => s.shift },
+    { key: 'r', type: 'choice', label: '公比 $r$', init: 2, options: [[-2, '−2'], [-1, '−1'], [.5, '0.5'], [1, '1'], [1.5, '1.5'], [2, '2']] },
+    { key: 'n', label: '項数 $n$', name: 'n', min: 1, max: 6, step: 1, init: 5, marks: [1, 6] }
   ],
   normalize: s => s.k > s.n - 1 ? { k: s.n - 1 } : {},
   thumb: { k: 4 },
@@ -26,12 +28,12 @@ MA.define({
     { ratio: .98, title: '上の段 $rS$ から下の段 $S$ を引く（棒の長さが項の値）',
       view: s => { const c = s.n / 2 - .3, w = Math.max(s.n + 1.75, 5) / 2; return { x: [c - w, c + w], y: [0, 3.3], pad: [6, 6, 6, 6] }; },
       draw(g, s) {
-        const { a, r, n, k, shift } = s, f = M.fit(a, r, n), neg = f.down > 0, done = full(s);
+        const { r, n, k, shift } = s, a = A, f = M.fit(a, r, n), neg = f.down > 0, done = full(s);
         const room = neg ? 1.02 : 1.08, u = f.u * room, base = y => y + .19 + (neg ? .06 : 0) + f.down * room, lx = g.x0 + .36;
         const top = Array.from({ length: n }, (_, i) => ({ c: shift ? i + 1 : i, e: i + 1 })), low = top.map((_, i) => ({ c: i, e: i }));
         const gone = e => shift && e >= 1 && e <= Math.min(k, n - 1);
         g.rect(g.x0, Y2 - .04, g.x1 - g.x0, ROW + .02, { fill: '#e8f0ff', fop: .55, color: 'none', w: 0 }).rect(g.x0, Y1 - .02, g.x1 - g.x0, ROW + .02, { fill: '#e6f6f3', fop: .55, color: 'none', w: 0 });
-        for (let e = 1; e <= k && shift && e < n; e++) g.rect(e - .47, Y1 + .01, .94, Y2 + ROW - Y1 - .06, { fill: '#ffffff', fop: .8, color: C.gray, w: 2, dash: true });
+        for (let e = 1; e <= k && shift && e < n; e++) g.rect(e - .43, Y1 + .01, .86, Y2 + ROW - Y1 - .06, { fill: '#ffffff', fop: .8, color: C.gray, w: 2, dash: true });
         const bars = (list, y, col) => list.forEach(({ c, e }) => {
           const v = M.term(a, r, e), h = v[0] / v[1] * u, b = base(y), off = gone(e), key = done && !off, cl = off ? '#8a96a8' : col;
           g.rect(c - .33, b, .66, h, { color: cl, w: off ? 1.5 : 2.5, fill: cl, fop: off ? .12 : .5, dash: off });
@@ -40,7 +42,7 @@ MA.define({
           g.text(c, y + .09, pw(e, n), { fixed: true, size: .92, color: off ? '#66738a' : col, bold: !off });
         });
         bars(top, Y2, C.main); bars(low, Y1, C.min);
-        g.text(lx, base(Y2) + .12, 'rS', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.main }).text(lx, base(Y1) + .12, '−S', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.min });
+        g.text(lx, base(Y2) + .12, 'rS', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.main }).text(lx, base(Y1) + .12, '−) S', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.min });
         if (shift) {
           g.seg([g.x0, .37], [g.x1, .37], { color: C.ink, w: 2.5 });
           g.text(lx, .17, '差', { fixed: true, anchor: 'm', dx: -4, bold: true });
@@ -49,11 +51,12 @@ MA.define({
         }
       } }
   ],
-  formula: s => { const l = M.terms(s.a, s.r, s.n), n = s.n; return `$S=${n < 5 ? l.map((v, i) => i ? par(v) : tex(v)).join('+') : `${tex(l[0])}+${par(l[1])}+${par(l[2])}+\\cdots+${par(l[n - 1])}`}$`; },
-  readout: s => { const { a, r, n } = s, S = M.sum(a, r, n), D = M.rest(a, r, n); return [
-    ['$rS-S$', `$(r-1)S=ar^n-a=${tex(D)}$`, C.max],
-    ['和 $S$', `$${tex(S)}$`, C.main]]; },
-  cases: s => ({ groups: [{ title: '和の公式', items: [['r\\neq1', '$S=\\dfrac{a(r^n-1)}{r-1}$', s.r !== 1], ['r=1', '$S=na$（$r-1$ で割れない）', s.r === 1]].map(([w, then, on]) => ({ when: `$${w}$`, then, on })) }] }),
+  table: (s, on) => { const { r, n } = s, l = M.terms(A, r, n), D = full(s), S = `$${tex(M.sum(A, r, n))}$`, sum = (n < 5 ? l : [...l.slice(0, r < 0 ? 2 : 3), null, l[n - 1]]).map((v, i) => !v ? '\\cdots' : i ? par(v) : tex(v)).join('+');
+    return { title: `$S$ を2通りで計算（$a=2$）`, rows: [
+      ['全部足す', n === 1 ? S : { calc: 'add', label: `$${sum}$`, value: S }],
+      ['残り2つから', !D ? '全部打ち消すと式が出る' : r === 1 ? '$r-1=0$ で割れない' : { calc: 'two', label: `$\\dfrac{2\\cdot${rp(r)}^{${n}}-2}{${rt(r)}-1}$`, value: S }]],
+      note: D && r === 1 ? '$rS-S=0$ となり、引き算では $S$ が求められない。' : D && on('two') && (n === 1 || on('add')) ? '同じ値になる。' : '' }; },
+  cases: s => ({ groups: !full(s) ? [] : [{ title: '和の公式', items: [['r\\neq1', '$S=\\dfrac{a(r^n-1)}{r-1}$', s.r !== 1], ['r=1', '$S=na$（同じ数を $n$ 個足す）', s.r === 1]].map(([w, then, on]) => ({ when: `$${w}$`, then, on })) }] }),
   points: [
     '$rS$ を1項ずらして $S$ を引くと、残るのは両端の $ar^n$ と $-a$ だけ。',
     '$r\\neq1$ のとき $S=\\dfrac{a(r^n-1)}{r-1}=\\dfrac{a(1-r^n)}{1-r}$',

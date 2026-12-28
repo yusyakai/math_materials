@@ -16,12 +16,12 @@ MA.define({
   title: '平方の和の公式',
   lead: '注目する場所（太い輪）を動かして、3枚の表の同じ場所にある<b>3つの数</b>をくらべよう。',
   problem: '上から $k$ 段目に、数 $k$ を $k$ 個並べた $n$ 段の三角形の表がある。これを利用して、和 $S_n=1^2+2^2+\\cdots+n^2$ を $n$ の式で表せ。',
-  vary: s => s.way === 'one' ? '$n$（表の段の数）' : '$n$（表の段の数）と、注目する場所（太い輪。上から何段目の、左から何番目か）',
+  vary: s => s.way !== 'three' ? '$n$（表の段の数）' : '$n$（表の段の数）と、注目する場所（太い輪。上から何段目の、左から何番目か）',
   params: [
     { key: 'way', type: 'choice', label: '見方', init: 'three', options: [['one', '1枚の表'], ['three', '3枚並べる'], ['sum', '3枚の和']] },
-    { key: 'r', label: '場所（上から何段目）', name: '段', min: 1, max: 7, step: 1, init: 3, marks: [1, 4, 7], when: s => s.way !== 'one' },
-    { key: 'i', label: '場所（左から何番目）', name: '左から', min: 1, max: 7, step: 1, init: 1, marks: [1, 4, 7], when: s => s.way !== 'one' },
-    { key: 'n', label: '段の数 $n$', name: 'n', min: 1, max: 7, step: 1, init: 5, marks: [1, 4, 7] }
+    { key: 'r', label: '場所（上から何段目）', name: '段', min: 1, max: 7, step: 1, init: 4, marks: [1, 4, 7], when: s => s.way === 'three' },
+    { key: 'i', label: '場所（左から何番目）', name: '左から', min: 1, max: 7, step: 1, init: 2, marks: [1, 4, 7], when: s => s.way === 'three' },
+    { key: 'n', label: '段の数 $n$', name: 'n', min: 2, max: 7, step: 1, init: 5, marks: [2, 4, 7] }
   ],
   normalize: s => { const r = Math.min(s.r, s.n); return { r, i: Math.min(s.i, r) }; },
   layout: 'row',
@@ -31,8 +31,8 @@ MA.define({
         if (s.way === 'three') return { x: [-b - .3, b + .3], y: [-1.3, 2 * h + 2.45], equal: true };
         if (s.way === 'one') return { x: [-b / 2 - .1, b / 2 + 1], y: [-.6, h + .6], equal: true };
         return { x: [-b / 2 - .1, b / 2 + .1], y: [-1.05, h + .6], equal: true }; },
-      handles: s => { if (s.way === 'one') return []; const [x, y] = M.pos(s.n, s.r, s.i);
-        return (s.way === 'three' ? place(s.n) : [[0, 0]]).map(([ox, oy]) => ({ x: ox + x, y: oy + y, name: '注目する場所', move: (u, v, t) => M.nearest(t.n, u - ox, v - oy) })); },
+      handles: s => { if (s.way !== 'three') return []; const [x, y] = M.pos(s.n, s.r, s.i);
+        return place(s.n).slice(0, 1).map(([ox, oy]) => ({ x: ox + x, y: oy + y, name: '注目する場所', move: (u, v, t) => M.nearest(t.n, u - ox, v - oy) })); },
       draw(g, s) {
         const { n, way } = s, b = box(n);
         if (way === 'one') {
@@ -51,12 +51,15 @@ MA.define({
         for (const [r, i] of M.cells(n)) { const [x, y] = M.pos(n, r, i);
           g.circle([x, y], .46, { color: C.gold, w: 1.6, fill: C.band, fop: .8, n: 36 }); g.text(x, y, '2n+1', { fixed: true, size: cap(g, .34, 1.7), bold: true, secret: true }); }
         g.text(0, -.8, '場所は n(n+1)/2 か所', { fixed: true, bold: true, color: C.gold, secret: true });
-        const [x, y] = M.pos(n, s.r, s.i); ring(g, x, y, .485);
       } }
   ],
-  readout: s => { const { n } = s, T = M.three(n, s.r, s.i), N = M.count(n), one = ['$S_n$（1枚の合計）', `$\\tfrac16n(n+1)(2n+1)=${M.sum(n)}$`, C.main];
-    if (s.way === 'one') return [one];
-    return [['この場所の3つの数', `$${T.join('+')}=${2 * n + 1}$`, C.gold], ['3枚の合計', `$${2 * n + 1}\\times ${N}=${(2 * n + 1) * N}$`], one]; },
+  table: (s, on) => { const { n, way } = s; if (way === 'one') return null;
+    if (way === 'three') return { title: '同じ場所にある3つの数の和', rows: [['上の頂点', 1, 1], ['左下の頂点', n, 1], ['太い輪の場所', s.r, s.i]].map(([t, r, i], k) => { const T = M.three(n, r, i); return [t, { calc: 'p' + k, label: `$${T.join('+')}$`, value: `$${T[0] + T[1] + T[2]}$` }]; }),
+      note: on('p0') && on('p1') && on('p2') ? 'どの場所でも $2n+1$。' : '' };
+    const S = `$${M.sum(n)}$`; return { title: `$S_n$ を2通りで計算（$n=${n}$）`, rows: [
+      ['3枚の合計から', { calc: 'by3', label: `$\\dfrac13\\cdot${2 * n + 1}\\cdot${M.count(n)}$`, value: S }],
+      ['1段ずつ足す', { calc: 'add', label: `$${n < 4 ? MA.range(1, n).map(k => `${k}^2`).join('+') : `1^2+2^2+\\cdots+${n}^2`}$`, value: S }]],
+      note: on('by3') && on('add') ? '同じ値になる。$S_n=\\dfrac16n(n+1)(2n+1)$' : '' }; },
   points: [
     '$k$ 段目の和は $k\\times k=k^2$。1枚の表の合計が $S_n$、3枚では $3S_n$。',
     '3枚を重ねると、3つの数の和は<b>どの場所でも</b> $2n+1$。場所は $\\dfrac12n(n+1)$ か所。',

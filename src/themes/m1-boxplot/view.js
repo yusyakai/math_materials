@@ -1,87 +1,86 @@
 (() => {
 const { C, num } = MA, M = MA.math['m1-boxplot'];
-const S = s => M.solve(+s.n, s.x), app = v => Math.abs(v - MA.round(v, 2)) < 1e-9 ? '=' : '\\fallingdotseq ';
-const BASE = 5.5, BOX = [2.5, 4.1], MID = 3.3;            // ドットの台の高さ、箱の下と上、箱の中心
-const rad = g => Math.min((g.X(1) - g.X(0)) * .6, 14);      // ドットの半径(px)
-const nb = t => `<span style="white-space:nowrap">${t}</span>`;
-const INK = '#22304d', DOT = '#7f9be0';
+const INK = '#22304d', GREY = '#5b6780', PC = [C.main, C.max, C.min, C.sub], NAME = ['左のひげ', '箱の左', '箱の右', '右のひげ'];
+const BASE = 4.85, BOX = [2.5, 3.9], MID = 3.2, AX = .8;      // ドットの台、箱の下と上、箱の中心、目盛りの高さ
+const q = m => s => s.m === m, data = s => s.m === 'dist' ? M.people(s.p, s.c) : s.m === 'same' ? M.same(s.t) : M.LIST.slice(0, s.n);
+const mean = a => a.length > 1 ? `\\dfrac{${a.join('+')}}{2}=` : '';
+/** 重ならないように下から積む。[値, 段] の列。値の位置は動かさない */
+const stack = (g, a, d) => { const last = []; return a.map(v => { const x = g.X(v); let k = 0; while (last[k] !== undefined && x - last[k] < d) k++; last[k] = x; return [v, k]; }); };
+const ruler = (g, a, b, ticks) => { const z = g.fs / 18; g.seg([a, AX], [b, AX], { color: C.gray, w: 2 }); ticks.forEach(v => g.seg([v, AX - .1], [v, AX + .1], { color: C.gray, w: 2 }).text(v, AX, num(v), { fixed: true, dy: 15 * z, size: .85, color: GREY })); };
+/** 箱ひげ図。cols：4つの部分の色（なければ1色） */
+function box(g, r, cols) {
+  const e = [r.min, r.q1, r.q2, r.q3, r.max], cap = .38, wh = i => cols ? { color: cols[i], w: 6 } : { color: INK, w: 3 };
+  g.seg([e[0], MID], [e[1], MID], wh(0)).seg([e[3], MID], [e[4], MID], wh(3));
+  [e[0], e[4]].forEach(v => g.seg([v, MID - cap], [v, MID + cap], { color: INK, w: 3 }));
+  [1, 2].forEach(i => g.rect(e[i], BOX[0], e[i + 1] - e[i], BOX[1] - BOX[0], { fill: cols ? cols[i] : C.main, fop: cols ? .45 : .12, color: INK, w: 3 }));
+  g.seg([r.q2, BOX[0]], [r.q2, BOX[1]], { color: INK, w: 5 });
+}
+const names = (g, r) => { const z = g.fs / 18, o = { fixed: true, dy: 14 * z, color: INK, bold: true }; g.text(r.q1, BOX[0], 'Q_{1}', { ...o, anchor: 'r', dx: 5 * z }).text(r.q3, BOX[0], 'Q_{3}', { ...o, anchor: 'l', dx: -5 * z }).text(r.q2, BOX[0], '中央値', { ...o, dy: 33 * z, size: .9 }); };
+function drawPeople(g, s) {
+  const a = data(s), r = M.summary(a), rad = MA.clamp(g.kx * 1.08, 4.4, 12), top = 9.1, same = s.m === 'same';
+  if (same) g.poly([[35, BASE], [45, BASE], [45, top], [35, top]], { fill: C.band, fop: .55, color: 'none' }).text(40, top, '35〜45分', { fixed: true, dy: -g.fs * .7, color: C.gold, bold: true, size: .9 });
+  [r.q1, r.q2, r.q3].forEach(v => g.seg([v, BOX[1]], [v, same ? top : 9.6], { color: C.gray, w: 1.8, dash: true }));
+  g.seg([1, BASE], [79, BASE], { color: INK, w: 2 }); ruler(g, 1, 79, same ? [5, 30, 40, 50, 75] : [20, 40, 60]); if (!same) g.text(79, AX, '分', { fixed: true, dy: 15 * g.fs / 18, size: .85, color: GREY });
+  box(g, r, PC); names(g, r);
+  stack(g, a, rad * 2 + .6).forEach(([v, k], i) => g.pt(v, g.uy(g.Y(BASE) - rad - 1.5 - k * (rad * 2 + .6)), { color: PC[Math.floor(i / 10)], r: rad / g.u }));
+}
+function drawList(g, s) {
+  const a = data(s), r = M.summary(a), z = g.fs / 18, n = s.n, h = r.seats.h, y = g.uy(g.Y(6) - 9 * z), Y = 6, br = 7.75;
+  const col = i => i < h ? C.main : i >= n - h ? C.min : C.max, dot = 9 * g.u;
+  g.seg([1, Y], [36, Y], { color: INK, w: 2 }); ruler(g, 1, 36, [10, 20, 30]);
+  if (s.box) {
+    box(g, r); names(g, r);
+    [['q1', C.main], ['q2', C.max], ['q3', C.min]].forEach(([k, c]) => { const v = r[k], e = r.seats[k].map(i => a[i - 1]); g.seg([v, BOX[0]], [v, Y], { color: c, w: 2.4, dash: true }).seg([v, BOX[0]], [v, BOX[1]], { color: c, w: 6 }); if (e.length > 1) g.seg([e[0], Y], [e[1], Y], { color: c, w: 7 }); });
+  }
+  [[0, h - 1, '下位', C.main], [n - h, n - 1, '上位', C.min]].forEach(([i, j, t, c]) => { const l = a[i] - .7, u = a[j] + .7; g.seg([l, br], [u, br], { color: c, w: 3 }).seg([l, br], [l, br - .3], { color: c, w: 3 }).seg([u, br], [u, br - .3], { color: c, w: 3 }).text((l + u) / 2, br, `${t} ${h}個`, { fixed: true, dy: -14 * z, color: c, bold: true }); });
+  if (n % 2) g.text(a[h], br, '除く', { fixed: true, dy: -14 * z, color: C.max, bold: true });
+  a.forEach((v, i) => g.pt(v, Y, { color: col(i), r: dot / g.u }).text(v, Y, num(v), { fixed: true, dy: -21 * z, color: col(i), bold: true, size: .95 }));
+}
+const list = s => M.LIST.slice(0, s.n).map(v => `$${v}$`).join(', ');
 MA.define({
   id: 'm1-boxplot', subject: '1', unit: 'データの分析',
-  title: '箱ひげ図とデータの動き',
-  lead: '点 $\\mathrm{P}$ を<b>1つだけ</b>動かして、平均値と箱ひげ図の<b>どこが、いつ動くか</b>を見くらべよう。',
-  problem: s => `データ $${M.BASE[s.n].join('$, $')}$, $x$（$x$ は整数）の平均値、中央値、四分位数は、$x$ の値でどう変わるか。`,
-  vary: '$x$（点 $\\mathrm{P}$ の値）を $0$ から $32$ まで',
+  title: '箱ひげ図と分布',
+  lead: '箱やひげの長さは人数ではなく散らばりを表す。40人の分布を動かして、区間の長さと人数を比べる。',
+  problem: s => s.m === 'dist' ? '40人の通学時間（同じ時間の人はいない）の箱ひげ図で、左右のひげと、箱の左・右の4つの区間の長さと、入る人数を比べよ。'
+    : s.m === 'same' ? '40人の通学時間（分、同じ値はない）の最小値は $5$、$Q_1$ は $30$、中央値は $40$、$Q_3$ は $50$、最大値は $75$ である。$30$〜$50$ 分の人数、$35$〜$45$ 分の人数は決まるか。'
+    : `次の $${s.n}$ 個のデータの中央値、第1四分位数 $Q_1$、第3四分位数 $Q_3$、四分位範囲を求めよ。<br>${list(s)}`,
+  vary: s => s.m === 'dist' ? '分布の山の位置（分）と、山への集まり具合' : s.m === 'same' ? '40人の時間（箱ひげ図の5つの値は変えない）' : 'データの個数 $n$ を $9$ から $12$ まで',
   params: [
-    { key: 'x', label: '$x$', name: 'Pの値', min: 0, max: 32, step: 1, init: 24, marks: [2, 13, 16, 28] },
-    { key: 'n', type: 'choice', pick: true, label: 'データの個数', init: 11, options: [[11, '11個'], [12, '12個']] },
-    { key: 'out', type: 'toggle', label: '外れ値を分けてかく（○）', init: false },
-    { key: 'g', type: 'toggle', label: '動き方をグラフにする', init: false }
+    { key: 'm', type: 'choice', pick: true, label: '問い', init: 'dist', options: [['dist', '長さと人数'], ['same', '同じ箱ひげ図'], ['calc', '四分位数の求め方']] },
+    { key: 'p', label: '山の位置', name: '山の位置', min: 15, max: 65, step: 1, init: 24, marks: [15, 40, 65], when: q('dist') },
+    { key: 'c', label: '集まり具合', name: '集まり具合', min: 1, max: 5, step: .1, init: 2.4, marks: [[1, '一様'], [5, '集中']], when: q('dist') },
+    { key: 't', label: '山の分かれ方', name: '山の分かれ方', min: 0, max: 10, step: .5, init: 0, marks: [[0, '1つ'], [10, '2つ']], when: q('same') },
+    { key: 'n', label: '$n$', name: '個数n', min: 9, max: 12, step: 1, init: 11, marks: [9, 10, 11, 12], when: q('calc') },
+    { key: 'box', type: 'toggle', label: '箱ひげ図をかく', init: false, when: q('calc') }
   ],
-  layout: 'row',
   plots: [
-    { ratio: .84, title: '●はデータ1個。箱の線は<b style="color:#0b7a75">緑</b>と<b style="color:#d9480f">オレンジ</b>の点で決まる', view: { x: [-1.6, 33.6], y: [0, 10], pad: [6, 6, 6, 6] }, draw(g, s) {
-      const r = S(s), z = g.fs / 18, rp = rad(g), dotY = k => g.uy(g.Y(BASE) - rp * (2 * k + 1) - 1), top = 9.35, grey = '#5b6780';
-      // 目盛り
-      for (let v = 0; v <= 32; v++) { const five = v % 5 === 0; g.seg([v, .95], [v, five ? 1.2 : 1.08], { color: C.gray, w: five ? 2 : 1 }); if (v % 10 === 0) { g.text(v, .95, num(v), { fixed: true, dy: 13 * z, size: .85, color: grey }); } }
-      g.seg([-.8, .95], [32.8, .95], { color: C.gray, w: 2 });
-      // 外れ値の境目
-      if (s.out) [[-1.6, r.lo, r.lo, 'l'], [r.hi, 33.6, r.hi, 'r']].forEach(([a, b, v, an]) => { g.poly([[a, .95], [b, .95], [b, 8.7], [a, 8.7]], { close: true, fill: C.gold, fop: .14, color: 'none' }); g.seg([v, .95], [v, 8.7], { color: C.gold, w: 2.4, dash: true });
-        g.text(v, top, '境目', { fixed: true, anchor: 'm', color: C.gold, bold: true, size: .9 }); });
-      // 席から箱へおろす線
-      const seats = [], line = (k, v, c, y1) => { const st = r.seats[k]; g.seg([v, y1], [v, BASE + .02], { color: c, w: 2.2, dash: true }); if (st.length === 2) { const [p, q] = st.map(i => r.items[i - 1].v); if (q > p) seats.push([p, q, c]); } };
-      line('q1', r.q1, C.min, BOX[1]); line('q3', r.q3, C.min, BOX[1]); line('q2', r.q2, C.max, BOX[1]);
-      // 平均（つり合いの位置）
-      g.seg([r.mean, MID], [r.mean, 8.75], { color: C.sub, w: 2.4 });
-      g.text(r.mean, top, '平均値', { fixed: true, color: C.sub, bold: true });
-      g.seg([-.8, BASE], [32.8, BASE], { color: INK, w: 2.4 }); seats.forEach(([p, q, c]) => g.seg([p, BASE], [q, BASE], { color: c, w: 7 }));
-      const h = 10 * z; g.poly([[r.mean, BASE], [g.ux(g.X(r.mean) - h * .8), g.uy(g.Y(BASE) + h * 1.3)], [g.ux(g.X(r.mean) + h * .8), g.uy(g.Y(BASE) + h * 1.3)]], { close: true, fill: C.sub, fop: 1, color: C.sub, w: 1 });
-      // 箱ひげ図
-      const L = s.out ? r.wl : r.min, R = s.out ? r.wr : r.max, cap = .42;
-      g.seg([L, MID], [r.q1, MID], { color: INK, w: 3 }).seg([r.q3, MID], [R, MID], { color: INK, w: 3 }).seg([L, MID - cap], [L, MID + cap], { color: INK, w: 3 }).seg([R, MID - cap], [R, MID + cap], { color: INK, w: 3 });
-      g.poly([[r.q1, BOX[0]], [r.q3, BOX[0]], [r.q3, BOX[1]], [r.q1, BOX[1]]], { close: true, fill: C.main, fop: .14, color: INK, w: 3 });
-      g.seg([r.q1, BOX[0]], [r.q1, BOX[1]], { color: C.min, w: 6 }).seg([r.q3, BOX[0]], [r.q3, BOX[1]], { color: C.min, w: 6 }).seg([r.q2, BOX[0]], [r.q2, BOX[1]], { color: C.max, w: 6 });
-      const c = 6 * z, mx = g.X(r.mean), my = g.Y(MID); g.seg([g.ux(mx - c), g.uy(my)], [g.ux(mx + c), g.uy(my)], { color: C.sub, w: 3.4 }).seg([g.ux(mx), g.uy(my - c)], [g.ux(mx), g.uy(my + c)], { color: C.sub, w: 3.4 });
-      if (s.out) r.out.forEach(v => g.pt(v, MID, { open: true, r: 7, color: C.accent }));
-      g.text(r.q1, BOX[0], 'Q_{1}', { fixed: true, dy: 13 * z, color: C.min, bold: true, anchor: 'r', dx: 6 * z }).text(r.q3, BOX[0], 'Q_{3}', { fixed: true, dy: 13 * z, color: C.min, bold: true, anchor: 'l', dx: -6 * z });
-      g.text(r.q2, BOX[0], '中央値', { fixed: true, dy: 31 * z, color: C.max, bold: true, size: .92 });
-      // ドット
-      const seat = i => r.seats.q2.includes(i) ? C.max : r.seats.q1.includes(i) || r.seats.q3.includes(i) ? C.min : null;
-      r.items.forEach((t, i) => { const col = seat(i + 1), y = dotY(t.k); if (t.p) { if (col) g.pt(t.v, y, { color: col, r: (rp + 4 * z) / g.u }); g.pt(t.v, y, { color: C.accent, r: rp / g.u }); g.text(t.v, y, 'P', { fixed: true, dy: -Math.max(rp + 14 * z, 18 + 9 * z), color: C.accent, bold: true }); } else g.pt(t.v, y, { color: col || DOT, r: rp / g.u }); });
-    }, handles: (s, g) => { const r = S(s), t = r.items[r.rank - 1], rp = rad(g); return [{ x: s.x, y: g.uy(g.Y(BASE) - rp * (2 * t.k + 1) - 1), name: '点P', move: x => ({ x }) }]; } },
-    { ratio: .62, when: s => s.g, title: '横軸は $x$：<b style="color:#7c3aed">平均値</b>・<b style="color:#d9480f">中央値</b>・<b style="color:#0b7a75">四分位数</b>',
-      view: { x: [-3.2, 35], y: [9.2, 20.6] }, draw(g, s) {
-      const n = +s.n, r = S(s), f = k => x => M.solve(n, x)[k], z = g.fs / 18, o = { from: 0, to: 32, n: 640 };
-      for (const v of [10, 20]) { g.text(0, v, num(v), { fixed: true, anchor: 'r', dx: -6 * z, size: .82, color: '#5b6780' }); }
-      for (let v = 0; v <= 30; v += 10) g.text(v, 10, num(v), { fixed: true, dy: 13 * z, size: .82, color: '#5b6780' });
-      g.seg([0, 10], [32.6, 10], { color: C.gray, w: 2 }).seg([0, 10], [0, 20.2], { color: C.gray, w: 2 }).text(33.2, 10, 'x', { fixed: true });
-      g.fn(f('q1'), { ...o, color: C.min, w: 2.6, dash: true }).fn(f('q3'), { ...o, color: C.min, w: 2.6, dash: true }).fn(f('mean'), { ...o, color: C.sub, w: 3.6 }).fn(f('q2'), { ...o, color: C.max, w: 5 });
-      g.seg([s.x, 10], [s.x, 20.2], { color: C.accent, w: 2, dash: true });
-      g.text(32, f('q1')(32), 'Q_{1}', { fixed: true, anchor: 'l', dx: 5 * z, color: C.min, bold: true }).text(32, f('q3')(32), 'Q_{3}', { fixed: true, anchor: 'l', dx: 5 * z, color: C.min, bold: true });
-      for (const [k, c] of [['q1', C.min], ['q3', C.min], ['mean', C.sub], ['q2', C.max]]) g.pt(s.x, r[k], { color: c, r: 6.5 });
-    } }
+    { ratio: .84, when: s => s.m !== 'calc', view: { x: [0, 80], y: [0, 10], pad: [6, 12, 6, 12] }, draw: drawPeople },
+    { ratio: .84, when: q('calc'), view: { x: [0, 37], y: [0, 10], pad: [6, 12, 6, 12] }, draw: drawList }
   ],
-  readout: s => { const r = S(s), seat = r.seats.q2.map(i => `${i}番目`).join('と'); return [
-    s.out ? null : ['平均値', `$\\dfrac{${r.base}+x}{${r.n}}${app(r.mean)}${num(r.mean)}$`, C.sub],
-    ['中央値', `$${num(r.q2)}$（${seat}${r.seats.q2.length > 1 ? 'の平均' : ''}）`, C.max],
-    ['四分位数', `$Q_1=${num(r.q1)},\\ Q_3=${num(r.q3)}$`, C.min],
-    s.out ? ['外れ値', `$${num(r.lo)}$ より小さいか $${num(r.hi)}$ より大きい値：${r.out.length ? `<b>$${r.out.map(v => num(v)).join(',\\ ')}$</b>` : 'なし'}`, C.gold] : null].filter(Boolean); },
+  table: (s, on) => {
+    const a = data(s);
+    if (s.m === 'dist') { const P = M.parts(a); return { head: ['区間', '長さ（分）', '入る人数'], rows: P.map((e, i) => [`<span style="color:${PC[i]}">■ ${NAME[i]}</span>`, `$${num(e.len, 1)}$`, { calc: 'n' + i, label: '人数', ask: 'を数える', value: `$${e.n}$ 人` }]), note: [0, 1, 2, 3].every(i => on('n' + i)) ? '長さが変わっても、人数はどこも全体の $25\\,\\%$。' : '' }; }
+    if (s.m === 'same') return { head: ['範囲', '人数'], rows: [['$30$〜$50$ 分（箱の中）', { calc: 'in', label: '人数', ask: 'を数える', value: `$${M.count(a, 30, 50)}$ 人` }], ['$35$〜$45$ 分', { calc: 'mid', label: '人数', ask: 'を数える', value: `$${M.count(a, 35, 45)}$ 人` }]], note: on('in') && on('mid') ? '箱の中の人数は決まる。その内側の人数は決まらない。' : '' };
+    const r = M.summary(a), f = k => `$${mean(r.seats[k].map(i => a[i - 1]))}${num(r[k])}$`, h = r.seats.h;
+    return { head: ['使うデータ', '求める値'], rows: [[`全体 $${s.n}$ 個`, { calc: 'q2', label: '中央値', value: f('q2') }], [`下位 $${h}$ 個`, { calc: 'q1', label: '$Q_1$', value: f('q1') }], [`上位 $${h}$ 個`, { calc: 'q3', label: '$Q_3$', value: f('q3') }], ['四分位範囲', { calc: 'iqr', label: '$Q_3-Q_1$', value: `$${num(r.iqr)}$` }]] };
+  },
   points: [
-    '平均値は「合計 ÷ 個数」。どの1個が動いても変わる。',
-    '中央値・四分位数は、小さい順に並べたときの、決まった<b>順番</b>の値で決まる。',
-    '$Q_1$ は下位、$Q_3$ は上位のデータの中央値。個数が奇数なら、真ん中の1個は除く。',
-    '外れ値の目安：箱の両端から、四分位範囲 $Q_3-Q_1$ の $1.5$ 倍より遠い値。'
+    '4つの区間（左右のひげ、箱の左と右）には、どれも全体の約 $25\\,\\%$ のデータが入る。',
+    '区間が長い所は、データが多いのではなく、散らばりが大きい。',
+    '分布の山の数や、箱の中の細かい散らばり方は、箱ひげ図からは分からない。',
+    '$Q_1$ は下位の中央値、$Q_3$ は上位の中央値。個数が奇数なら真ん中の1個を除いて分ける。'
   ],
   exercises: [
     { level: '基本', q: '次の9個のデータの最小値、$Q_1$、中央値、$Q_3$、最大値を求め、四分位範囲を答えよ。<br>$7,\\ 3,\\ 12,\\ 5,\\ 9,\\ 15,\\ 4,\\ 8,\\ 10$', hint: 'まず小さい順に並べる。真ん中の1個は下位にも上位にも入れない。',
-      a: '小さい順に $3,\\ 4,\\ 5,\\ 7,\\ 8,\\ 9,\\ 10,\\ 12,\\ 15$。中央値は5番目の $8$。<br>下位 $3,4,5,7$ から $Q_1=(4+5)\\div2=4.5$、上位 $9,10,12,15$ から $Q_3=(10+12)\\div2=11$。<br>最小値 $3$、最大値 $15$、四分位範囲は $11-4.5=6.5$。' },
-    { level: '基本', q: '次の10個のデータについて、$Q_1-1.5\\times$（四分位範囲）より小さい値と、$Q_3+1.5\\times$（四分位範囲）より大きい値を外れ値とする。外れ値をすべて求めよ。また、外れ値を分けてかく箱ひげ図で、ひげの両端の値を答えよ。<br>$6,\\ 18,\\ 20,\\ 21,\\ 23,\\ 24,\\ 25,\\ 26,\\ 28,\\ 38$', hint: '下位5個、上位5個の中央値を求める。',
-      a: '$Q_1=20,\\ Q_3=26$ で、四分位範囲は $6$。境目は $20-9=11$ と $26+9=35$。<br>外れ値は $6$ と $38$。ひげは、残りの最小値 $18$ と最大値 $28$ までのばす。' },
-    { level: '標準', q: '10人のテストの得点は、' + nb('平均値 $62$、') + nb('中央値 $60$、') + nb('$Q_1=52$、') + nb('$Q_3=71$、') + nb('最小値 $41$、') + nb('最大値 $88$ で、') + '$88$ 点は1人だけだった。ところが、この $88$ 点は記入ミスで、正しくは $98$ 点だった。なおすと、平均値、中央値、四分位範囲、範囲はそれぞれいくつになるか。', hint: '合計はいくつ増えるか。並び順は変わるか。',
-      a: '合計が $10$ 増えるので、平均値は $62+10\\div10=63$。<br>いちばん大きい値のままなので並び順は変わらず、中央値 $60$ と四分位範囲 $71-52=19$ は変わらない。<br>範囲は $88-41=47$ から $98-41=57$ になる。' },
-    { level: '標準', q: '40人のテスト（得点は整数）の' + nb('最小値は $20$、') + nb('$Q_1=45$、') + nb('中央値は $60$、') + nb('$Q_3=70$、') + '最大値は $95$ だった。次の①〜④のうち、必ず正しいといえるものをすべて選べ。<br>① 平均値は $60$ 点である。<br>② $60$ 点以上の人は20人以上いる。<br>③ $45$ 点以上 $70$ 点以下の人は20人以上いる。<br>④ $45$ 点以上 $60$ 点未満の人は、$60$ 点以上 $70$ 点未満の人より多い。', hint: '小さい順に並べると、中央値は20番目と21番目の平均、$Q_1$ は10番目と11番目の平均、$Q_3$ は30番目と31番目の平均。',
-      a: '必ず正しいのは<b>②と③</b>。<br>① 箱の中の線は中央値で、平均値は箱ひげ図からは分からない。<br>② 20番目と21番目の平均が $60$ だから、21番目は $60$ 以上。21番目から40番目までの20人が $60$ 点以上。<br>③ 11番目は $45$ 以上、30番目は $70$ 以下。11番目から30番目までの20人がこの間に入る。<br>④ 箱の左側が長いのは散らばりが大きいからで、人数が多いからではない。' },
-    { level: '発展', q: '7個のデータ $4,\\ 6,\\ 9,\\ 11,\\ 13,\\ 17,\\ a$ がある（$a$ は整数）。<br>(1) 中央値を $a$ の値で場合分けして求めよ。<br>(2) 平均値と中央値が等しくなる $a$ の値をすべて求めよ。', hint: '中央値は4番目の値。$a$ が $9$ と $11$ の間にあるかどうかで分ける。',
-      a: '<p>(1) $a$ 以外の真ん中の2つは $9$ と $11$。よって<br>$a\\leqq9$ のとき $9$<br>$9<a<11$ のとき $a$（整数なので $a=10$）<br>$a\\geqq11$ のとき $11$</p><p>(2) 平均値は $\\dfrac{60+a}{7}$。</p><p>$a\\leqq9$ のとき $60+a=63$ から $a=3$<br>$9<a<11$ のとき $60+a=7a$ から $a=10$<br>$a\\geqq11$ のとき $60+a=77$ から $a=17$</p><p>どれも場合の条件に合うので、$a=3,\\ 10,\\ 17$。</p>' }
+      a: '小さい順に $3,\\ 4,\\ 5,\\ 7,\\ 8,\\ 9,\\ 10,\\ 12,\\ 15$。中央値は5番目の $8$。<br>下位 $3,4,5,7$ から $Q_1=\\dfrac{4+5}{2}=4.5$、上位 $9,10,12,15$ から $Q_3=\\dfrac{10+12}{2}=11$。<br>最小値 $3$、最大値 $15$、四分位範囲は $11-4.5=6.5$。' },
+    { level: '基本', q: '40人のテスト（得点は整数）の最小値は $20$、$Q_1=45$、中央値は $60$、$Q_3=70$、最大値は $95$ だった。次の①〜④のうち、必ず正しいといえるものをすべて選べ。<br>① 平均値は $60$ 点である。<br>② $60$ 点以上の人は20人以上いる。<br>③ $45$ 点以上 $70$ 点以下の人は20人以上いる。<br>④ $45$ 点以上 $60$ 点未満の人は、$60$ 点以上 $70$ 点未満の人より多い。', hint: '小さい順に並べると、中央値は20番目と21番目の平均、$Q_1$ は10番目と11番目の平均、$Q_3$ は30番目と31番目の平均。',
+      a: '必ず正しいのは<b>②と③</b>。<br>① 箱の中の線は中央値で、平均値は箱ひげ図からは分からない。<br>② 21番目は $60$ 以上だから、21番目から40番目までの20人が $60$ 点以上。<br>③ 11番目は $45$ 以上、30番目は $70$ 以下。11番目から30番目までの20人がこの間に入る。<br>④ 箱の左が長いのは散らばりが大きいからで、人数が多いからではない。' },
+    { level: '標準', q: '次の表は、40人の1日の読書時間（分）をまとめたものである。<table style="margin:.4em 0;border-collapse:collapse">' + [['時間', '$0$〜$10$', '$10$〜$20$', '$20$〜$30$', '$30$〜$40$', '$40$〜$50$', '$50$〜$60$'], ['人数', '$3$', '$9$', '$12$', '$8$', '$5$', '$3$']].map(r => `<tr>${r.map((c, i) => `<t${i ? 'd' : 'h'} style="padding:.2em .5em;border:1px solid #c9d2e6;text-align:center">${c}</t${i ? 'd' : 'h'}>`).join('')}</tr>`).join('') + '</table>（各階級は左の値以上、右の値未満）<br>このデータの箱ひげ図の $Q_1$、中央値、$Q_3$ の組として考えられるものを、ア〜エから選べ。<br>ア　$16,\\ 26,\\ 37$　　イ　$22,\\ 27,\\ 36$<br>ウ　$14,\\ 24,\\ 43$　　エ　$17,\\ 33,\\ 38$', hint: '人数を左から足して、10・11番目、20・21番目、30・31番目の人がどの階級にいるかを調べる。',
+      a: '左から足した人数は $3,\\ 12,\\ 24,\\ 32,\\ 37,\\ 40$。<br>10・11番目は $10$〜$20$、20・21番目は $20$〜$30$、30・31番目は $30$〜$40$ の階級にいる。<br>$Q_1$、中央値、$Q_3$ がこの順にこの階級に入るのは<b>ア</b>だけ。' },
+    { level: '標準', q: '次の10個のデータについて、$Q_1-1.5\\times$（四分位範囲）より小さい値と、$Q_3+1.5\\times$（四分位範囲）より大きい値を外れ値とする。外れ値をすべて求めよ。<br>$6,\\ 18,\\ 20,\\ 21,\\ 23,\\ 24,\\ 25,\\ 26,\\ 28,\\ 38$', hint: '下位5個、上位5個の中央値を求める。',
+      a: '$Q_1=20,\\ Q_3=26$ で、四分位範囲は $6$。<br>境目は $20-9=11$ と $26+9=35$ だから、外れ値は $6$ と $38$。' },
+    { level: '発展', q: '8個のデータ $3,\\ 6,\\ 8,\\ 11,\\ 13,\\ 16,\\ 20,\\ a$ の四分位範囲が $9$ になるような整数 $a$ をすべて求めよ。', hint: '$a\\leqq 11$ なら $a$ は下位、$a\\geqq 11$ なら上位に入る。',
+      a: '<p>$a\\leqq11$ のとき、上位は $11,13,16,20$ で $Q_3=14.5$。よって $Q_1=5.5$。<br>下位は $3,6,8,a$ で、真ん中の2つの和が $11$ になるのは $6$ と $a$ が並ぶときだから $a=5$。</p><p>$a\\geqq11$ のとき、下位は $3,6,8,11$ で $Q_1=7$。よって $Q_3=16$。<br>上位は $13,16,20,a$ で、真ん中の2つの和が $32$ になるのは $16$ と $a$ が並ぶときだから $a=16$。</p><p>どちらも条件に合うので $a=5,\\ 16$。</p>' }
   ]
 });
 })();

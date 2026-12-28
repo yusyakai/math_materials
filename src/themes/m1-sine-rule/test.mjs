@@ -1,24 +1,33 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m1-sine-rule');
+const { m, t, MA } = load('m1-sine-rule');
 const near = (a, b, e, msg = '') => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`), D = Math.PI / 180, sq = Math.sqrt;
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 /** 別の方法：座標だけから、2つのベクトルの向きの差で角を測る（円周角も正弦定理も使わない） */
 const measure = (V, P, Q) => { const u = [P[0] - V[0], P[1] - V[1]], v = [Q[0] - V[0], Q[1] - V[1]]; return Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), u[0] * v[0] + u[1] * v[1]) / D; };
 /** 別の方法：3点から等距離の点を連立方程式で求める外接円の半径 */
 const circum = (A, B, C) => { const d = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1])), s = p => p[0] ** 2 + p[1] ** 2, x = (s(A) * (B[1] - C[1]) + s(B) * (C[1] - A[1]) + s(C) * (A[1] - B[1])) / d, y = (s(A) * (C[0] - B[0]) + s(B) * (A[0] - C[0]) + s(C) * (B[0] - A[0])) / d; return dist([x, y], A); };
-const as = MA.range(3, 10, .5), ds = MA.range(-170, 170, 5);
-test('座標から測った辺・角と一致し、3つの比がどれも 2R（全目盛り）', () => {
-  let none = 0; const seen = new Set();
-  for (const a of as) for (const d of ds) { const r = m.tri(a, d), at = `a=${a} d=${d}`; near(dist(r.B, r.C), a, 1e-9, at); seen.add(r.kind);
-    if (r.kind === 'none') { none++; near(dist(r.A, r.C), 0, 1e-6, at); continue; }
-    const A = measure(r.A, r.B, r.C), B = measure(r.B, r.C, r.A), C = measure(r.C, r.A, r.B);
-    near(r.angA, A, 1e-6, at); near(r.angB, B, 1e-6, at); near(r.angC, C, 1e-6, at); near(A + B + C, 180, 1e-6, at); near(circum(r.A, r.B, r.C), 5, 1e-6, at);
-    for (const [k, t] of [[a, A], [dist(r.C, r.A), B], [dist(r.A, r.B), C]]) near(k / Math.sin(t * D), 10, 1e-6, at);
-    near(r.b, dist(r.C, r.A), 1e-12); near(r.c, dist(r.A, r.B), 1e-12); assert.equal(r.kind, A < 90 - 1e-6 ? 'acute' : A > 90 + 1e-6 ? 'obtuse' : 'right', at); }
-  assert.equal(none, 2); assert.equal(seen.size, 4); // a=5,d=120 と a=10,d=0 だけ A が C に重なる
+const all = k => { const p = t.params.find(p => p.key === k); return MA.range(p.min, p.max, p.step); }, ds = all('d'), Rs = all('R'), as = R => all('a').filter(a => a <= 2 * R);
+/** 別の方法：座標から求めた面積 S（外積）で、abc/(2S) = 2R */
+const area = (A, B, C) => Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) / 2;
+test('座標から測った辺・角と一致し、3つの比がどれも abc/2S＝2R（全目盛り・全R）', () => {
+  let none = []; const seen = new Set();
+  for (const R of Rs) for (const a of as(R)) for (const d of ds) { const r = m.tri(a, d, R), at = `R=${R} a=${a} d=${d}`; near(dist(r.B, r.C), a, 1e-9, at); seen.add(r.kind);
+    if (r.kind === 'none') { none.push(`${a / R},${d}`); near(dist(r.A, r.C), 0, 1e-6, at); continue; }
+    const A = measure(r.A, r.B, r.C), B = measure(r.B, r.C, r.A), C = measure(r.C, r.A, r.B), b = dist(r.C, r.A), c = dist(r.A, r.B);
+    near(r.angA, A, 1e-6, at); near(r.angB, B, 1e-6, at); near(r.angC, C, 1e-6, at); near(A + B + C, 180, 1e-6, at); near(r.b, b, 1e-12); near(r.c, c, 1e-12);
+    if (Math.min(b, c) > .01) { near(circum(r.A, r.B, r.C), R, 1e-6, at); near(a * b * c / 2 / area(r.A, r.B, r.C), 2 * R, 1e-6, at); }
+    for (const [k, x] of [[a, A], [b, B], [c, C]]) near(k / Math.sin(x * D), 2 * R, 1e-6, at); assert.equal(r.kind, A < 90 - 1e-6 ? 'acute' : A > 90 + 1e-6 ? 'obtuse' : 'right', at); }
+  assert.deepEqual([...new Set(none)].sort(), ['1,120', '2,0']); assert.equal(none.length, 2 * Rs.length); assert.equal(seen.size, 4); // a=R で d=120、a=2R で d=0 のときだけ A が C に重なる
 });
-test('A が A′ に来ると BA が直径で C が直角。A と A′ の角は等しいか、和が180°', () => { for (const a of as) if (a < 10) { const r = m.tri(a, 0); near(dist(r.A, r.B), 10, 1e-9); near(measure(r.C, r.A, r.B), 90, 1e-6); assert.ok(r.rightC);
-  for (const d of ds) { const q = m.tri(a, d); if (q.kind !== 'none') { const x = measure(q.A, q.B, q.C), p = measure(q.P, q.B, q.C); near(q.kind === 'acute' ? x : 180 - x, p, 1e-6, `${a} ${d}`); } } } });
+test('A が A′ に来ると BA が直径で C が直角。A と A′ の角は等しいか和が180°で、sin A′=a/2R', () => { for (const R of Rs) for (const a of as(R)) if (a < 2 * R) { const r = m.tri(a, 0, R); near(dist(r.A, r.B), 2 * R, 1e-9); near(measure(r.C, r.A, r.B), 90, 1e-6); assert.ok(r.rightC); near(Math.sin(measure(r.P, r.B, r.C) * D), a / 2 / R, 1e-9);
+  for (const d of ds) { const q = m.tri(a, d, R); if (q.kind !== 'none') { const x = measure(q.A, q.B, q.C), p = measure(q.P, q.B, q.C); near(q.kind === 'acute' ? x : 180 - x, p, 1e-6, `${a} ${d}`); } } } });
+test('表：画面に出た辺と sin の値で割っても 2R になり、ボタンの結果も 2R。結論は3つ押したときだけ', () => {
+  const val = x => +x.replace(/<[^>]*>|\\textcolor\{[^}]*\}|\\sin|\\fallingdotseq|[^\d.]/g, ''); let n = 0;
+  for (const R of Rs) for (const a of as(R)) for (const d of ds) { const s = MA.fix(t, { ...MA.initState(t), a, d, R }), T = t.table(s, () => true), at = JSON.stringify(s); assert.equal(s.a, a); if (m.tri(a, d, R).kind === 'none') { assert.ok(T.rows.every(r => typeof r[2] === 'string')); continue; }
+    for (const [x, y, z] of T.rows) { n++; near(val(x) / val(y) / 2 / R, 1, 1.1e-3, `${at} ${x} ${y}`); assert.equal(z.value, `$${2 * R}$`, at); } assert.match(T.note, new RegExp(`\\$${2 * R}\\$`)); assert.equal(t.table(s, k => k !== 'c').note, ''); }
+  assert.ok(n > 10000);
+});
+test('R を小さくすると、a は直径 2R をこえない', () => { for (const R of Rs) for (const a of all('a')) { const s = MA.fix(t, { ...MA.initState(t), a, R }); assert.equal(s.a, Math.min(a, 2 * R)); assert.equal(s.R, R); } });
 /** 別の方法：半直線の上を細かく歩き、C からの距離が a を横切る回数と、触れて離れる回数を数える */
 const walk = (T, b, a, h = .0005) => { const C = [b * Math.cos(T * D), b * Math.sin(T * D)], f = x => dist(C, [x, 0]) - a, out = []; const x0 = 1e-4;
   for (let i = 0, p = f(x0); i < 50000; i++) { const x = x0 + (i + 1) * h, q = f(x); if (p * q < 0) out.push(x - h / 2); else if (Math.abs(q) < 1e-7 && f(x - h) > q && f(x + h) > q) { out.push(x); } p = q; } return out; };

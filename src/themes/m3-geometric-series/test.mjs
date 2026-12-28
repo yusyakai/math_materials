@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m3-geometric-series');
+const { m, t, MA } = load('m3-geometric-series');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${msg}: ${a} ≠ ${b}`);
 /** 別の方法：かけ算をくり返して1項ずつ足す */
 const add = (a, r, n) => { let t = a, s = 0; for (let i = 0; i < n; i++) { s += t; t *= r; } return s; };
@@ -13,6 +13,11 @@ test('和と収束・発散が、長く足した結果のふるまいと一致�
     const h = v.slice(0, 9), d = h.slice(1).map((x, i) => x - h[i]), up = d.every(x => x > 0), alt = d.every((x, i) => i === 0 || x * d[i - 1] < 0), last = Math.abs(d.at(-1)), first = Math.abs(d[0]);
     const k = v.every(x => x === 0) ? 0 : settled ? (alt ? 4 : 3) : up ? (Math.abs(last - first) < 1e-9 ? 2 : 1) : Math.abs(last - first) < 1e-9 ? 5 : 6; assert.equal(m.kind(a, r), k, at); } });
 test('残りは、後ろの項を直接足したものと一致し、全体の r^n 倍', () => { for (const a of as) for (const r of rs) for (const n of [1, 2, 7, 20]) { if (!m.conv(a, r)) { assert.equal(m.rest(a, r, n), null); continue; } let t = a, s = 0; for (let i = 0; i < 1500; i++) { if (i >= n) s += t; t *= r; } near(m.rest(a, r, n), s, 1e-8, `a=${a} r=${r} n=${n}`); near(m.rest(a, r, n), m.total(a, r) * r ** n, 1e-8, '倍'); } });
+test('表の値：足し算でためた和、x=a+rx の解と一致。n を増やして近づくのは収束するときだけ（全目盛り）', () => {
+  const read = v => { const z = v.match(/^\$(-?[\d.]+)(\\cdots)?\$$/); return [Number(z[1]), !!z[2], (z[1].split('.')[1] || '').length]; }, same = (c, v, msg) => { const [w, more, d] = read(c), e = Math.abs(v) - Math.abs(w); assert.ok(more ? e > -2e-7 && e < 10 ** -d + 2e-7 : Math.abs(e) < 1e-7, `${msg}: ${c} ${v}`); if (w) assert.equal(Math.sign(w), Math.sign(v), msg); };
+  for (const a of [0, 2]) for (const r of rs) { let lo = -100, hi = 100; const h = x => a + r * x - x, up = h(hi) > h(lo); for (let i = 0; i < 80; i++) { const c = (lo + hi) / 2; (h(c) > 0) === up ? hi = c : lo = c; } // x=a+rx を二分法で解く
+    for (let n = 1; n <= 20; n++) { const T = t.table(MA.fix(t, { ...MA.initState(t), a, r, n }), () => true); same(T.rows[0][1].value, add(a, r, n), `a=${a} r=${r} n=${n}`); if (r === 1) assert.equal(typeof T.rows[1][1], 'string'); else same(T.rows[1][1].value, lo, `式 a=${a} r=${r}`); assert.equal(/に近づく。/.test(T.note), a > 0 && Math.abs(r) < 1, `r=${r}`); if (!a) assert.match(T.note, /いつも/); }
+    if (a && r !== 1) assert.equal(Math.abs(add(a, r, 400) - lo) < Math.abs(add(a, r, 40) - lo) || Math.abs(add(a, r, 400) - lo) < 1e-9, Math.abs(r) < 1, `近づき方 r=${r}`); } });
 test('長方形の角が1直線上に並び、|r|<1 ではその直線と横軸の交点が和', () => { for (const a of as.slice(1)) for (const r of rs) { const B = m.boxes(a, r, 20), P = B.map(b => [b.x0, b.t]), [p, q] = P;
   P.forEach(c => { const cr = (q[0] - p[0]) * (c[1] - p[1]) - (q[1] - p[1]) * (c[0] - p[0]); assert.ok(Math.abs(cr) <= 1e-7 * Math.max(1, Math.abs(c[0]), Math.abs(c[1])), `r=${r}`); });
   B.forEach(b => near(b.x1 - b.x0, b.t, 1e-7, '横の長さ')); if (m.conv(a, r)) near(p[0] - p[1] * (q[0] - p[0]) / (q[1] - p[1]), m.total(a, r), 1e-8, '交点'); } });

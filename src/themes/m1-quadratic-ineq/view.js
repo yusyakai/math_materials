@@ -26,9 +26,7 @@ MA.define({
   plots: [
     { ratio: .84, view: { x: [-3, 5], y: [-7.4, 7.4] }, draw(g, s) {
       const r = S(s), { f, x, sol, a, want } = r, c = col(r), L = g.x0, R = g.x1, cl = v => MA.clamp(v, L, R);
-      g.secret(() => sol.forEach(([l, h]) => g.area(f, null, cl(l), cl(h), { fill: c, fop: .1 })));
-      const near = a > 0 && r.row === 0 && x[1] - x[0] < 3.9;
-      g.axes({ xticks: false, yticks: false, origin: !x.some(q => q > -.9 && q < .3) });
+      g.axes({ xticks: false, yticks: false, origin: a > 0 ? !x.some(q => q > -.75 && q < .75) : Math.abs(r.c) > 1.2 });
       g.fn(f, { color: '#7c8fb5', w: 2.5 });
       // ここから下の「解」を表すもの（太い曲線・矢印・帯・○●・読み方）は「結果をかくす」で消え、放物線と共有点だけが残る
       g.secret(() => { sol.forEach(([l, h]) => { if (h > l) g.fn(f, { from: cl(l), to: cl(h), color: c, w: 7 }); });
@@ -36,9 +34,9 @@ MA.define({
       for (let t = L + .25; t < R; t += .5) if (sol.some(([l, h]) => t > l && t < h)) { const y = MA.clamp(f(t), g.y0, g.y1), e = .32 * want; if (Math.abs(y) > 1.3) g.arrow([t, y], [t, e], { color: C.gold, w: 1.6, op: .75, head: 6 }); }
       const bar = { color: C.gold, w: 8, head: 3 };
       sol.forEach(([l, h]) => { if (h === l) return; const p = cl(l), q = cl(h), m = (p + q) / 2; Number.isFinite(l) ? g.seg([p, 0], [m, 0], bar) : g.arrow([m, 0], [L, 0], bar); Number.isFinite(h) ? g.seg([m, 0], [q, 0], bar) : g.arrow([m, 0], [R - .2, 0], bar); }); });
-      x.forEach((v, i) => g.pt(v, 0, { color: C.ink, r: 6 }).secret(() => g.pt(v, 0, { color: C.gold, r: 9, open: r.strict })).text(v, 0, 'αβ'[i], { color: C.gold, bold: true, gap: 15 * g.u, dir: r.row === 1 ? (a > 0 ? 's' : 'n') : a < 0 ? (i ? 'ne' : 'nw') : near ? (i ? 'se' : 'sw') : i ? 'nw' : 'ne' }));
+      x.forEach((v, i) => g.pt(v, 0, { color: C.ink, r: 6 }).secret(() => g.pt(v, 0, { color: C.gold, r: 9, open: r.strict })).text(v, 0, 'αβ'[i], { color: C.gold, bold: true, gap: 14 * g.u, keep: true, dir: (a > 0 ? 's' : 'n') + (r.row === 1 ? '' : i ? 'e' : 'w') })); // 解の文字は、いつも放物線の外側
       if (Math.abs(r.top) > .6) g.pt(1, r.top, { color: C.accent, r: 6 }); // 共有点の ○● を隠さない
-      if (Math.abs(r.c) > .6) g.pt(0, r.c, { color: C.main, r: 5, label: 'c', bold: true, dir: a > 0 ? 'sw' : 'nw' });
+      if (Math.abs(r.c) > .6) g.pt(0, r.c, { color: C.main, r: 5, label: r.c * a < 0 || Math.abs(r.c) > 1.2 ? 'c' : '', bold: true, keep: true, dir: a > 0 ? 'sw' : 'nw' });
       // 曲線が来ない側のすみに読み方を書く
       const y = a > 0 ? g.y0 : g.y1, k = a > 0 ? -1 : 1, T = [[`y${PL[s.op]}0 の部分`, c], [{ none: '解なし', point: '解は1点だけ' }[r.kind] || '解の範囲', C.gold]];
       if (r.kind === 'none') T.shift(); if (r.kind === 'point') T.shift();

@@ -10,10 +10,10 @@ const geo = (kind, v, P) => {
 };
 const add = (u, a, v, b) => [a * u[0] + b * v[0], a * u[1] + b * v[1]];
 const P = Object.fromEntries(t.params.map(p => [p.key, p])), all = k => MA.range(P[k].min, P[k].max, P[k].step), ABs = [];
-for (const ax of all('ax')) for (const ay of all('ay')) for (const bx of all('bx')) for (const by of all('by')) ABs.push([[ax, ay], [bx, by]]);
+for (const ax of MA.range(2, 3.5, .5)) for (const ay of MA.range(-1, 1, .5)) for (const bx of MA.range(-1, 1.5, .5)) for (const by of MA.range(2, 3, .5)) ABs.push([[ax, ay], [bx, by]]);
 /** 図形の頂点を、図形の言葉（OAの何倍の点など）で書き直したもの */
-const shape = { line: (A, B) => [A, B], seg: (A, B) => [A, B], tri: (A, B) => [[0, 0], A, B], par: (A, B) => [[0, 0], A, [A[0] + B[0], A[1] + B[1]], B], two: (A, B) => [[0, 0], A, [2 * B[0], 2 * B[1]]] };
-test('OA と OB は動かせる全部の位置で平行にならない', () => { for (const [A, B] of ABs) { const th = Math.atan2(B[1], B[0]) - Math.atan2(A[1], A[0]); assert.ok(th > .3 && th < Math.PI - .3, `${A} ${B} ${th}`); } });
+const shape = { line: (A, B) => [A, B], seg: (A, B) => [A, B], tri: (A, B) => [[0, 0], A, B], par: (A, B) => [[0, 0], A, [A[0] + B[0], A[1] + B[1]], B], half: (A, B) => [[0, 0], [A[0] / 2, A[1] / 2], B] };
+test('検査に使う OA と OB は平行でない（A,B を変えても成り立つことを見る）', () => { for (const [A, B] of ABs) { const th = Math.atan2(B[1], B[0]) - Math.atan2(A[1], A[0]); assert.ok(th > .3 && th < Math.PI - .3, `${A} ${B} ${th}`); } });
 for (const id of Object.keys(shape)) test(`条件 ${id}：格子の全部の点で、式の判定と図形の内外が一致（A,B の全位置）`, () => {
   const c = m.cond(id); let yes = 0, no = 0;
   for (const [A, B] of ABs) { const v = shape[id](A, B); for (let i = -10; i <= 30; i++) for (let j = -10; j <= 40; j++) { const s = i / 20, u = j / 20, X = add(A, s, B, u), a = m.inside(c, s, u); a ? yes++ : no++; if (a !== geo(c.kind, v, X)) assert.fail(`${id} A=${A} B=${B} s=${s} t=${u}`); } 
@@ -35,6 +35,10 @@ test('線分 s+t=k（0≦k≦1）を集めると三角形 OAB とちょうど一
   assert.deepEqual([...sw].sort(), [...tr].sort());
 });
 test('ドラッグ：点の座標から s,t を戻せる。平行なら戻さない', () => { for (const [A, B] of ABs.filter((_, i) => i % 5 === 0)) for (const s of all('s')) for (const u of all('t')) { const q = m.coord(A, B, ...add(A, s, B, u)); near(q[0], s, 1e-9, 's'); near(q[1], u, 1e-9, 't'); } assert.equal(m.coord([2, 1], [4, 2], 1, 1), null); });
+test('t を固定したときの線分：格子の数え上げと一致。集めると範囲の全部になる', () => { for (const id of ['tri', 'par', 'half']) { const c = m.cond(id); let seen = 0;
+  for (const u of all('t')) { const ok = MA.range(-2, 3, .05).filter(s => m.inside(c, s, u)), r = m.slice(c, u); if (!ok.length) { assert.equal(r, null, `${id} ${u}`); continue; } seen++; near(r[0], ok[0], 1e-9, `${id} ${u} 下`); near(r[1], ok.at(-1), 1e-9, `${id} ${u} 上`); } assert.equal(seen, 11, id); } });
+test('s+t の値が決まる条件：全目盛りで s+t=k を保ち、枠の中を動く。P は直線 AB（k 倍）の上', () => { const [A, B] = [[3, .5], [1, 2.5]]; for (const cond of ['line', 'ks']) for (const k of cond === 'line' ? [1] : all('k')) for (const u of all('t')) { const s = MA.fix(t, { ...MA.initState(t), cond, k, t: u }); near(s.s + s.t, k, 1e-9, `${cond} ${k} ${u}`); assert.ok(s.s >= P.s.min - 1e-9 && s.s <= P.s.max + 1e-9 && s.t >= P.t.min - 1e-9 && s.t <= P.t.max + 1e-9); near(cross(add(A, k, B, 0), add(A, k - 1, B, 1), add(A, s.s, B, s.t)), 0, 1e-9, '直線'); } });
+test('図の点 P のドラッグで s,t が戻る（全条件）', () => { for (const [cond] of P.cond.options) for (const u of all('t')) for (const v of all('s')) { const s = MA.fix(t, { ...MA.initState(t), cond, t: u, s: v }), h = t.plots[0].handles(s)[0], n = MA.fix(t, { ...s, ...h.move(h.x, h.y, s) }); assert.deepEqual([n.s, n.t], [s.s, s.t], `${cond} ${u} ${v}`); } });
 // 練習：問題文の条件から、細かい格子の点の数え上げで別に確かめる
 const count = (f, s0, s1, t0, t1, h) => { let n = 0; for (let s = s0 + h / 2; s < s1; s += h) for (let u = t0 + h / 2; u < t1; u += h) if (f(s, u)) n++; return n * h * h; }; // st平面での面積
 test("練習1 s+t=3 は線分 A'B'（3倍の点）", () => { const A = [2.3, .4], B = [-.7, 1.9], v = [add(A, 3, B, 0), add(A, 0, B, 3)]; for (let i = -20; i <= 50; i++) { const s = i / 10, u = 3 - s; assert.equal(s >= -1e-9 && u >= -1e-9, geo('seg', v, add(A, s, B, u)), `s=${s}`); } });

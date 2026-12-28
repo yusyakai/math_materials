@@ -19,6 +19,8 @@ test('全スライダー値：z・棄却の判定・境の回数・確率が別�
         near(r.near, side === 'two' ? 2 * Math.min(T.get(x), 1 - T.get(x)) : T.get(x), 1e-5, id);
         near(r.exact, count(n, k => (side === 'two' ? Math.abs(2 * k - n) >= Math.abs(2 * x - n) : k >= x)), 1e-10, id);
       } } } });
+test('表のボタン：z の式と値、判定の文（全スライダー値）', () => { for (const n of m.NS) for (const [side, lv, c] of SET) for (let x = .3 * n; x <= .7 * n + 1e-9; x++) { const k = Math.round(x), s = MA.fix(t, { ...MA.initState(t), n, side, lv, ['x' + n]: k }), q = t.table(s, () => true), [, u, d] = q.rows[1][1].label.match(/dfrac\{(.*?)\}\{(.*)\}\$$/), [p, o] = u.split('-').map(Number), e = /sqrt/.test(d) ? Math.sqrt(+d.match(/[\d.]+/)[0]) : +d;
+  assert.equal(p, k); near((p - o) / e * Math.sqrt(n), 2 * k - n, 1e-9); near(+q.rows[1][1].value.match(/-?[\d.]+/)[0], (2 * k - n) / Math.sqrt(n), .005001); assert.equal(/^棄却域に入る。/.test(q.note), rej(n, k, side, c)); assert.equal(t.table(s, () => false).note, ''); assert.ok(q.rows[0][1].includes('>' + c)); } });
 test('正規分布での近似と正確な確率の差：n が大きいほど小さく、0.12 以内', () => { let old = 1; for (const n of m.NS) { let g = 0; for (let x = .3 * n; x <= .7 * n + 1e-9; x++) { const r = m.solve({ n, x: Math.round(x), side: 'right', lv: 5 }); g = Math.max(g, Math.abs(r.near - r.exact)); } assert.ok(g < old && g < .12, `n=${n} 差${g}`); old = g; } });
 test('棄却域の本当の確率はねらいの 5%・1% に近い', () => { for (const n of m.NS) for (const [side, lv] of SET) near(m.solve({ n, x: n / 2, side, lv }).size, lv / 100, lv === 5 ? .017 : .004, `${n}${side}${lv}`); });
 test('発問と解説の数値', () => {

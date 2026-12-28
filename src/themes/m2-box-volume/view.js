@@ -25,8 +25,8 @@ const drawBox = (g, s) => {
   if (!r.end) g.rect(x, x, p, q, { color: C.main, w: 2.6, dash: true, fill: C.main, fop: .22 });
   else if (x < 1e-9) g.rect(0, 0, A, B, { color: 'none', fill: C.main, fop: .22 });
   g.rect(0, 0, A, B, { color: C.ink, w: 2.2 });
-  if (x > 0) g.text(x / 2, B, 'x', { color: C.accent, bold: true, dir: 'n', size: 1.1 });
-  g.text(A / 2, 0, `${A}`, { dir: 's' }); g.text(0, B / 2, `${B}`, { dir: 'w' });
+  if (x > 0) g.seg([0, B], [x, B], { color: C.accent, w: 4 }).side([0, B], [x, B], 'x', { from: [x / 2, 0], color: C.accent, bold: true, size: 1.1 });
+  g.side([0, 0], [A, 0], `${A}`, { from: [A / 2, B / 2] }).side([0, 0], [0, B], `${B}`, { from: [A / 2, B / 2] });
   if (q > 3.2 * B / 12) g.text(A / 2, B / 2, '底面', { color: C.main, bold: true, fixed: true });
   // 組み立てた箱（展開図と同じ縮尺）
   const f = (a, b, z) => { const [u, v] = P2([a - p / 2, b - q / 2, z]); return [o[0] + u, o[1] + v]; };
@@ -40,9 +40,9 @@ const drawBox = (g, s) => {
   g.poly([f(0, 0, 0), f(p, 0, 0), f(p, q, 0), f(0, q, 0)], { color: C.main, w: 2, fill: '#c3d0f7', fop: 1 });
   wall([0, 0], [0, q], .75, '#cfe6e3'); wall([0, q], [p, q], .75, '#dceeec');
   wall([0, 0], [p, 0], .62, '#8fc9c3'); wall([p, 0], [p, q], .62, '#74b8b1');
-  g.seg(f(p, 0, 0), f(p, 0, x), { color: C.accent, w: 4 });
-  g.text(...f(p, q, x / 2), g.w / g.h > 1.25 ? 'x' : '高さ x', { color: C.accent, bold: true, dir: 'e', gap: 5 });
-  g.text(...f(p / 2, 0, 0), `${A}-2x`, { color: C.main, bold: true, dir: 's', gap: 6 });
+  const mid = f(p / 2, q / 2, x / 2), L = (a, b, t, color) => g.side(f(...a), f(...b), t, { from: mid, color, bold: true });
+  g.seg(f(p, q, 0), f(p, q, x), { color: C.accent, w: 4.5 });
+  L([p, q, 0], [p, q, x], 'x', C.accent); L([0, 0, 0], [p, 0, 0], `${A}-2x`, C.main); if ((f(p, q / 2, 0)[0] - f(p / 2, 0, 0)[0]) * g.kx > g.fs * 3.3) L([p, 0, 0], [p, q, 0], `${B}-2x`, C.main); // 底面が小さくなったら1つだけ
 };
 const GV = { sq: { x: [-.55, 6.7], y: [-19, 152] }, re: { x: [-.68, 8.4], y: [-72, 575] } };
 const nice = v => num(v, 3);
@@ -73,7 +73,7 @@ MA.define({
         g.seg([x - l, r.V - l * r.d], [x + l, r.V + l * r.d], { color: C.max, w: 3.6 });
       }
       g.seg([x, 0], [x, r.V], { dash: true, color: C.gray, w: 2 });
-      g.pt(0, 0, { open: true, color: C.gold, r: 6 }).pt(e, 0, { open: true, color: C.gold, r: 6, label: s.k === 'sq' ? '6' : '\\frac{15}{2}', dir: 's' });
+      g.pt(0, 0, { open: true, color: C.gold, r: 6 }).pt(e, 0, { open: true, color: C.gold, r: 6, label: s.k === 'sq' ? '6' : '7.5', dir: 's', keep: true });
       if (r.end) g.pt(x, 0, { color: C.gray, r: 5 });
       else { g.pt(x, r.V, { color: C.accent, r: 9 }); if (r.c === 1) g.secret(() => g.text(x, r.V, '最大', { color: C.max, bold: true, dir: 'n', gap: 15 })); }
     } }

@@ -1,7 +1,7 @@
 (() => {
 const { C, num } = MA, M = MA.math['m3-inverse'];
 const F = s => s.fn === 'F', q = s => F(s) ? s.p : s.c, sg = s => s.fn === 'R' ? '+' : '-', op = s => s.fn === 'R' ? '\\geqq' : '\\leqq';
-const view = s => F(s) ? { x: [-3.6, 5.8], y: [-3.4, 5.6], equal: true } : { x: [-1.9, 5.9], y: [-1.6, 5.4], equal: true };
+const view = s => F(s) ? { x: [-3.6, 5.8], y: [-3.4, 5.6], equal: true } : { x: [-1.9, 5.9], y: [-1.6, 5.8], equal: true };
 /** 共有点が原点の近くに集まる x≦c のときは、折り返しの図を拡大する */
 const viewG = s => s.fn === 'L' && s.same && (M.shared('L', s.c) || []).length ? { x: [-1.1, 2.5], y: [-.8, 2.1], equal: true } : view(s);
 const DOM = C.gold, RAN = C.accent, FAINT = '#9fb0cc';
@@ -14,37 +14,37 @@ const curve = (g, s, mir, o) => {
 };
 /** 軸の上の太線：もとの定義域 D と値域 V。mir なら軸を入れかえる */
 const bands = (g, s, mir) => {
-  const bar = (axisX, a, b, color) => axisX ? g.seg([a, 0], [b, 0], { color, w: 8, op: .8 }) : g.seg([0, a], [0, b], { color, w: 8, op: .8 });
+  const bar = (axisX, a, b, color) => axisX ? g.seg([a, 0], [b, 0], { color, w: 6, op: .8 }) : g.seg([0, a], [0, b], { color, w: 6, op: .8 });
   const lim = ax => ax ? [g.x0, g.x1] : [g.y0, g.y1], dx = !mir, L = lim(dx), W = lim(!dx), at = (ax, v) => ax ? [v, 0] : [0, v];
-  if (F(s)) { bar(dx, ...L, DOM); bar(!dx, ...W, RAN); g.pt(...at(dx, 1), { color: DOM, r: 7, open: true, label: '1', bold: true }); g.pt(...at(!dx, s.p), { color: RAN, r: 7, open: true, label: 'p', bold: true }); }
-  else { const lo = M.low(s.fn, s.c); bar(dx, ...(s.fn === 'R' ? [s.c, L[1]] : [L[0], s.c]), DOM); bar(!dx, lo, W[1], RAN); g.pt(...at(dx, s.c), { color: DOM, r: 6, label: 'c', bold: true, dir: dx ? 's' : 'w' }); g.pt(...at(!dx, lo), { color: RAN, r: 6 }); }
+  if (F(s)) { bar(dx, ...L, DOM); bar(!dx, ...W, RAN); g.pt(...at(dx, 1), { color: DOM, r: 7, open: true, label: '1', bold: true, dir: 'ne', keep: true }); g.pt(...at(!dx, s.p), { color: RAN, r: 7, open: true, label: 'p', bold: true, dir: 'ne', keep: true }); }
+  else { const lo = M.low(s.fn, s.c); bar(dx, ...(s.fn === 'R' ? [s.c, L[1]] : [L[0], s.c]), DOM); bar(!dx, lo, W[1], RAN); g.pt(...at(dx, s.c), { color: DOM, r: 6 }); { const e = .75 * g.fs, X = g.X(s.c); g.text(...at(dx, s.c), 'c', { fixed: true, anchor: 'm', color: DOM, bold: true, dx: dx ? (Math.abs(X - g.X(0)) < .5 * g.fs ? g.X(0) - X + .5 * g.fs : 0) : -e, dy: dx ? e : 0 }); } g.pt(...at(!dx, lo), { color: RAN, r: 6 }); }
 };
 const asym = (g, s, mir) => { if (F(s)) { const o = { color: C.gray, w: 1.8, dash: true }; mir ? g.vline(s.p, o).hline(1, o) : g.vline(1, o).hline(s.p, o); } };
 
 function drawF(g, s) {
   const H = M.hits(s.fn, q(s), s.k);
-  g.axes({ xticks: false, yticks: false }); asym(g, s, false); bands(g, s, false);
+  g.axes({ xticks: false, yticks: false, origin: false }); asym(g, s, false); bands(g, s, false);
   if (!F(s)) g.fn(x => (x - 1) ** 2, { color: FAINT, w: 2, dash: true });
   curve(g, s, false, { color: C.main, w: 5 });
-  g.text(F(s) ? 3.4 : s.fn === 'R' ? (s.c + g.x1) / 2 + .4 : (g.x0 + s.c) / 2, 0, '定義域', { color: DOM, bold: true, dir: 's', size: .85 }).text(0, F(s) ? g.y1 * .55 : (M.low(s.fn, s.c) + g.y1) / 2 + .3, '値域', { color: RAN, bold: true, dir: 'w', size: .85 });
+  const L = s.fn === 'L'; g.text(L ? g.x0 : g.x1, 0, '定義域', { fixed: true, anchor: L ? 'l' : 'r', dx: L ? 4 : -1.4 * g.fs, dy: .85 * g.fs, color: DOM, bold: true, size: .85 }).text(0, g.y1, '値域', { fixed: true, anchor: 'l', dx: 8 * g.u, dy: 2.1 * g.fs, color: RAN, bold: true, size: .85 });
   if (!s.same) g.hline(s.k, { color: C.max, w: 3 });
   if (!F(s)) g.pt(s.c, (s.c - 1) ** 2, { color: C.main, r: 6 });
   if (s.same) return;
   H.forEach(x => g.pt(x, s.k, { color: C.max, r: 9 }));
-  g.text(g.x1 - .1, s.k, 'y=k', { color: C.max, bold: true, fixed: true, anchor: 'r', dy: s.k > 4.5 || s.k < 0 ? 15 * g.u : -11 * g.u });
+  g.text(g.x1 - .1, s.k, 'y=k', { color: C.max, bold: true, fixed: true, anchor: 'r', dy: s.k < 0 ? 13 * g.u : -11 * g.u });
 }
 function drawG(g, s) {
   const H = M.hits(s.fn, q(s), s.k), w = M.twice(s.fn, q(s)), S = s.same ? M.shared(s.fn, q(s)) : null;
   if (w) g.secret(() => g.vband(0, w, { fill: C.max, fop: .13 }));
-  g.axes({ xticks: false, yticks: false }); asym(g, s, true); bands(g, s, true);
+  g.axes({ xticks: false, yticks: false, origin: false }); asym(g, s, true); bands(g, s, true);
   g.line([0, 0], [1, 1], { color: C.gray, w: 2, dash: true });
   curve(g, s, false, S ? { color: C.main, w: S === 'all' ? 9 : 4 } : { color: FAINT, w: 2.4 });
   curve(g, s, true, { color: C.min, w: S === 'all' ? 3.5 : 5 });
   if (!F(s)) g.pt((s.c - 1) ** 2, s.c, { color: C.min, r: 6 });
-  if (S) { if (S !== 'all') S.forEach(p => g.pt(...p, { color: C.ink, r: 8 })); else g.text(3.2, 4.4, '全部重なる', { bold: true, color: C.ink, dir: 'e' }); }
+  if (S) { if (S !== 'all') S.forEach(p => g.pt(...p, { color: C.ink, r: 8 })); else g.text(3.4, -1.7, '全部重なる', { fixed: true, bold: true, color: C.ink }); }
   else { g.vline(s.k, { color: C.max, w: 3 }); H.forEach(x => g.pt(s.k, x, { color: C.max, r: 9 }));
-    g.text(s.k, g.y0 + .1, 'x=k', { color: C.max, bold: true, fixed: true, anchor: s.k > 4 || s.k < 0 ? 'r' : 'l', dx: (s.k > 4 || s.k < 0 ? -8 : 8) * g.u, dy: -10 * g.u }); }
-  const m = g.y1 < 4 ? 1.7 : 4.7; g.text(m, m, 'y=x', { color: C.gray, dir: 'nw' });
+    g.text(s.k, g.y0 + .1, 'x=k', { color: C.max, bold: true, fixed: true, anchor: s.k < 0 ? 'r' : 'l', dx: (s.k < 0 ? -8 : 8) * g.u, dy: -10 * g.u }); }
+  const m = g.y1 < 4 ? 1.7 : 4.7; g.text(m, m, 'y=x', { fixed: true, anchor: 'r', dx: -.35 * g.fs, dy: -.5 * g.fs, color: C.gray });
 }
 const low = s => num(M.low(s.fn, s.c));
 const invTex = s => F(s) ? `y=\\dfrac{2}{x${s.p === 0 ? '' : MA.signed(-s.p)}}+1` : `y=1${sg(s)}\\sqrt{x}\\ \\ (x\\geqq ${low(s)})`;
@@ -76,7 +76,7 @@ MA.define({
       ['もとの値域', F(s) ? `$y\\neq ${num(s.p)}$` : `$y\\geqq ${low(s)}$`, RAN],
       s.same ? ['共有点', S === null ? '逆関数がないので調べない' : S === 'all' ? '2つのグラフは同じ' : S.length ? S.map(p => `$(${num(p[0])},\\ ${num(p[1])})$`).join('、') : 'なし', C.ink]
         : ['線との交点', `<b>${H.length}個</b>`, C.max],
-      ['逆関数', M.inj(s.fn, q(s)) ? `$${invTex(s)}$` : 'なし', C.min]];
+      ...(F(s) || M.inj(s.fn, s.c) ? [['逆関数', `$${invTex(s)}$`, C.min]] : [])];
   },
   cases: s => F(s) ? [{ when: '$p\\neq 1$', then: '逆関数は、もとと<b>ちがう</b>関数', on: s.p !== 1 }, { when: '$p=1$', then: '逆関数が、もとと<b>同じ</b>関数', on: s.p === 1 }]
     : [{ when: `$c${s.fn === 'R' ? '<' : '>'}1$`, then: '逆関数は<b>ない</b>（$y$ が2つある $x$ が残る）', on: !M.inj(s.fn, s.c) }, { when: `$c${op(s)} 1$`, then: `逆関数が<b>ある</b>：$y=1${sg(s)}\\sqrt{x}\\ \\ (x\\geqq (c-1)^2)$`, on: M.inj(s.fn, s.c) }],

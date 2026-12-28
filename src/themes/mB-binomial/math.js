@@ -14,7 +14,9 @@ MA.math['mB-binomial'] = (() => {
   const solve = ({ n, p, r = 'n', a = 0, b = 0 }) => {
     const m = n * p, v = n * p * (1 - p), sd = Math.sqrt(v), P = []; for (let k = 0; k <= n; k++) P.push(pmf(n, p, k));
     const peak = Math.max(...P), top = pdf(m, m, sd); let gap = 0; P.forEach((q, k) => { gap = Math.max(gap, Math.abs(q - pdf(k, m, sd)) / top); });
-    const o = { n, p, m, v, sd, P, peak, top, gap, on: r !== 'n' }; if (!o.on) return o;
+    // 確率の表から、定義どおりに求めた平均と標準偏差
+    const em = P.reduce((t, q, k) => t + k * q, 0), esd = Math.sqrt(P.reduce((t, q, k) => t + (k - em) ** 2 * q, 0));
+    const o = { n, p, m, v, sd, em, esd, P, peak, top, gap, on: r !== 'n' }; if (!o.on) return o;
     const lo = r === '1' ? m - sd : a, hi = r === '1' ? m + sd : b, from = Math.max(0, Math.ceil(lo - EPS)), to = Math.min(n, Math.floor(hi + EPS)); let exact = 0; for (let k = from; k <= to; k++) exact += P[k];
     const z = [(lo - m) / sd, (hi - m) / sd];
     return { ...o, lo, hi, from, to, exact, z, zr: z.map(w => cut(w, 2)), near: cut(table(z[1]) - table(z[0]), 4) };

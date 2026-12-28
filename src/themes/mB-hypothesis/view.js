@@ -2,7 +2,8 @@
 const { C, num, clamp } = MA, M = MA.math['mB-hypothesis'];
 const key = n => 'x' + n, X = s => s[key(s.n)], S = s => M.solve({ n: s.n, x: X(s), side: s.side, lv: s.lv });
 const FS = w => clamp(w / 34, 15, 24), pad = w => { const f = FS(w); return [f * .5, 10, f * 2.1, 10]; };
-const eq = v => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-7 ? '=' : '\\fallingdotseq ') + num(v);
+/** 割り切れない値には「約」をつける */
+const ap = (v, d) => `${Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) < 1e-7 ? '' : '約 '}$${num(v, d)}$`;
 const near = (n, v) => clamp(Math.round(v), .3 * n, .7 * n);
 const at = (n, x, side = 'two', lv = 5) => ({ n, [key(n)]: x, side, lv });
 const GRIP = .62; // 動かす点の高さ（枠の高さに対する割合）。軸の目盛りに重ねない
@@ -20,8 +21,24 @@ MA.define({
     { key: 'n', type: 'choice', label: '$n$', init: 100, options: M.NS.map(n => [n, `$${n}$`]), onset: (v, s) => ({ [key(v)]: near(v, X(s) / s.n * v) }) },
     { key: 'lv', type: 'choice', label: '有意水準', init: 5, options: [[5, '$5\\%$'], [1, '$1\\%$']] }
   ],
-  layout: 'row',
+  layout: 'col',
   plots: [
+    { ratio: .47, title: '$p=\\frac12$ のときの $X$ の分布と<b style="color:#d9480f">棄却域</b>',
+      view: (s, w) => ({ x: [.27 * s.n, .73 * s.n], y: [0, M.pmf(s.n, s.n / 2) * 1.26], pad: pad(w) }),
+      handles: (s, g) => [{ x: X(s), y: GRIP * g.y1, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, x) }) }],
+      draw(g, s) {
+        const r = S(s), n = s.n, f = g.fs, two = s.side === 'two', x = r.x, top = g.y1;
+        if (r.hi - .5 < g.x1) g.vband(r.hi - .5, g.x1, { fill: C.max, fop: .1 }); if (two) g.vband(g.x0, r.lo + .5, { fill: C.max, fop: .1 });
+        for (let k = Math.ceil(g.x0 + .5); k <= g.x1 - .5; k++) { const on = k >= r.hi || (two && k <= r.lo), c = on ? C.max : C.main; g.rect(k - .5, 0, 1, M.pmf(n, k), { fill: c, fop: on ? .75 : .28, color: c, w: clamp(g.kx * .1, .3, 1.4) }); }
+        g.fn(v => M.pdf(v, r.m, r.sd), { color: C.main, w: 2.6 });
+        for (const b of two ? [r.lo + .5, r.hi - .5] : [r.hi - .5]) g.seg([b, 0], [b, top * .86], { color: C.max, w: 2.4, dash: true });
+        base(g, [[n / 2, String(n / 2)]]);
+        g.seg([r.hi - .5, 0], [g.x1, 0], { color: C.max, w: 7 }); if (two) g.seg([g.x0, 0], [r.lo + .5, 0], { color: C.max, w: 7 });
+        g.text(r.hi, 0, String(r.hi), { fixed: true, dy: 1.25 * f, color: C.max, bold: true, secret: true }); if (two) g.text(r.lo, 0, String(r.lo), { fixed: true, dy: 1.25 * f, color: C.max, bold: true, secret: true });
+        const e = x > .64 * n ? 'r' : x < .36 * n ? 'l' : 'm';
+        g.seg([x, 0], [x, top * .87], { color: C.accent, w: 4 }).pt(x, 0, { color: C.accent, r: 7, open: !r.reject }).pt(x, GRIP * top, { color: C.accent, r: 8 });
+        g.text(x, top * .935, 'X', { fixed: true, anchor: e, dx: e === 'r' ? 8 : e === 'l' ? -8 : 0, color: C.accent, bold: true });
+      } },
     { ratio: .47, title: '標準化した $z$ の分布と<b style="color:#d9480f">棄却域</b>',
       view: (s, w) => ({ x: [-5.2, 5.2], y: [0, .5], pad: pad(w) }),
       handles: s => [{ x: clamp(S(s).z, -Zmax, Zmax), y: GRIP * .5, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, q.n / 2 + x * Math.sqrt(q.n) / 2) }) }],
@@ -45,30 +62,12 @@ MA.define({
         g.seg([z, 0], [z, .435], { color: C.accent, w: 4 }).pt(z, 0, { color: C.accent, r: 7, open: !r.reject }).pt(z, GRIP * .5, { color: C.accent, r: 8 });
         if (out) g.arrow([z - Math.sign(z) * .9, .4], [z, .4], { color: C.accent, w: 3 });
         g.text(z, .468, `z${out ? '（図の外）' : ''}`, { fixed: true, anchor: lt ? (z > 0 ? 'r' : 'l') : 'm', dx: lt ? Math.sign(z) * 6 * u : 0, color: C.accent, bold: true });
-      } },
-    { ratio: .47, title: '$p=\\frac12$ のときの $X$ の分布と<b style="color:#d9480f">棄却域</b>',
-      view: (s, w) => ({ x: [.27 * s.n, .73 * s.n], y: [0, M.pmf(s.n, s.n / 2) * 1.26], pad: pad(w) }),
-      handles: (s, g) => [{ x: X(s), y: GRIP * g.y1, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, x) }) }],
-      draw(g, s) {
-        const r = S(s), n = s.n, f = g.fs, two = s.side === 'two', x = r.x, top = g.y1;
-        if (r.hi - .5 < g.x1) g.vband(r.hi - .5, g.x1, { fill: C.max, fop: .1 }); if (two) g.vband(g.x0, r.lo + .5, { fill: C.max, fop: .1 });
-        for (let k = Math.ceil(g.x0 + .5); k <= g.x1 - .5; k++) { const on = k >= r.hi || (two && k <= r.lo), c = on ? C.max : C.main; g.rect(k - .5, 0, 1, M.pmf(n, k), { fill: c, fop: on ? .75 : .28, color: c, w: clamp(g.kx * .1, .3, 1.4) }); }
-        g.fn(v => M.pdf(v, r.m, r.sd), { color: C.main, w: 2.6 });
-        for (const b of two ? [r.lo + .5, r.hi - .5] : [r.hi - .5]) g.seg([b, 0], [b, top * .86], { color: C.max, w: 2.4, dash: true });
-        base(g, [[n / 2, String(n / 2)]]);
-        g.seg([r.hi - .5, 0], [g.x1, 0], { color: C.max, w: 7 }); if (two) g.seg([g.x0, 0], [r.lo + .5, 0], { color: C.max, w: 7 });
-        g.text(r.hi, 0, String(r.hi), { fixed: true, dy: 1.25 * f, color: C.max, bold: true, secret: true }); if (two) g.text(r.lo, 0, String(r.lo), { fixed: true, dy: 1.25 * f, color: C.max, bold: true, secret: true });
-        const e = x > .64 * n ? 'r' : x < .36 * n ? 'l' : 'm';
-        g.seg([x, 0], [x, top * .87], { color: C.accent, w: 4 }).pt(x, 0, { color: C.accent, r: 7, open: !r.reject }).pt(x, GRIP * top, { color: C.accent, r: 8 });
-        g.text(x, top * .935, 'X', { fixed: true, anchor: e, dx: e === 'r' ? 8 : e === 'l' ? -8 : 0, color: C.accent, bold: true });
       } }
   ],
-  thumb: at(100, 62), thumbPlot: 0,
-  readout: s => { const r = S(s), two = s.side === 'two'; return [
-    ['標準化した値', `$z${eq(r.z)}$`, C.accent], ['棄却域', `$${two ? '|z|' : 'z'}>${r.c}$`, C.max]]; },
-  cases: s => { const r = S(s), v = s.side === 'two' ? '|z|' : 'z'; return [
-    { when: `$${v}>${r.c}$`, then: `棄却する。$p${s.side === 'two' ? '\\neq' : '>'}\\frac12$ と判断してよい`, on: r.reject },
-    { when: `$${v}\\leqq ${r.c}$`, then: `棄却できない。$p${s.side === 'two' ? '\\neq' : '>'}\\frac12$ とは判断できない`, on: !r.reject }]; },
+  thumb: at(100, 62), thumbPlot: 1,
+  table: (s, on) => { const r = S(s), two = s.side === 'two', v = two ? '|z|' : 'z', q = `$p${two ? '\\neq' : '>'}\\frac12$ `; return {
+    rows: [['棄却域', `$${v}>${r.c}$`], ['標準化', { calc: 'z', label: `$z=\\dfrac{${s.n === 50 ? `${r.x}-25}{\\sqrt{12.5}` : s.n === 200 ? `${r.x}-100}{\\sqrt{50}` : `${r.x}-${s.n / 2}}{${r.sd}`}}$`, value: ap(r.z, 2) }]],
+    note: on('z') ? (r.reject ? `棄却域に入る。${q}と判断してよい` : `棄却域に入らない。${q}とは判断できない`) : '' }; },
   points: [
     '帰無仮説「$p=\\dfrac12$」のもとで $z=\\dfrac{X-np}{\\sqrt{np(1-p)}}$ は、ほぼ $N(0,\\ 1)$ に従う。',
     '両側検定の棄却域：$5\\%$ は $|z|>1.96$、$1\\%$ は $|z|>2.58$',

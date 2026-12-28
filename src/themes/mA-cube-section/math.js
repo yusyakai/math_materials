@@ -36,5 +36,11 @@ MA.math['mA-cube-section'] = (() => {
   };
   /** 切り口の平面を A の側から見た座標。Q を左、P を右、R を下に置く */
   const flat = (P, Q, R) => { const L = len(sub(P, Q)), e1 = sub(P, Q).map(v => v / L), w = sub(R, Q), k = dot(w, e1), h = w.map((v, i) => k * e1[i] - v), H = len(h), e2 = h.map(v => v / H); return X => [dot(sub(X, Q), e1), dot(sub(X, Q), e2)]; };
-  return { S, vert, EDGES, plane, section, faceOf, area, solve, flat, len, sub, dot, cross };
+  /** 点 X（立方体の外）が、立方体のかげになって見えないか。v は見る人のほうへの向き */
+  const hidden = (X, v) => { let lo = 1e-6, hi = 1e9; for (let i = 0; i < 3; i++) { if (Math.abs(v[i]) < 1e-9) { if (X[i] <= 1e-6 || X[i] >= S - 1e-6) return false; continue; } const a = -X[i] / v[i], b = (S - X[i]) / v[i]; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); } return hi - lo > 1e-6; };
+  /** 線分のうち立方体の外にある部分を、見える・かくれるに分ける → [[端, 端, かくれるか], ...] */
+  const outer = (p, q, v) => { const n = 240, at = t => p.map((x, i) => x + (q[i] - x) * t), out = []; let run = null;
+    for (let i = 0; i < n; i++) { const X = at((i + .5) / n), k = X.some(x => x > S + 1e-9) ? (hidden(X, v) ? 1 : 0) : 2; if (run && run.k === k) run.e = i + 1; else { run = { k, s: i, e: i + 1 }; out.push(run); } }
+    return out.filter(r => r.k < 2).map(r => [at(r.s / n), at(r.e / n), r.k === 1]); };
+  return { hidden, outer, S, vert, EDGES, plane, section, faceOf, area, solve, flat, len, sub, dot, cross };
 })();

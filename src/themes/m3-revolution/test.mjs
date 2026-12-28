@@ -16,6 +16,7 @@ for (const k in shape) {
   test(`全体の体積が円筒の皮の和と一致 ${k}`, () => near(m.V(k, b), shells(f, g, 0, b, k === 'root' ? 2 : 1), 4e-3 * m.V(k, b), k));
   test(`V の増える割合が断面積 ${k}`, () => { for (const x of xsOf(k).slice(1, -1)) near((m.V(k, x + 1e-4) - m.V(k, x - 1e-4)) / 2e-4, ringArea(g(x), f(x)), 1e-5, `x=${x}`); });
 }
+test('表の値：穴のある断面と、線分が半径の円の面積が、細い輪の和と一致し、途中では等しくない（全目盛り）', () => { for (const x of xsOf('two')) { const o = ringArea(x * x, x), b = ringArea(0, x - x * x), rows = t.table(MA.fix(t, { ...MA.initState(t), f: 'two', p: x }), () => true).rows; near(m.solid('two', x), b, 1e-9, `x=${x}`); [o, b].forEach((v, i) => { const w = parseFloat(rows[i][1].value.slice(1)); assert.ok(v / PI - w > -1e-9 && v / PI - w < 1e-4, `${x} ${i} ${w}`); }); if (x > 0 && x < 1) assert.ok(o - b > 1e-9 && o - b > 2 * PI * x * x * (x - x * x) - 1e-9, `差 ${x}`); } assert.equal(t.table(MA.initState(t), () => true), null); });
 test('表示する全体の体積の式', () => { near(m.V('root', 4), 8 * PI, 1e-9, 'root'); near(m.V('sq', 1), PI / 5, 1e-9, 'sq'); near(m.V('sin', PI), PI ** 2 / 2, 1e-9, 'sin'); near(m.V('two', 1), 2 * PI / 15, 1e-9, 'two'); });
 test('発問の答え：4分の1、断面積が最大の x、4倍', () => {
   near(disks(...shape.root.slice(0, 2), 0, 2) / disks(...shape.root.slice(0, 2), 0, 4), .25, 1e-6, '発問1');

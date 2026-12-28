@@ -21,31 +21,31 @@ MA.define({
   params: [
     { key: 'n', label: '足した項の数 $n$', name: 'n', min: 1, max: NMAX, step: 1, init: 3, marks: [1, 5, 10, 15, 20] },
     { key: 'r', label: '公比 $r$', name: 'r', min: -1.3, max: 1.3, step: 0.05, init: 0.75, marks: [-1, 0, 1] },
-    { key: 'a', type: 'choice', label: '初項 $a$', init: 2, options: [[0, '0'], [1, '1'], [2, '2'], [3, '3']] },
+    { key: 'a', type: 'choice', label: '初項 $a$', init: 2, options: [[2, '2'], [0, '0']] },
     { key: 'tri', type: 'toggle', label: '残りの部分を全体と比べる', init: false }
   ],
   layout: 'col',
   plots: [
     { ratio: .56, title: '横の長さが各項の長方形（<b style="color:#7c3aed">負の項</b>は左へ戻る）',
       view: (s, w, h) => {
-        let [lo, hi] = span(s); hi = nice(hi); lo = lo < 0 ? -nice(-lo) : 0; const m = (hi - lo) * .035;
-        const t = s.a === 0 ? [1] : [s.a, s.r < 0 ? s.a * s.r : 0, ...S(s).B.map(b => b.t)], top = Math.max(...t), bot = Math.min(0, ...t), P = 4.1 * fsOf(w, h) - 12, k = (h - 24 - P) / (top - bot);
+        let [lo, hi] = span(s); hi = nice(hi); lo = lo < 0 ? -nice(-lo) : 0; const m = (hi - lo) * .045;
+        const t = s.a === 0 ? [1] : [s.a, s.r < 0 ? s.a * s.r : 0, ...S(s).B.map(b => b.t)], top = Math.max(...t), bot = Math.min(0, ...t), P = 3.1 * fsOf(w, h) - 12, k = (h - 24 - P) / (top - bot);
         return { x: [lo - m, hi + m], y: [bot - P / k, top] };
       },
       draw(g, s) {
-        const { ok, T, Sn, rest, B } = S(s), f = g.fs, last = B[B.length - 1], next = M.term(s.a, s.r, s.n + 1), yb = g.uy(g.h - 2 * f), px = (u, v) => Math.abs(g.X(u) - g.X(v));
-        // 下の帯の横軸
-        g.seg([g.x0, yb], [g.x1, yb], { color: C.ink, w: 1.6 }).text(0, yb, '0', { fixed: true, dy: f * 1.2, color: '#334155', size: .9 });
-        g.seg([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.6 });
-        if (s.a === 0) { g.pt(0, yb, { color: C.main, r: 7 }).text(.5, .5, 'a=0：どの項も 0 で、和も 0', { fixed: true, bold: true, color: C.main }); return; }
+        const { ok, T, Sn, rest, B } = S(s), f = g.fs, last = B[B.length - 1], next = M.term(s.a, s.r, s.n + 1), px = (u, v) => Math.abs(g.X(u) - g.X(v));
+        // 軸の下の文字は2段。上の段に S_n と残り、下の段に S（いちばん下の長方形より下）
+        const y0 = g.Y(Math.min(0, s.a ? s.a * Math.min(s.r, 0) : 0, ...B.map(b => b.t))), y1 = g.uy(y0 + f * .95), y2 = g.uy(y0 + f * 2.2);
+        g.seg([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.6 }).text(0, y2, '0', { fixed: true, color: '#334155', size: .9 });
+        if (s.a === 0) { g.pt(0, 0, { color: C.main, r: 7 }).text(.5, .5, 'a=0：どの項も 0 で、和も 0', { fixed: true, bold: true, color: C.main }); return; }
         // 長方形
         B.forEach(b => { const now = b === last; g.poly([[b.x0, 0], [b.x1, 0], [b.x1, b.t], [b.x0, b.t]], { fill: col(b.t), fop: now ? .5 : .17, color: col(b.t), w: now ? 3 : 1.8 }); });
         // 残りの三角形と全体の三角形
         if (s.tri && ok) { g.poly([[0, 0], [0, s.a], [T, 0]], { color: C.min, w: 4 });
           if (Math.abs(rest) > 1e-6) g.poly([[Sn, 0], [Sn, next], [T, 0]], { color: C.max, w: 4, fill: C.max, fop: .3 }); }
         // 角を結ぶ直線 y=a-(1-r)x
-        const cx = [...B.map(b => b.x0), Sn, ...(ok ? [T] : [])], l = Math.min(...cx), r = Math.max(...cx), L = x => s.a - (1 - s.r) * x;
-        g.seg([l, L(l)], [r, L(r)], { color: C.accent, w: 2.4, dash: true });
+        const cx = [...B.map(b => b.x0), ...(ok ? [Sn, T] : [])], l = Math.min(...cx), r = Math.max(...cx), L = x => s.a - (1 - s.r) * x;
+        if (!s.tri || !ok) g.seg([l, L(l)], [r, L(r)], { color: C.accent, w: 2.4, dash: true });
         B.forEach(b => { if (B.length < 9 || px(b.x0, b.x1) > 9) g.pt(b.x0, b.t, { color: C.accent, r: 4 }); });
         // 項の名前：重なりのない長方形にだけ書く
         const H = 1.35 * f / g.ky, wd = k => f * (k < 3 ? 1.7 : 2.2);
@@ -53,12 +53,13 @@ MA.define({
           if (s.r < 0 && B.some(q => q !== b && q.t * b.t > 0 && (Math.abs(q.t) > Math.abs(b.t) - H && Math.abs(q.t) < Math.abs(b.t) - 1e-9 || Math.abs(q.t - b.t) < 1e-9 && q.k < b.k))) return;
           const mx = (b.x0 + b.x1) / 2;
           g.text(mx, s.r > 0 ? b.t * .3 : b.t - Math.sign(b.t) * H * .62, name(b.k), { fixed: true, bold: true, color: col(b.t) }); });
-        // 下の帯：S_n と残り
-        g.seg([0, yb], [Sn, yb], { color: C.main, w: 7 });
-        if (ok && Math.abs(rest) > 1e-6) g.secret(g => { g.seg([Sn, yb], [T, yb], { color: C.max, w: 7 }); if (px(Sn, T) > f * 6.5) g.text((Sn + T) / 2, yb, '残り', { fixed: true, dy: -f * .95, color: C.max, bold: true }); });
-        g.seg([Sn, yb], [Sn, 0], { color: C.main, w: 1.8, dash: true });
-        g.pt(Sn, yb, { color: C.main, r: 6 }).text(Sn, yb, 'S_{n}', { fixed: true, dy: -f * .95, dx: s.r < 0 && Sn < g.x0 + (g.x1 - g.x0) * .05 ? f * .9 : 0, color: C.main, bold: true });
-        if (T !== null) g.secret(g => g.pt(T, yb, { color: C.min, r: 6, open: true }).text(T, yb, '和 S', { fixed: true, dy: f * 1.2, color: C.min, bold: true, size: .95 }));
+        // 軸の上：0 から S_n までと、残り
+        g.seg([0, 0], [Sn, 0], { color: C.main, w: 7 });
+        if (ok && Math.abs(rest) > 1e-6) g.secret(g => { g.seg([Sn, 0], [T, 0], { color: C.max, w: 7 }); if (px(Sn, T) > f * 2.8) g.text((Sn + T) / 2, y1, '残り', { fixed: true, color: C.max, bold: true }); });
+        if (T !== null) g.secret(g => g.seg([T, 0], [T, g.uy(y0 + f * 1.6)], { color: C.min, w: 1.8, dash: true }).pt(T, 0, { color: C.min, r: 6, open: true }).text(T, y2, 'S', { fixed: true, color: C.min, bold: true }));
+        if (s.r < 0) g.seg([Sn, 0], [Sn, g.uy(y0 + f * 1.3)], { color: C.main, w: 1.8, dash: true });
+        const left = (T === null || Sn <= T) && g.X(Sn) > f * 2.6; // S_n の文字は、S と反対の側へ
+        g.pt(Sn, 0, { color: C.main, r: 6 }).text(Sn, y1, 'S_{n}', { fixed: true, anchor: left ? 'r' : 'l', dx: (left ? -1 : 1) * f * .3, color: C.main, bold: true });
       } },
     { ratio: .48, title: '横軸は $n$、縦軸は部分和 $S_n$',
       view: s => { const [lo, hi] = span(s), H = nice(hi * 1.12), l = lo < 0 ? -nice(-lo * 1.12) : 0; return { x: [-.9, NMAX + 1.6], y: [l - (H - l) * (l < 0 ? .03 : .13), H] }; },
@@ -66,20 +67,22 @@ MA.define({
       draw(g, s) {
         const { ok, T, Sn, rest } = S(s), all = MA.range(1, NMAX).map(k => [k, M.sum(s.a, s.r, k)]), inn = p => p[1] >= g.y0 && p[1] <= g.y1;
         g.axes({ x: 'n', y: '', origin: false, yticks: false, xticks: false });
-        if (T !== null) g.secret(g => g.seg([0, T], [NMAX + 1.6, T], { color: C.min, w: 3, dash: true }).text(NMAX - .6, T, 'S', { color: C.min, bold: true, dir: 'n' }));
+        if (T !== null) g.secret(g => g.seg([0, T], [NMAX + 1.6, T], { color: C.min, w: 3, dash: true }).text(NMAX - .6, T, 'S', { color: C.min, bold: true, dir: 'n', keep: true }));
         g.poly(all.slice(0, s.n), { close: false, color: C.main, w: 1.8, op: .55 });
         if (ok && Math.abs(rest) > 1e-6) g.secret(g => g.seg([s.n, Sn], [s.n, T], { color: C.max, w: 5 }));
         all.forEach(p => { if (p[0] > s.n) { if (inn(p)) g.secret(g => g.pt(p[0], p[1], { color: '#93a4c3', r: 4, open: true })); } else if (p[0] < s.n) g.pt(p[0], p[1], { color: C.main, r: 5 }); });
-        g.pt(s.n, Sn, { color: C.main, r: 8, label: 'S_{n}', bold: true, dir: T !== null && Sn <= T ? 'se' : Sn < 0 ? 'e' : 'n' });
+        g.pt(s.n, Sn, { color: C.main, r: 8 }).text(s.n, Sn, 'S_{n}', { fixed: true, anchor: 'm', color: C.main, bold: true, dy: (T !== null ? Sn <= T && s.a : s.r < 0 && s.n % 2 === 0) ? g.fs * 1.75 : -g.fs * 1.5 }); // S の線と反対の側
       } }
   ],
-  readout: s => { const { ok, T, Sn, rest } = S(s), v = x => small(x) ? (x < 0 ? '（$-0.0005$ と $0$ の間）' : '（$0.0005$ より小さい）') : ''; return [
-    ['部分和 $S_n$', `$${eq(Sn).replace(/^=/, '')}$`, C.main],
-    ['無限級数', s.a === 0 ? '収束し、和は $0$' : T !== null ? `収束し、和 $S=\\dfrac{a}{1-r}${eq(T)}$` : '発散する（和はない）', C.min],
-    ['残り $S-S_n$', !ok ? 'ない' : s.a === 0 ? '$0$' : v(rest) ? `$r^nS$${v(rest)}` : `$r^nS${eq(rest)}$`, C.max]]; },
-  cases: s => { const k = M.kind(s.a, s.r); return { groups: [{ title: '場合分け（$a>0$ のときは $r$ で分ける）', items: [
-    ['a=0', '和は $0$ に収束', 0], ['r\\geqq1', '正の無限大に発散（$r=1$ なら $S_n=na$）', 1], ['0\\leqq r<1', '一方向に近づいて収束', 3], ['-1<r<0', '行きすぎて戻りながら収束', 4], ['r=-1', '$a,\\ 0,\\ a,\\ 0,\\cdots$ と振動', 5], ['r<-1', '幅が広がりながら振動', 6]
-  ].map(([w, t, i]) => ({ when: `$${w}$`, then: t, on: i === (k === 2 ? 1 : k) })) }] }; },
+  // 部分和と a/(1-r) を並べる。|r|<1 のときだけ、n を大きくするとそろう
+  table: (s, on) => { const { ok, Sn } = S(s), v = w => { const d = Math.abs(w) < 100 ? 4 : 1, e = MA.round(w, d); return `$${Math.abs(e - w) < 1e-9 ? num(e, d) : `${w < 0 ? '-' : ''}${(Math.trunc(Math.abs(w) * 10 ** d + 1e-7) / 10 ** d).toFixed(d)}\\cdots`}$`; };
+    const flat = Math.abs(s.r - 1) < 1e-9, a = s.a, both = on('Sn') && (flat || on('S'));
+    return { rows: [['部分和 $S_n$', { calc: 'Sn', label: flat ? '$na$' : '$\\dfrac{a(1-r^n)}{1-r}$', value: v(Sn) }], ['$r^n\\to0$ なら', flat ? '$1-r=0$ で割れない' : { calc: 'S', label: '$\\dfrac{a}{1-r}$', value: v(M.limitForm(a, s.r)) }]],
+      note: !both ? '' : !a ? 'どの項も $0$ なので、$S_n$ はいつも $0$。' : ok ? '$n$ を大きくすると $S_n$ は $\\dfrac{a}{1-r}$ に近づく。' : flat ? '$S_n$ は限りなく大きくなる。' : '$n$ を大きくしても $S_n$ は $\\dfrac{a}{1-r}$ に近づかない。' }; },
+  readout: s => { const { ok, T, rest } = S(s); return !s.tri || !s.a ? [] : [['残り（小さい三角形）', ok ? `$S-S_n=r^nS${small(rest) ? '$（ほぼ $0$）' : `${eq(rest)}$`}` : '和がないので、残りもない', C.max]]; },
+  cases: s => { const k = M.kind(s.a, s.r), i = k === 2 ? 1 : k === 6 ? 5 : k; return { groups: [{ title: '$S_n$ の動き方', items: [
+    ['a=0', '和は $0$ に収束', 0], ['a>0,\\ r\\geqq1', '正の無限大に発散', 1], ['a>0,\\ 0\\leqq r<1', '下から近づいて収束', 3], ['a>0,\\ -1<r<0', '行きすぎて戻りながら収束', 4], ['a>0,\\ r\\leqq-1', '振動（発散）', 5]
+  ].map(([w, t, j]) => ({ when: `$${w}$`, then: t, on: j === i })) }] }; },
   points: [
     '$a\\neq0$ のとき：$|r|<1$ なら収束して $S=\\dfrac{a}{1-r}$、$|r|\\geqq1$ なら発散。',
     '$a=0$ のとき：$r$ が何でも収束し、和は $0$。',

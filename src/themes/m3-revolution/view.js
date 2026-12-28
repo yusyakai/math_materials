@@ -12,6 +12,8 @@ const val = v => num(v, 3), eq = v => (Math.abs(v - MA.round(v, 3)) < 1e-10 ? '=
   th = s => s.t * PI / 180;
 /** x 軸の目盛：範囲の右端だけ */
 const ticks = k => k === 'root' ? [[4, '4']] : k === 'sin' ? [[PI, 'π']] : [[1, '1']];
+/** 曲線 y=f(x) の上側に、曲線と垂直な向きで文字を置く。動かしても反対側へ飛ばない */
+const above = (g, f, x, a, b, t, o) => { const e = (b - a) * 1e-3, p = Math.max(a, x - e), q = Math.min(b, x + e), m = (f(q) - f(p)) / (q - p), h = (b - a) * .05; g.side([x - h, f(x) - m * h], [x + h, f(x) + m * h], t, { bold: true, ...o, from: [x, f(x) - (g.y1 - g.y0)] }); };
 const foot = (g, x) => g.text(x, 0, 'x', { color: C.accent, bold: true, dir: 's', gap: 8 });
 
 /* ---------- 立体 ---------- */
@@ -81,34 +83,33 @@ const drawSolid = (g, s) => {
   if (R - r > 1e-6) g.seg(pt(x, r, 0), pt(x, R, 0), { color: C.accent, w: 5 });
   g.pt(...pt(x, 0, 0), { r: 4.5, color: C.ink });
   g.text(...pt(AX[k] * L, 0, 0), 'x', { dir: 's', gap: 8 });
-  if (R > .12 * q.top && R - r > .01) g.text(...pt(x, R, 0), '断面', { color: C.max, bold: true, dir: 'ne', gap: 8 });
+  if (R > .12 * q.top && R - r > .01) { // 断面の上に、輪郭と垂直な向きで
+    const e = 1e-3 * L, A = pt(Math.max(0, x - e), q.f(Math.max(0, x - e)), 0), B = pt(Math.min(L, x + e), q.f(Math.min(L, x + e)), 0), P = pt(x, R, 0), n = .05 * L / Math.hypot(B[0] - A[0], B[1] - A[1]), D = [(B[0] - A[0]) * n, (B[1] - A[1]) * n];
+    g.side([P[0] - D[0], P[1] - D[1]], [P[0] + D[0], P[1] + D[1]], '断面', { from: pt(x, -R, 0), color: C.max, bold: true, gap: 6 * g.u }); }
 };
 
 /* ---------- 左の図 ---------- */
 const plane = (g, s) => {
   const k = s.f, q = M.F[k], x = X(s), R = q.f(x), r = q.g(x);
   g.axes({ xticks: ticks(k), yticks: false });
-  // 下に余白がある形では、回したときに反対側に来る位置を破線でかく
-  if (!q.ring && g.y0 < -(k === 'sin' ? 1.6 : 1.05) * q.top) { g.fn(v => -q.f(v), { from: 0, to: q.b, color: C.gray, w: 2, dash: true, n: 240 }); if (k !== 'sin') g.seg([q.b, -1.7 * g.fs / g.ky], [q.b, -q.top], { color: C.gray, w: 2, dash: true }); g.text(q.b / 2, -q.top * (k === 'sin' ? 1.3 : .4), '半回転した位置', { color: C.gray, fixed: true, anchor: 'm' }); }
   g.area(q.f, q.g, 0, q.b, { fop: .1 }).area(q.f, q.g, 0, x, { fop: .32 });
   if (k !== 'sin') g.seg([q.b, q.g(q.b)], [q.b, q.f(q.b)], { color: C.main, w: 2 });
   g.fn(q.f, { from: 0, to: q.b, w: 4.5, n: 240 }); if (q.ring) g.fn(q.g, { from: 0, to: q.b, w: 4, color: C.min });
-  if (q.ring) { g.text(.3, .3, 'y=x', { color: C.main, bold: true, dir: 'nw', gap: 10 }).text(...(x > .6 ? [.42, .1764] : [.86, .74]), 'y=x^{2}', { color: C.min, bold: true, dir: 'se', gap: 12 }); if (r > 1e-6) g.seg([x, 0], [x, r], { color: C.min, w: 2.4, dash: true }); }
-  else { const c = T[k].at[0]; g.text(c, q.f(c), T[k].y, { color: C.main, bold: true, dir: k === 'sin' ? 'ne' : 'nw', gap: 14 }); }
+  if (q.ring) { above(g, q.f, .42, 0, q.b, 'y=x', { color: C.main, gap: 24 * g.u }); g.text(.96, .7, 'y=x^{2}', { fixed: true, anchor: 'l', color: C.min, bold: true }); if (r > 1e-6) g.seg([x, 0], [x, r], { color: C.min, w: 2.4, dash: true }); }
+  else above(g, q.f, T[k].at[0], 0, q.b, T[k].y, { color: C.main, gap: 24 * g.u });
   if (R - r > 1e-6) g.seg([x, r], [x, R], { color: C.accent, w: 6 });
   g.pt(x, 0, { color: C.accent, r: 5 }); g.pt(x, R, { color: C.accent, r: 8 }); if (x > .1 * q.b && x < .93 * q.b) foot(g, x);
   if (q.ring && x > .08 && x < .995) g.pt(x, r, { color: C.min, r: 6 });
 };
 const front = (g, s) => { // 断面を x 軸の正の向きの側から見た本当の形
-  const q = M.F[s.f], x = X(s), R = q.f(x), r = q.g(x), c = q.top, t = th(s), full = s.t === 360;
-  g.axes({ x: '', y: '', xticks: false, yticks: false, origin: false });
+  const q = M.F[s.f], x = X(s), R = q.f(x), r = q.g(x), t = th(s), full = s.t === 360;
   // 右の見取り図の「奥」が左に来る向き（正の側から見る）
   const P = (a, p) => [-a * Math.sin(p), a * Math.cos(p)];
-  g.circle([0, 0], c, { color: C.light, w: 1.4 });
   if (R > 1e-6 && s.t) { const o = steps(0, t, 90).map(p => P(R, p)), i = steps(0, t, 90).map(p => P(r, p)).reverse(); g.poly(full && r < 1e-9 ? o : [...o, ...i], { fill: C.max, fop: .35, color: 'none' }).poly(o, { close: false, color: C.max, w: 4 }); if (r > 1e-6) g.poly(i, { close: false, color: C.max, w: 3.4 }); if (!full) g.seg(P(r, t), P(R, t), { color: C.max, w: 3 }); }
   if (R - r > 1e-6) g.seg([0, r], [0, R], { color: C.accent, w: 6 });
-  if (q.ring && r > 1e-6 && full) { g.seg([0, 0], P(r, 5 * PI / 4), { color: C.min, w: 4 }).seg([0, 0], P(R, 7 * PI / 4), { color: C.main, w: 4 }); if (r > .1) g.text(...P(r / 2, 5 * PI / 4), 'x^{2}', { color: C.min, bold: true, dir: 'se', gap: 8 }); g.text(...P(R, 7 * PI / 4), 'x', { color: C.main, bold: true, dir: 'ne', gap: 8 }); }
-  if (!q.ring && R > .1 * c) g.text(0, R, `半径 ${T[s.f].r}`, { color: C.accent, bold: true, dir: 'ne', gap: 10 });
+  const big = v => v * g.ky > g.fs * 2.4; // 文字が入る長さがあるときだけ書く
+  if (q.ring && r > 1e-6 && full) { g.seg([0, 0], P(r, 5 * PI / 4), { color: C.min, w: 4 }).seg([0, 0], P(R, 7 * PI / 4), { color: C.main, w: 4 }); if (big(r)) g.side([0, 0], P(r, 5 * PI / 4), 'x^{2}', { from: [1, 0], color: C.min, bold: true, gap: 4 }); if (big(R)) g.text(...P(R, 7 * PI / 4), 'x', { color: C.main, bold: true, dir: 'ne', keep: true, gap: 8 }); }
+  if (!q.ring && big(R)) g.side([0, 0], [0, R], T[s.f].r, { from: [-1, 0], color: C.accent, bold: true, gap: 8 * g.u });
   g.pt(0, 0, { r: 4.5 });
 };
 const graph = (g, s) => { // S(x) のグラフ。下の面積が V(x)
@@ -116,8 +117,9 @@ const graph = (g, s) => { // S(x) のグラフ。下の面積が V(x)
   g.axes({ y: '', xticks: ticks(s.f), yticks: false });
   g.area(S, null, 0, x, { fop: .28 }).fn(S, { from: 0, to: q.b, w: 4.5, n: 240 });
   if (d > 1e-9) { g.rect(x - d, 0, d, y, { fill: C.max, fop: .6, color: C.max, w: 1.8 }); }
-  g.pt(x, y, { color: C.max, r: 8, label: 'S(x)', bold: true, dir: 'nw' });
-  if (S(x * .72) > .3 * S(q.b === PI ? PI / 2 : q.b * .8) && x > .4 * q.b) g.text(x - d, S(x * .7) * .36, '面積＝体積', { fixed: true, anchor: 'r', dx: -6, color: C.main, bold: true });
+  g.pt(x, y, { color: C.max, r: 8 }); above(g, S, x, 0, q.b, 'S(x)', { color: C.max, gap: 12 * g.u });
+  const h = g.uy(g.Y(0) - g.fs * 2.1), l = steps(0, x, 60).find(v => S(v) > h); // 塗った部分に文字が入るときだけ書く
+  if (l !== undefined && (x - d - l) * g.kx > g.fs * 5.6) g.text(x - d, 0, '面積＝体積', { fixed: true, anchor: 'r', dx: -g.fs * .5, dy: -g.fs * .95, color: C.main, bold: true });
   if (x > .1 * q.b && x < .93 * q.b) foot(g, x);
 };
 const gview = s => { const q = M.F[s.f], m = { root: 4 * PI, sq: PI, sin: PI, two: PI / 4 }[s.f]; return { x: [-.13 * q.b, 1.12 * q.b], y: [-.13 * m, 1.18 * m] }; };
@@ -145,7 +147,11 @@ MA.define({
     { ratio: .54, title: '$x$ 軸のまわりに回した立体', view: solidView, draw: drawSolid }
   ],
   thumb: { f: 'root', x: 2.5, t: 360 }, thumbPlot: 3,
-  readout: s => { const q = M.F[s.f], v = q.v(X(s)), t = T[s.f]; return [
+  // 穴のある断面：正しい面積と、線分をそのまま半径にした面積をくらべる
+  table: (s, on) => { if (s.f !== 'two') return null; const x = X(s), v = w => { const c = w / PI; return `$${Math.abs(c - MA.round(c, 4)) < 1e-11 ? num(c, 4) : `${(Math.trunc(c * 1e4 + 1e-7) / 1e4).toFixed(4)}\\cdots`}${Math.abs(c) < 1e-12 ? '' : '\\,\\pi'}$`; };
+    return { title: `$x=${num(x)}$ での断面`, rows: [['ドーナツ形', { calc: 'ok', label: '$\\pi x^2-\\pi(x^2)^2$', value: v(M.S('two', x)) }], ['線分が半径', { calc: 'ng', label: '$\\pi(x-x^2)^2$', value: v(M.solid('two', x)) }]],
+      note: on('ok') && on('ng') ? (x < 1e-9 || x > 1 - 1e-9 ? 'ここでは線分の長さが $0$ で、断面がない。' : '断面に穴があるので、面積は同じにならない。') : '' }; },
+  readout: s => { const q = M.F[s.f], v = q.v(X(s)), t = T[s.f]; return s.f === 'two' ? [['求める体積 $V$', `$\\displaystyle\\int_0^1 ${t.S.split('=')[1]}\\,dx=${t.W}$`]] : [
     ['断面積 $S(x)$', `$${t.S}$`, C.max],
     ['$x$ までの体積', `$\\displaystyle\\int_0^x S(t)\\,dt=${t.V}${v ? eq(v) + '\\,\\pi' : '=0'}$`, C.main],
     ['求める体積 $V$', `$\\displaystyle\\int_0^{${t.end}} S(x)\\,dx=${t.W}$`]]; },

@@ -10,8 +10,8 @@ MA.define({
   id: 'mA-shortest-path', subject: 'A', unit: '場合の数と確率',
   title: '最短経路と組合せ',
   lead: '$\\mathrm{S}$ から $\\mathrm{G}$ へ遠回りせずに行く道を<b>いろいろ選んで</b>、図の道と下の矢印の列を見比べよう。',
-  problem: s => `横 $m$ 区画、縦 $n$ 区画の碁盤の目の道で、左下の $\\mathrm{S}$ から${{ look: '', via: '交差点 $\\mathrm{P}$ を通って', block: '交差点 $\\mathrm{P}$ を通らずに' }[s.mode]}右上の $\\mathrm{G}$ まで遠回りせずに行く道順は何通りか。`,
-  vary: s => `横 $m$、縦 $n$（$1$ から $6$ まで）${s.mode === 'look' ? '' : 'と、$\\mathrm{P}$ の位置'}`,
+  problem: s => `横 $m$ 区画、縦 $n$ 区画の碁盤の目の道で、左下の $\\mathrm{S}$ から${{ look: '', via: '$\\mathrm{P}$ を通って', block: '$\\mathrm{P}$ を通らずに' }[s.mode]}右上の $\\mathrm{G}$ まで遠回りしない道順は何通りか。`,
+  vary: s => `横 $m$、縦 $n$（$1$ から $6$ まで）${s.mode === 'look' ? '' : 'と、交差点 $\\mathrm{P}$ の位置'}`,
   params: [
     { key: 'm', label: '横の区画 $m$', name: '横の区画の数', min: 1, max: 6, step: 1, init: 4, marks: [1, 2, 3, 4, 5, 6] },
     { key: 'n', label: '縦の区画 $n$', name: '縦の区画の数', min: 1, max: 6, step: 1, init: 3, marks: [1, 2, 3, 4, 5, 6] },
@@ -53,10 +53,11 @@ MA.define({
       } }
   ],
   thumb: { m: 4, n: 3, t: 12, mode: 'look', c: true }, thumbPlot: 0,
-  readout: s => { const r = S(s), { m, n, px: a, py: b } = s, prod = `${cb(a + b, a)}\\times ${cb(m - a + n - b, m - a)}`, all = cb(m + n, m);
-    if (s.mode === 'look') return [['道順', `$${all}=${r.total}$ 通り`, C.max]];
-    if (s.mode === 'via') return [['道順', `$${prod}=${r.toP}\\times ${r.fromP}=${r.N}$ 通り`, C.max]];
-    return [['道順', `$${all}-${prod}=${r.N}$ 通り`, C.max]]; },
+  table: (s, on) => { const r = S(s), { m, n, px: a, py: b } = s, all = cb(m + n, m), tight = t => m + n < 10 ? t : t.replace(/\\times|[-+]/g, '{$&}'), p1 = cb(a + b, a), p2 = cb(m - a + n - b, m - a), shut = s.mode === 'block' && a === m && b === n;
+    const [f, v] = s.mode === 'look' ? [all, r.N] : s.mode === 'via' ? [`${p1}\\times ${p2}`, r.N] : [`${all}-${p1}\\times ${p2}`, r.N];
+    return { head: ['矢印の並べ方', '$\\mathrm{G}$ の左の数＋下の数'], rows: [
+      [{ calc: 'c', label: `$${tight(f)}$`, value: `$${v}$` }, shut ? '$\\mathrm{G}$ に入れない' : { calc: 'u', label: `$${tight(r.up[m - 1][n] + '+' + r.up[m][n - 1])}$`, value: `$${r.up[m - 1][n] + r.up[m][n - 1]}$` }]],
+      note: on('c') && (shut || on('u')) ? `$\\mathrm{S}$ から $\\mathrm{G}$ まで $${r.N}$ 通り。${shut ? '' : 'どちらで数えても同じ。'}` : '' }; },
   points: [
     '道順は、→ $m$ 個と ↑ $n$ 個の並べ方と1対1に対応し、${}_{m+n}\\mathrm{C}_m$ 通り。',
     '$\\mathrm{P}$ を通る：（$\\mathrm{S}$ から $\\mathrm{P}$）$\\times$（$\\mathrm{P}$ から $\\mathrm{G}$）。',

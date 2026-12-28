@@ -43,3 +43,7 @@ test('練習4', () => { for (const [x, y] of ellipse(12, 16)) near(d(x, y, 0, 2)
 test('練習5', () => { for (const y of MA.range(-9, 9, .5)) { // 半径を PA として、外接（中心間の距離＝半径の和）になる点を探す
   const x = bis(z => d(z, y, -3, 0) - (4 + d(z, y, 3, 0)), 0, 60); near(x * x / 4 - y * y / 5, 1, 1e-7, y); assert.ok(x > 0); }
   for (const x of MA.range(-9, -2, .5)) assert.ok(d(x, Math.sqrt(5 * (x * x / 4 - 1)), -3, 0) < 4 + d(x, Math.sqrt(5 * (x * x / 4 - 1)), 3, 0)); });
+test('表の計算ボタン：座標から測った距離と同じ値で、和は10・差は6・PH は PF と同じ', () => { const v = x => +x.replace(/\$/g, ''), row = o => t.table({ ...MA.initState(t), ...o }).rows[0];
+  for (const u of T) { for (const c of CE) { const [x, y] = m.point('e', c, u), r = row({ k: 'e', ce: c, t: u }); near(v(r[0]), d(x, y, c, 0), .00501, 'PF'); near(v(r[1]), d(x, y, -c, 0), .0101, "PF'"); assert.equal(v(r[2].value), 10); near(v(r[0]) + v(r[1]), 10, 1e-9, '表の値の和'); }
+    for (const c of CH) { const [x, y] = m.point('h', c, u), r = row({ k: 'h', ch: c, t: u }); near(v(r[0]), d(x, y, c, 0), .00501, 'PF'); near(v(r[1]), d(x, y, -c, 0), .00501, "PF'"); assert.equal(v(r[2].value), 6); near(Math.abs(v(r[0]) - v(r[1])), 6, 1e-9, '表の値の差'); }
+    for (const p of PS) { const [x, y] = m.point('p', p, u), r = row({ k: 'p', p, t: u }); near(v(r[0]), d(x, y, p, 0), .00501, 'PF'); near(v(r[1].value), Math.abs(x + p), .00501, 'PH'); assert.equal(r[0], r[1].value); } } });

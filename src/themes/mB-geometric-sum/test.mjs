@@ -7,7 +7,15 @@ const mul = (x, y) => red([x[0] * y[0], x[1] * y[1]]), add = (x, y) => red([x[0]
 const step = (a, r, n) => { let v = [BigInt(a), 1n], s = [0n, 1n]; const l = []; for (let i = 0; i < n; i++) { l.push(v); s = add(s, v); v = mul(v, r); } return { l, s, next: v }; };
 const eq = (x, y, msg) => assert.deepEqual([...x].map(String), y.map(String), msg);
 const RS = [[-2, [-2n, 1n]], [-1, [-1n, 1n]], [.5, [1n, 2n]], [1, [1n, 1n]], [1.5, [3n, 2n]], [2, [2n, 1n]], [3, [3n, 1n]]];
-test('選べる公比をすべて検算している', () => assert.deepEqual([...t.params.find(p => p.key === 'r').options].map(o => o[0]), RS.map(x => x[0])));
+test('選べる公比をすべて検算している', () => { const o = [...t.params.find(p => p.key === 'r').options].map(o => o[0]); assert.equal(o.length, 6); for (const v of o) assert.ok(RS.some(x => x[0] === v), String(v)); });
+/** 画面の式（分数・累乗・かけ算）を数として計算する */
+const val = x => Function('return ' + x.replace(/\$/g, '').replace(/\\left|\\right/g, '').replace(/\\cdot/g, '*').replace(/\\frac\{(\d+)\}\{(\d+)\}/g, '($1/$2)').replace(/\\dfrac\{(.+)-2\}\{(.+)-1\}/, '(($1)-2)/(($2)-1)').replace(/\^\{(\d+)\}/g, '**$1'))();
+test('計算ボタン：どちらの式も、1項ずつ足した値と同じになる（公比・項数の全部）', () => {
+  for (const [r, fr] of RS) for (let n = 1; n <= 6; n++) { const e = step(2, fr, n).s, v = Number(e[0]) / Number(e[1]), id = `r=${r} n=${n}`, T = t.table({ shift: true, k: n - 1, r, n }, () => true).rows.map(x => x[1]);
+    const near = (a, w) => assert.ok(Math.abs(a - v) < 1e-9, `${id} ${w} ${a}≠${v}`); if (n === 1) near(val(T[0]), T[0]); else { if (n < 5) near(val(T[0].label), T[0].label); else { const L = step(2, fr, n).l, q = T[0].label.replace(/\$/g, '').split(/\+(?![^(]*\))/), c = q.indexOf('\\cdots'); assert.equal(c, r < 0 ? 2 : 3); assert.equal(q.length, c + 2); q.forEach((x, i) => { if (i === c) return; const w = L[i < c ? i : n - 1]; assert.ok(Math.abs(val(x) - Number(w[0]) / Number(w[1])) < 1e-9, `${id} ${q}`); }); } near(val(T[0].value), T[0].value); }
+    if (r === 1) assert.match(T[1], /割れない/); else { near(val(T[1].label), T[1].label); near(val(T[1].value), T[1].value); }
+    if (n > 1) { const q = t.table({ shift: true, k: n - 2, r, n }, () => true); assert.equal(typeof q.rows[1][1], 'string'); assert.equal(t.cases({ shift: true, k: n - 2, r, n }).groups.length, 0); } }
+});
 test('項・和・rS・rS−S が1項ずつの足し算と一致（全設定、r=1 と負の公比を含む）', () => {
   for (const [r, fr] of RS) for (let a = 1; a <= 4; a++) for (let n = 1; n <= 8; n++) {
     const e = step(a, fr, n), id = `a=${a} r=${r} n=${n}`, rS = e.l.reduce((s, v) => add(s, mul(v, fr)), [0n, 1n]);

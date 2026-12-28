@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('mA-conditional');
+const { m, MA, t } = load('mA-conditional');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 /** 別の方法1：100×100人を正方形に並べ、1人ずつ「病気か」「陽性か」を見て数え上げる */
 const count = (p, q, r, neg) => { let a = 0, b = 0; for (let x = 0; x < 100; x++) for (let y = 0; y < 100; y++) { const sick = x < p, pos = y < (sick ? q : r); if (pos !== neg) sick ? a++ : b++; } return [a, b]; };
@@ -19,6 +19,8 @@ test('全目盛り：オッズの計算と一致し、割合の上がり下が�
     const d = z.rate - p / 100, k = p === 0 || p === 100 ? 'edge' : Math.abs(d) < 1e-12 ? 'same' : d > 0 ? 'up' : 'down'; if (z.kind !== k) assert.fail(`${p},${q},${r}: ${z.kind} ${k}`);
   }
 });
+test('表の値と計算ボタンの結果が、1人ずつの数え上げと一致', () => { const n = x => Number(String(x).replace(/[^\d.]/g, ''));
+  for (const p of [1, 5, 20, 45, 99]) for (const q of [1, 40, 90, 100]) for (const r of [0, 10, 40, 99]) { const R = t.table({ p, q, r, neg: false }, () => true); [false, true].forEach((neg, i) => { const [a, b] = count(p, q, r, neg), c = R.rows[i + 1]; near(n(c[1]), a / 1e4, 1e-12, '病気'); near(n(c[2]), b / 1e4, 1e-12, '病気でない'); near(n(c[3].value), a / (a + b), 5.1e-4, `割合 ${p},${q},${r},${neg}`); }); assert.equal(R.note !== '', q === r); } });
 test('発問の数値', () => { const f = (...a) => { const [x, y] = count(...a, false); return x / (x + y); }; near(f(50, 90, 10), .9, 1e-12, 'p50'); near(f(1, 90, 10), .083, 5e-4, 'p1'); near(f(10, 90, 10), .5, 1e-12, '半分'); near(f(1, 100, 10), .092, 5e-4, '見落としなし'); near(f(1, 90, 1), .476, 5e-4, '誤り1%'); });
 test('練習1 クラスの全員を並べて数える', () => { const c = Array.from({ length: 40 }, (_, i) => ({ dog: i < 16, cat: i < 6 || (i >= 16 && i < 19) })); const cat = c.filter(x => x.cat); near(cat.filter(x => x.dog).length / cat.length, 2 / 3, 1e-12, '練習1'); });
 test('練習2 製品5000個を並べて数える', () => { let X = 0, Y = 0; for (let i = 0; i < 5000; i++) { const y = i >= 3500, bad = y ? (i - 3500) % 25 === 0 : i % 50 === 0; if (bad) y ? Y++ : X++; } near(Y / (X + Y), 6 / 13, 1e-12, '練習2'); });

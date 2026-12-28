@@ -16,12 +16,12 @@ MA.define({
     { key: 'j', label: '$k$', name: 'k', min: -6, max: 4, step: .5, init: -2, marks: [-4, 0], when: s => !W(s) }
   ],
   plots: [{ ratio: .95,
-    view: s => W(s) ? { x: [-4.6, 4.6], y: [-4.9, 8] } : { x: [-5.8, 5.8], y: [-6.9, 5.6] },
+    view: s => W(s) ? { x: [-4.6, 4.6], y: [-4.9, 8] } : { x: [-6.4, 6.4], y: [-6.9, 5.6] },
     draw(g, s) {
       const k = K(s), f = M.f(s.mode), b = M.base(s.mode), xs = M.solve(s.mode, k);
-      g.axes({ xticks: false, yticks: false });
+      g.axes({ xticks: false, yticks: false, origin: W(s) });
       const tick = (x, y, t, dx, dy) => g.text(x, y, t, { fixed: true, anchor: 'm', dx: dx * g.fs, dy: dy * g.fs, size: .9 });
-      if (W(s)) { tick(-2, 0, '-2', -.75, .85); tick(2, 0, '2', .65, .85); tick(0, 4, '4', -.65, -.85); } else { tick(-4, 0, '-4', -.75, .85); tick(4, 0, '4', .65, .85); g.seg([0, -4], [2, -4], { color: C.gray, w: 1.5, dash: true }).seg([-2, -4], [0, -4], { color: C.gray, w: 1.5, dash: true }); tick(0, -4, '-4', -.95, .8); }
+      if (W(s)) { tick(-2, 0, '-2', -.75, .85); tick(2, 0, '2', .65, .85); tick(0, 4, '4', -.65, -.85); } else { tick(-4, 0, '-4', .95, -.7); tick(4, 0, '4', -.65, -.7); tick(0, 0, 'O', .75, -.75); g.seg([0, -4], [2, -4], { color: C.gray, w: 1.5, dash: true }).seg([-2, -4], [0, -4], { color: C.gray, w: 1.5, dash: true }); tick(0, -4, '-4', -.95, .8); }
       if (W(s)) {
         g.fn(b, { from: -2, to: 2, color: '#7388b0', w: 2, dash: true });
         for (const x of [-.6, .6]) g.arrow([x, -3.45], [x, 3.38], { color: '#93a4c3', w: 1.6 });
@@ -30,7 +30,7 @@ MA.define({
       } else {
         g.fn(b, { from: -1.4, to: 0, color: '#7388b0', w: 2, dash: true });
         g.arrow([.85, -2.72], [-.8, -2.72], { color: '#93a4c3', w: 1.6 });
-        g.fn(f, { from: 0, to: 5.8, w: 4.5 }).fn(f, { from: -5.8, to: 0, w: 4.5, color: C.max });
+        g.fn(f, { from: 0, to: 6.4, w: 4.5 }).fn(f, { from: -6.4, to: 0, w: 4.5, color: C.max });
         g.text(-1.02, 5.1, '写す前', { color: '#5b6f96', dir: 'w', size: .9 });
       }
       g.hline(k, { color: C.min, w: 3.5 });
@@ -39,9 +39,9 @@ MA.define({
         xs.forEach(x => { if (Math.abs(k) > 1e-9) g.pt(x, 0, { color: C.gold, r: 5 }); });
         xs.forEach(x => g.pt(x, k, { color: C.accent, r: 8 }));
       });
-      g.text(W(s) ? -4.5 : -5.7, k, `y=k`, { color: C.min, bold: true, fixed: true, anchor: 'l', dx: 2, dy: (k < 0 ? .95 : -.9) * g.fs });
+      g.text(W(s) ? -4.5 : -6.3, k, `y=k`, { color: C.min, bold: true, fixed: true, anchor: 'l', dx: 2, dy: (k < 0 ? .95 : -.9) * g.fs });
     },
-    handles: (s) => [{ x: W(s) ? 4 : 5.2, y: K(s), name: '直線 y=k', move: (x, y, s) => W(s) ? { k: y } : { j: y } }]
+    handles: (s) => [{ x: W(s) ? 4 : 5.7, y: K(s), name: '直線 y=k', move: (x, y, s) => W(s) ? { k: y } : { j: y } }]
   }],
   readout: s => { const xs = M.solve(s.mode, K(s)); return [['異なる実数解', `$${xs.length}$ 個`, C.accent], ['解', list(xs), C.gold]]; },
   cases: s => { const [l, h] = M.borders(s.mode), z = M.zone(s.mode, K(s));

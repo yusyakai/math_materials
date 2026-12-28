@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m2-locus');
+const { m, t, MA } = load('m2-locus');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`), d = (p, q) => Math.sqrt((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2);
 /** 別の方法：平面の格子の辺の上で条件の式 F の符号が変わる所を二分法でつめ、条件に合う点を集める（円の式は使わない） */
 const scan = (F, x0, x1, y0, y1, h = .5) => { const out = []; const cut = (p, q) => { let a = F(...p), b = F(...q); if (a === 0) return out.push(p); if (a * b >= 0) return; for (let i = 0; i < 50; i++) { const c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = F(...c); if (v * a > 0) p = c; else q = c; } out.push(p); };
@@ -27,3 +27,12 @@ const follow = (A, c, r, s, ans, R) => { const M = Array.from({ length: 24 }, (_
 test('練習3 中心(3,-1) 半径2', () => follow([6, -2], [0, 0], 4, 1 / 2, [3, -1], 2));
 test('練習4 中心(1,2) 半径2', () => follow([-3, 6], [3, 0], 3, 2 / 3, [1, 2], 2));
 test('練習5 円と除く2点、面積の最大3', () => { const F = ap([-2, 0], [2, 0], 3), p = scan(F, -1.03, 5.03, -3.03, 3.03, .02); isCircle(p, [2.5, 0], 1.5, '練習5'); near(F(1, 0), 0, 1e-12, 'C'); near(F(4, 0), 0, 1e-12, 'D'); near(Math.max(...p.map(q => 4 * Math.abs(q[1]) / 2)), 3, 1e-3, '面積'); });
+
+/** 画面の文字から数を取り出す */
+const val = x => +x.replace(/<[^>]*>|\\textcolor\{[^}]*\}|\\mathrm\{[A-Z]+\}|[^\d.]/g, ''), fr = c => { const q = /frac\{(\d+)\}\{(\d+)\}/.exec(c.value); return q ? q[1] / q[2] : +c.value.replace(/\$/g, ''); };
+test('表：画面に出た2つの長さの比が、ボタンの結果と一致し、どの行も同じ値（全目盛り）', () => { let n = 0;
+  const look = (o, k, rows) => { const s = MA.fix(t, { ...MA.initState(t), ...o }), T = t.table(s, () => true), at = JSON.stringify(o); assert.equal(T.rows.length, rows, at); for (const [x, y, z] of T.rows) { n++; assert.ok(Math.abs(val(x) - k * val(y)) <= .0051 * (1 + k), `${at} ${x} ${y}`); near(fr(z), k, 1e-9, at); } };
+  for (const show of ['trail', 'all']) { for (const k of ks) for (let p = 0; p <= 100; p += 4) look({ mode: 'ratio', show, k, p }, k, show === 'trail' ? 1 : k === 1 ? 2 : 3); for (let j = 2; j <= 10; j++) for (let ax = -9; ax <= 9; ax++) for (let q = 0; q <= 360; q += 30) look({ mode: 'div', show, j, ax, q }, j / 12, show === 'trail' ? 1 : 2); }
+  assert.ok(n > 9000); });
+test('N は AO を m:n に内分し、NM と OQ は平行（全目盛り）', () => { for (let j = 2; j <= 10; j++) for (let ax = -9; ax <= 9; ax++) for (let q = 0; q < 360; q += 15) { const o = m.div(j, ax, q); near(d(o.A, o.O) * (12 - j), d(o.O, [0, 0]) * j, 1e-9, 'N'); near(d(o.A, o.O) + d(o.O, [0, 0]), d(o.A, [0, 0]), 1e-9, '線分上'); near((o.M[0] - o.O[0]) * o.Q[1] - (o.M[1] - o.O[1]) * o.Q[0], 0, 1e-9, '平行'); } });
+test('答え（軌跡の式・場合分け）は「軌跡の全体」にしたときだけ出る', () => { for (const mode of ['ratio', 'div']) { const s = MA.fix(t, { ...MA.initState(t), mode }); assert.equal(t.readout(s).length, 0); assert.equal(t.cases(s).groups.length, 0); assert.equal(t.readout({ ...s, show: 'all' }).length, 1); } });

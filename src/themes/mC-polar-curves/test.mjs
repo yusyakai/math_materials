@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('mC-polar-curves');
+const { m, t, MA } = load('mC-polar-curves');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`), R = Math.PI / 180;
 const TH = MA.range(0, 360, 3), NS = [2, 3, 4, 5], ALL = [...NS.map(n => ['rose', n]), ['circle', 3], ['card', 3]];
 /** r cosθ, r sinθ から直交座標の方程式（極座標を使わない形）の左辺−右辺 */
@@ -24,3 +24,4 @@ test('練習5', () => { // 円周上の点を (3/2,0) 中心で動かし、カ�
   for (let i = 0; i < 36000; i++) { const u = (i + .5) * R / 100 - Math.PI, v = u + R / 100; if (at(u) * at(v) < 0) roots.push([1.5 + 1.5 * Math.cos((u + v) / 2), 1.5 * Math.sin((u + v) / 2)]); }
   const far = roots.filter(p => Math.hypot(...p) > .01); assert.equal(far.length, 2); for (const [x, y] of far) { near(x, .75, 1e-3, 'x'); near(Math.abs(y), .75 * Math.sqrt(3), 1e-3, 'y'); near(Math.hypot(x, y), 1.5, 1e-3, 'r'); } near(g(0, 0), 0, 1e-12, '極');
   for (let i = 1; i < 360; i++) { const u = i * R - Math.PI, d = Math.hypot(1.5 + 1.5 * Math.cos(u), 1.5 * Math.sin(u)); if (Math.abs(at(u)) < 1e-9) assert.ok(d < .02 || Math.abs(d - 1.5) < 1e-6, i); } });
+test('表の葉の枚数：点の向きのかたまりを数えた結果と一致', () => { const rows = t.table(MA.initState(t)).rows; NS.forEach((n, i) => assert.equal(parseInt(rows[i][1].value.replace(/\$/g, '')), leaves(a => 4 * Math.sin(n * a), 360, 4), `n=${n}`)); });

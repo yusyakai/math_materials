@@ -8,7 +8,7 @@ MA.math['mB-confidence'] = (() => {
   const normals = seed => { const r = rng(seed); return () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); };
   /** k回目・i本目の標本の値（NMAX個）。n を変えるときは先頭の n 個を使う */
   const obs = (k, i) => { const g = normals(7000003 * k + 104729 * i + SEED); return Array.from({ length: NMAX }, () => m + sd * g()); };
-  const SEED = 376, memo = {};
+  const SEED = 33, memo = {};
   /** k回目の40本について、先頭 n 個の和を表にしておく */
   const sums = k => memo[k] || (memo[k] = Array.from({ length: L }, (_, i) => { let s = 0; return [0, ...obs(k, i)].map(v => (s += v)); }));
   const half = (n, z) => z * sd / Math.sqrt(n);

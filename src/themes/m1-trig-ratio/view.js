@@ -9,20 +9,41 @@ const eq = s => s.mode === 'sin' || s.mode === 'cos', kn = s => s.mode === 'sin'
 /* 座標の値：r=1, 2 で √ の形に書けるときは正確な値、それ以外は小数（丸めたら ≒） */
 const ROOT = ['0', '1', '\\sqrt{2}', '\\sqrt{3}', '2'];
 const coord = (c, r) => { const v = r * c.v, m = c.sg < 0 ? '-' : ''; if (c.sq !== undefined && (r === 2 || r === 1 && c.sq % 4 === 0)) return { t: r === 2 ? m + ROOT[c.sq] : num(v), ex: true }; const u = num(v, 4); return { t: u, ex: Math.abs(+num(v, 6).replace('−', '-') - +u.replace('−', '-')) < 1e-9 }; };
-/* 方程式を見るときは半径1の半円にして、線の位置がそのまま k になるようにする。Z は図の縮尺。
-   座標の見方では、小さい半円も見やすいよう r が小さいほど少し拡大する（半円の大きさは r と一緒に変わって見える） */
-const Z = s => eq(s) ? .45 : Math.sqrt(s.r / 2.4), rad = s => eq(s) ? 1 : s.r;
-const PX = '#8a3ffc';
+/* 方程式を見るときは半径1の半円にして、線の位置がそのまま k になるようにする */
+const rad = s => eq(s) ? 1 : s.r, PX = '#8a3ffc';
+const RING = 21; // つまみの点線の輪（px）
+/* 半円が枠いっぱいに入り、上下左右に文字の場所が残る範囲。r を変えると半円の大きさも変わって見える */
+const view = (s, w, h) => {
+  const f = 1.05 * MA.clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), 15, 24), k = Math.min(1, w / 340), pw = w - 16, ph = h - 16;
+  const bot = k * (RING + f * 1.15), top = k * (RING + f * 1.3), side = k * (eq(s) ? f * 2.3 + 14 : RING + f * .9);
+  const R = Math.min(pw / 2 - side, ph - bot - top) * Math.sqrt(rad(s) / (eq(s) ? 1 : 2.4)), u = R / rad(s);
+  return { x: [-pw / 2 / u, pw / 2 / u], y: [-bot / u, (ph - bot) / u], equal: true, pad: [8, 8, 8, 8] };
+};
+/* 文字の置き場所を決める道具。線・輪・ほかの文字を点の列で覚えておき、候補のうち空いていていちばん近い所に置く。空きがなければ置かない */
+const placer = g => {
+  const pts = [], dist = (c, w, h, q) => Math.hypot(Math.max(0, Math.abs(q[0] - c[0]) - w / 2), Math.max(0, Math.abs(q[1] - c[1]) - h / 2)), hw = t => ({ θ: .55, x: .52, y: .5, r: .4, 1: .5, O: .72, P: .7 })[t] * g.fs || [...t].reduce((a, c) => a + (/[A-ZＰ−=]/.test(c) ? .7 : c === '′' ? .25 : .52), 0) * g.fs;
+  const o = {
+    seg: (p, q, r = 2) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 5) || 1; for (let i = 0; i <= n; i++) pts.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n, r]); return o; },
+    arc: (c, R, a, b, r = 2) => { const n = Math.ceil(R * Math.abs(b - a) / 5) || 1; for (let i = 0; i <= n; i++) { const t = a + (b - a) * i / n; pts.push([c[0] + R * Math.cos(t), c[1] - R * Math.sin(t), r]); } return o; },
+    disc: (c, r) => { pts.push([c[0], c[1], r]); return o; },
+    /** cands: [[x, y, 費用], ...]（px）。m は線との間 */
+    put: (t, cands, op = {}, m = 3) => {
+      const f = g.fs * (op.size || 1), w = hw(t) * (op.size || 1), h = f * (/^[xr]$/.test(t) ? .6 : .84);
+      const c = [...cands].sort((a, b) => a[2] - b[2]).find(c => c[0] - w / 2 > 2 && c[0] + w / 2 < g.w - 2 && c[1] - h / 2 > 1 && c[1] + h / 2 < g.h - 1 && pts.every(q => dist(c, w, h, q) >= q[2] + m)); o.ok = !!c; if (!c) return o;
+      g.text(g.ux(c[0]), g.uy(c[1]), t, { fixed: true, anchor: 'm', ...op }); for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) pts.push([c[0] + i * w / 2, c[1] + j * h / 2, 2]); return o;
+    } };
+  return o;
+};
 MA.define({
   id: 'm1-trig-ratio', subject: '1', unit: '図形と計量',
   title: '三角比の拡張（0°から180°）',
-  lead: '点Pを半円の上で動かして、三角比が<b>90°をこえるとどうなるか</b>を見つけよう。',
+  lead: '点Pを半円の上で動かして、三角比が<b>90°をこえるとどうなるか</b>を見る。',
   problem: s => ({
-    def: '半径 $r$ の半円上の点 $\\mathrm{P}(x,\\ y)$ について、$x$ 軸の正の向きから $\\mathrm{OP}$ まで測った角を $\\theta$ とする。$\\sin\\theta,\\ \\cos\\theta,\\ \\tan\\theta$ の値を求めよ。',
+    def: '半径 $r$ の半円（中心 $\\mathrm{O}$、$y\\geqq0$）の点 $\\mathrm{P}(x,\\ y)$ に対し、$x$ 軸の正の向きから $\\mathrm{OP}$ までの角を $\\theta$ とし、$\\sin\\theta,\\,\\cos\\theta,\\,\\tan\\theta$ を求めよ。',
     sym: '$180^\\circ-\\theta$ の三角比を、$\\theta$ の三角比で表せ。ただし $0^\\circ\\leqq\\theta\\leqq180^\\circ$ とし、$\\tan$ では $\\theta\\neq90^\\circ$ とする。',
     sin: '$0^\\circ\\leqq\\theta\\leqq180^\\circ$ のとき、$\\sin\\theta=k$ を満たす $\\theta$ を求めよ。ただし、$k$ は定数で $0\\leqq k\\leqq1$ とする。',
     cos: '$0^\\circ\\leqq\\theta\\leqq180^\\circ$ のとき、$\\cos\\theta=k$ を満たす $\\theta$ を求めよ。ただし、$k$ は定数で $-1\\leqq k\\leqq1$ とする。' })[s.mode],
-  vary: s => ({ def: '$\\theta$ を $0^\\circ$ から $180^\\circ$、$r$ を $1$ から $2.4$ まで', sym: '$\\theta$（点 $\\mathrm{P}$ の角）を $0^\\circ$ から $180^\\circ$ まで', sin: '$k$（横の線 $y=k$ の高さ）と、$\\theta$（点 $\\mathrm{P}$ の角）', cos: '$k$（縦の線 $x=k$ の位置）と、$\\theta$（点 $\\mathrm{P}$ の角）' })[s.mode],
+  vary: s => ({ def: '$\\theta$ を $0^\\circ$ から $180^\\circ$、$r$ を $1$ から $2.4$ まで', sym: '$\\theta$（点 $\\mathrm{P}$ の角）。$\\mathrm{P}\'$ は $180^\\circ-\\theta$ の点', sin: '$k$（横の線 $y=k$ の高さ）と、$\\theta$（点 $\\mathrm{P}$ の角）', cos: '$k$（縦の線 $x=k$ の位置）と、$\\theta$（点 $\\mathrm{P}$ の角）' })[s.mode],
   params: [
     { key: 'mode', type: 'choice', pick: true, label: '問い', init: 'def', options: [['def', '値'], ['sym', '180°−θ'], ['sin', 'sinθ=k'], ['cos', 'cosθ=k']] },
     { key: 'th', label: '$\\theta$', name: 'θ（度）', min: 0, max: 180, step: 5, init: 60, marks: [0, 30, 45, 60, 90, 120, 135, 150, 180], show: v => `${v}^\\circ` },
@@ -30,58 +51,72 @@ MA.define({
     { key: 'ks', label: '$k$', name: 'k', min: 0, max: 4, step: 1, init: 1, marks: [[0, '0'], [2, '1/√2'], [4, '1']], show: v => sg(v, KF), when: s => s.mode === 'sin' },
     { key: 'kc', label: '$k$', name: 'k', min: -4, max: 4, step: 1, init: -1, marks: [[-4, '−1'], [-2, '−1/√2'], [0, '0'], [2, '1/√2'], [4, '1']], show: v => sg(v, KF), when: s => s.mode === 'cos' }
   ],
-  plots: [{ ratio: .66, view: s => { const z = Z(s); return { x: [-2.75 * z, 2.75 * z], y: [-.56 * z, 2.75 * z], equal: true, pad: [8, 8, 8, 8] }; },
+  plots: [{ ratio: .66, view,
     handles: s => { const P = M.point(s.th, rad(s)); return [{ x: P[0], y: P[1], name: '点P', move: (x, y) => ({ th: MA.clamp(Math.round((y <= 0 ? (x < 0 ? 180 : 0) : Math.atan2(y, x) * 180 / Math.PI) / 5) * 5, 0, 180) }) }]; },
     draw(g, s) {
-      const { th } = s, r = rad(s), z = Z(s), P = M.point(th, r), [x, y] = P, E = eq(s), H = [x, 0], O = [0, 0], hit = E && sols(s).includes(th);
-      const L = Math.min(g.ux(0), g.ux(g.w)), R = Math.max(g.ux(0), g.ux(g.w));
-      if (th > 90) g.vband(L, 0, { fill: C.min, fop: .08 }); else if (th < 90) g.vband(0, R, { fill: C.main, fop: .07 });
-      g.axes({ x: 'x', y: 'y', xticks: false, yticks: false, origin: false });
-      g.arc(O, r, 0, Math.PI, { color: C.ink, w: 2.6 });
-      g.text(-2.7 * z, 2.52 * z, 'x は負', { fixed: true, anchor: 'l', color: th > 90 ? C.min : C.gray, bold: th > 90 }).text(2.7 * z, 2.52 * z, 'x は正', { fixed: true, anchor: 'r', color: th < 90 ? C.main : C.gray, bold: th < 90 });
-      g.text(0, 0, 'O', { dir: 'sw', color: C.ink });
-      if (E) g.text(r, 0, '1', { dir: 'se', color: C.gray, size: .85 }).text(-r, 0, num(-1), { dir: 'sw', color: C.gray, size: .85 });
-      if (s.mode === 'sym' && th !== 90) {
-        const Q = [-x, y];
-        g.poly([O, [-x, 0], Q], { fill: PX, fop: .12, color: 'none' }).seg(Q, P, { color: C.gray, dash: true, w: 2 });
-        g.seg([-x, 0], Q, { color: C.max, w: 3, dash: true }).seg(O, [-x, 0], { color: PX, w: 3.5 }).seg(O, Q, { color: PX, w: 3 });
-        if (th > 0 && th < 180) g.angle(O, [1, 0], Q, { color: PX, r: 62, w: 2 });
-        g.pt(-x, y, { color: PX, r: 7, label: 'P′（180°−θ）', bold: true, dir: -x > 0 ? 'ne' : 'nw' });
+      const { th } = s, r = rad(s), [x, y] = M.point(th, r), P = [x, y], E = eq(s), H = [x, 0], O = [0, 0], S = s.mode === 'sym' && th !== 90, t = th * Math.PI / 180, dir = x < 0 ? -1 : 1, { fs, u } = g;
+      const px = p => [g.X(p[0]), g.Y(p[1])], o = px(O), p = px(P), h = px(H), R = r * g.kx, L = placer(g), hit = E && sols(s).includes(th), k = E ? M.kOf(kn(s)) : 0;
+      g.axes({ x: 'x', y: 'y', xticks: false, yticks: false, origin: false }).arc(O, r, 0, Math.PI, { color: C.ink, w: 2.6 });
+      L.seg([8, o[1]], [g.w - 8, o[1]]).seg([o[0], 8], [o[0], g.h - 8]).arc(o, R, 0, Math.PI).disc(p, RING);
+      // 三角形（P′ の三角形は y 軸で折り返したもの）
+      if (S) g.poly([O, [-x, 0], [-x, y]], { fill: PX, fop: .12, color: 'none' }).seg([-x, y], P, { color: C.gray, dash: true, w: 2 }).seg(O, [-x, y], { color: PX, w: 3 }).seg([-x, 0], [-x, y], { color: C.max, w: 4 }).seg(O, [-x, 0], { color: C.min, w: 4 });
+      g.poly([O, H, P], { fill: C.main, fop: .14, color: 'none' });
+      if (E) { // 線 y=k, x=k と、半円との共有点
+        const o1 = { color: C.gold, w: 3.5 }, top = 8 + fs * 1.1, q = g.Y(k), v = g.X(k);
+        if (s.mode === 'sin') { g.seg([g.x0, k], [g.x1, k], o1); L.seg([8, q], [g.w - 8, q]); }
+        else { g.seg([k, 0], [k, g.uy(10)], o1); L.seg([v, o[1]], [v, 10]).put('x=k', [[v + (k > 0 ? 1 : -1) * fs * 1.3, top - fs * .5, 0]], { color: C.gold, bold: true }); }
+        for (const d of sols(s)) if (d !== th) { const q = M.point(d, r); if (hit) g.secret(() => g.seg(O, q, { color: C.gold, w: 3, dash: true })); g.pt(...q, { color: C.gold, r: 8, open: true }); L.disc(px(q), 10 * u); }
       }
-      if (E) {
-        const k = M.kOf(kn(s)), o = { color: C.gold, w: 3.5 }, name = `${s.mode === 'sin' ? 'y' : 'x'}=k`;
-        if (s.mode === 'sin') g.seg([L, k * r], [R, k * r], o).text(-2.68 * z, k * r, name, { color: C.gold, bold: true, dir: 'ne' });
-        else g.seg([k * r, 0], [k * r, 2.45 * z], o).text(k * r, 2.45 * z, name, { color: C.gold, bold: true, dir: Math.abs(k) > .9 ? (k > 0 ? 'w' : 'e') : k > 0 ? 'e' : 'w' });
-        for (const d of sols(s)) { const q = M.point(d, r); g.secret(() => g.seg(O, q, { color: C.gold, w: 3, dash: true })); if (d !== th) g.pt(q[0], q[1], { color: C.gold, r: 8, open: true }); }
-      }
-      g.poly([O, H, P], { fill: C.main, fop: .16, color: 'none' });
-      if (y > 0 && x) g.angle(H, O, P, { right: true, color: C.gray, r: 18 });
+      if (y > 0 && x) { g.angle(H, O, P, { right: true, color: C.gray, r: 18 }); if (S) g.angle([-x, 0], O, [-x, y], { right: true, color: C.gray, r: 18 }); }
       g.seg(O, P, { color: C.main, w: 4 }).seg(O, H, { color: C.min, w: 6 }).seg(H, P, { color: C.max, w: 6 });
-      if (th > 0) { const u = th < 45 ? -.45 : Math.min(th / 2, 55) * Math.PI / 180, l = 40 * g.u + g.fs * .85; // θ の文字は弧のすぐ外。角が小さいときは軸の下
-        g.angle(O, [1, 0], P, { color: C.accent, w: 3.5, r: 40 }).text(0, 0, 'θ', { fixed: true, anchor: 'm', color: C.accent, dx: l * Math.cos(u) - (th < 45 ? 12 * g.u : 0), dy: th < 45 ? g.fs * .85 : -l * Math.sin(u) }); }
-      if (s.mode !== 'sym') g.text(x / 2, y / 2, E ? '1' : 'r', { color: C.main, dir: x >= 0 ? 'nw' : 'ne', gap: 7 });
-      if (x) g.text(th > 0 && th < 45 ? x * .68 : x / 2, 0, 'x', { color: C.min, bold: true, dir: 's', gap: 7 });
-      if (y > 0) g.text(x, y / 2, 'y', { color: C.max, bold: true, dir: x >= 0 ? 'e' : 'w', gap: 12 });
-      g.pt(x, y, { color: C.accent, r: 9, label: hit ? 'P（解）' : s.mode === 'sym' ? 'P（θ）' : 'P', bold: true, dir: th === 90 ? 'ne' : x > 0 ? 'ne' : 'nw' });
+      // 文字。どの角度でも、三角形の外側の決まった側に置く。入らないときだけ半円のすぐ外へ出す
+      const run = (n, f) => Array.from({ length: n }, (_, i) => f(i)), slide = f => run(21, i => .5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .03).flatMap(f);
+      L.put('O', [[o[0] - fs * .68, o[1] + fs * .72, 0]], { color: C.ink }, 1).disc([o[0] - fs * .68, o[1] + fs * .72], fs * .55);
+      if (E) for (const q of [1, -1]) L.put(q > 0 ? '1' : '−1', run(40, i => [g.X(q) - (q < 0 ? fs * .2 : 0), o[1] + fs * .72 + i, i]), { color: C.gray, size: .85 });
+      const yLab = (X, Y, d, op) => { const len = o[1] - Y; if (len > fs * 1.1) L.put('y', slide(a => run(40, i => [X + d * (fs * .25 + 5 * u + 3 + i * 2), o[1] - len * a, i * 2 + 1.2 * len * Math.abs(a - .5)])), { color: C.max, bold: true, ...op }); };
+      const xLab = (X, T) => { if (Math.abs(X - o[0]) > fs * .9) L.put(T, slide(a => [[o[0] + (X - o[0]) * a, o[1] + fs * .72 + 2 * u, Math.abs(a - .5)]]), { color: C.min, bold: true }, 2); };
+      if (S) L.seg(o, [2 * o[0] - p[0], p[1]]).seg([2 * o[0] - p[0], o[1]], [2 * o[0] - p[0], p[1]]).seg(p, [2 * o[0] - p[0], p[1]]);
+      L.seg(o, p).seg(h, p, 3);
+      if (th > 0) { // 角 θ の文字は弧のすぐ外。小さい角では、文字が2辺の間に入る所まで弧を大きくする
+        const A = Math.min(40 * u, R * .32), base = A + fs * .62, d = Math.max(base, (fs * .46 + 4 * u) / Math.sin(t / 2)), q = A + fs * 1.7, z = 180 - th;
+        const a = ((S || hit && s.mode === 'sin') && th > 90 ? th < 130 ? Math.min(50, z - 20) : Math.max(50, z + 22) : Math.min(th / 2, 50)) * Math.PI / 180; // 左右対称の半径をかくときは、それをよける
+        if (S) { g.arc(O, q / g.kx, 0, Math.PI - t, { color: PX, w: 2.4 }); L.arc(o, q, 0, Math.PI - t, 1); }
+        L.ok = false; if (d < R - RING - fs * .4) L.put('θ', run(60, i => i - (d > base ? 30 : 0)).map(e => [o[0] + (d + e) * Math.cos(a), o[1] - (d + e) * Math.sin(a), Math.abs(e)]), { color: C.accent, bold: true }, 1);
+        const low = !L.ok; if (low) L.put('θ', run(9, i => [o[0] + R * (.7 + i * .02), o[1] + fs * .77, i]), { color: C.accent, bold: true }, 1); // 2辺の間に入らないほど細いときは軸の下
+        g.arc(O, (low ? R * .7 - fs * .62 : d > base ? d - fs * .62 : A) / g.kx, 0, t, { color: C.accent, w: 3.5 });
+      }
+      yLab(p[0], p[1], dir); xLab(p[0], 'x');
+      if (S) { yLab(2 * o[0] - p[0], p[1], -dir); xLab(2 * o[0] - p[0], '−x'); }
+      { const n = [-dir * Math.sin(t), -Math.abs(Math.cos(t))]; L.put(E ? '1' : 'r', slide(a => Math.abs(a - .5) > .19 ? [] : run(10, i => { const e = fs * (.2 * Math.abs(n[0]) + .3 * Math.abs(n[1])) + 7 * u + i * 2; return [o[0] + (p[0] - o[0]) * a + n[0] * e, o[1] + (p[1] - o[1]) * a + n[1] * e, i * 2 + R * Math.abs(a - .5)]; })), { color: C.main, bold: true }); }
+      // P の文字は、いつも点の斜め上（右半分では右上、左半分では左上）
+      const nm = (q, d, T, gap, color) => { const w = fs * (T.length > 1 ? .95 : .7); L.put(T, run(24, i => [0, 1].map(j => [q[0] + d * (gap * .72 + w / 2 + (j ? i * 2 : 0)), q[1] - gap * .72 - fs * .42 - (j ? 0 : i * 2), i * 2 + j])).flat(), { color, bold: true }, 1); };
+      if (S) { g.pt(-x, y, { color: PX, r: 7 }); nm([2 * o[0] - p[0], p[1]], -dir, 'P′', 12 * u, PX); }
+      g.pt(x, y, { color: C.accent, r: 9 }); nm(p, dir, 'P', RING + 4, C.accent);
+      if (s.mode === 'sin') { const q = g.Y(k), e = fs * .45 + 4 * u; L.put('y=k', [[10 + fs * .9, q - e, 0], [g.w - 10 - fs * .9, q - e, 1], [10 + fs * .9, q + e, 2]], { color: C.gold, bold: true }, 0); }
     } }],
-  formula: s => eq(s) ? `半径 $1$ の半円では $\\${s.mode}\\theta=${s.mode === 'sin' ? 'y' : 'x'}$` : '$\\sin\\theta=\\dfrac{y}{r},\\quad\\cos\\theta=\\dfrac{x}{r},\\quad\\tan\\theta=\\dfrac{y}{x}$',
+  table: (s, on) => {
+    if (eq(s)) return null;
+    const q = M.ratio(s.th), p = M.ratio(180 - s.th), X = coord(q.cos, rad(s)), Y = coord(q.sin, rad(s)), no = 'なし', near = c => (c.sq === undefined ? '約 ' : ''), all = ['sin', 'cos', 'tan'].every(on);
+    const cell = (f, T, label, c) => { const v = val(c, T); return { calc: f, label: `$${label}$`, value: v === null ? no : `${near(c)}$${v}$` }; };
+    if (s.mode === 'def') return { title: `$x${X.ex ? '=' : '\\fallingdotseq '}${X.t},\\quad y${Y.ex ? '=' : '\\fallingdotseq '}${Y.t},\\quad r=${num(s.r)}$`,
+      rows: [['sin', SQ, '\\dfrac{y}{r}'], ['cos', SQ, '\\dfrac{x}{r}'], ['tan', TQ, '\\dfrac{y}{x}']].map(([f, T, l]) => [`$\\${f}\\theta$`, cell(f, T, l, q[f])]) };
+    const old = (f, T, l) => { const v = val(q[f], T); return v === null ? no : `$${l}${q[f].sq === undefined ? '\\fallingdotseq ' : '='}${v}$`; };
+    return { head: ['', `$\\theta=${s.th}^\\circ$（$\\mathrm{P}$）`, `$180^\\circ-\\theta=${180 - s.th}^\\circ$（$\\mathrm{P}'$）`],
+      rows: [['sin', SQ, '\\dfrac{y}{r}', '\\dfrac{y}{r}'], ['cos', SQ, '\\dfrac{x}{r}', '\\dfrac{-x}{r}'], ['tan', TQ, '\\dfrac{y}{x}', '\\dfrac{y}{-x}']].map(([f, T, l, m]) => [`$\\${f}$`, old(f, T, l), cell(f, T, m, p[f])]),
+      note: all ? s.th === 90 ? '$90^\\circ$ では2つの点が重なる。$\\tan$ は値がない。' : '$\\sin$ は<b>同じ値</b>、$\\cos$ と $\\tan$ は<b>符号だけが逆</b>。' : '' };
+  },
   readout: s => {
-    const q = M.ratio(s.th), p = M.ratio(180 - s.th);
-    if (eq(s)) { const n = sols(s).includes(s.th), d = q[s.mode].v - M.kOf(kn(s)); return [
-      [`いまの $\\${s.mode}\\theta$`, `$${val(q[s.mode], SQ)}$`, s.mode === 'sin' ? C.max : C.min],
-      ['$k$ と比べると', n ? '<b>等しい</b>' : d > 0 ? '$k$ より大きい' : '$k$ より小さい', C.accent],
-      [`$\\${s.mode}\\theta=k$ の解`, `<b>$\\theta=${sols(s).map(d => `${d}^\\circ`).join(',\\ ')}$</b>`, C.gold]]; }
-    if (s.mode === 'sym') return [['sin', SQ, C.max, ''], ['cos', SQ, C.min, '-'], ['tan', TQ, C.main, '-']].map(([f, T, c, m]) => { const v = val(p[f], T); return [`$\\${f}(180^\\circ-\\theta)$`, v === null ? '値なし（$\\theta=90^\\circ$）' : `<b>$=${m}\\${f}\\theta$</b>（いま $${v}$）`, c]; });
-    const row = (f, T, c, top, bot) => { const v = val(q[f], T); return [`$\\${f}\\theta$`, v === null ? '値なし（$x=0$ で割れない）' : f !== 'tan' && s.r === 2 && top.ex && q[f].sq % 2 ? `$${v}$` : `$\\dfrac{${top.t}}{${bot.t}}${top.ex && bot.ex && q[f].sq !== undefined ? '=' : '\\fallingdotseq '}${v}$`, c]; };
-    const X = coord(q.cos, s.r), Y = coord(q.sin, s.r), R = { t: num(s.r), ex: true };
-    return [row('sin', SQ, C.max, Y, R), row('cos', SQ, C.min, X, R), row('tan', TQ, C.main, Y, X)];
+    if (!eq(s)) return [];
+    const q = M.ratio(s.th), n = sols(s).includes(s.th), d = q[s.mode].v - M.kOf(kn(s)), z = s.mode === 'sin' ? 'y' : 'x'; return [
+      [`$\\${s.mode}\\theta=${z}$`, `$${val(q[s.mode], SQ)}$（${n ? '<b>$k$ と等しい</b>' : d > 0 ? '$k$ より大きい' : '$k$ より小さい'}）`, s.mode === 'sin' ? C.max : C.min],
+      [`$\\${s.mode}\\theta=k$ の解`, `<b>$\\theta=${sols(s).map(d => `${d}^\\circ`).join(',\\ ')}$</b>`, C.gold]];
   },
   cases: s => {
-    const k = M.kind(s.th), A = { title: '角の大きさと $x$ の符号', items: [
-      { when: '$0^\\circ\\leqq\\theta<90^\\circ$', then: '鋭角（と $0^\\circ$）：$x>0$', on: k < 2 }, { when: '$\\theta=90^\\circ$', then: '直角：$x=0$', on: k === 2 }, { when: '$90^\\circ<\\theta\\leqq180^\\circ$', then: '鈍角（と $180^\\circ$）：$x<0$', on: k > 2 }] };
+    const k = M.kind(s.th);
     if (s.mode === 'sin') return { groups: [{ title: '線 $y=k$ と半円の共有点', items: [{ when: '$0\\leqq k<1$', then: '左右に2つ', on: s.ks < 4 }, { when: '$k=1$', then: '頂上の1つ（$90^\\circ$）', on: s.ks === 4 }] }] };
-    if (s.mode === 'cos') return { groups: [{ title: '線 $x=k$ と半円の共有点', items: [{ when: '$0<k\\leqq1$', then: '右側に1つ', on: s.kc > 0 }, { when: '$k=0$', then: '頂上の1つ（$90^\\circ$）', on: s.kc === 0 }, { when: '$-1\\leqq k<0$', then: '左側に1つ', on: s.kc < 0 }] }] };
-    return { groups: [A] };
+    if (s.mode !== 'def') return { groups: [] };
+    return { groups: [{ title: '角の大きさと $x$ の符号', items: [
+      { when: '$0^\\circ\\leqq\\theta<90^\\circ$', then: '$x>0$', on: k < 2 }, { when: '$\\theta=90^\\circ$', then: '$x=0$', on: k === 2 }, { when: '$90^\\circ<\\theta\\leqq180^\\circ$', then: '$x<0$', on: k > 2 }] }] };
   },
   points: [
     '$\\sin\\theta=\\dfrac{y}{r},\\ \\cos\\theta=\\dfrac{x}{r},\\ \\tan\\theta=\\dfrac{y}{x}$。鈍角では $x<0$ なので、$\\cos$ と $\\tan$ は<b>負</b>。',

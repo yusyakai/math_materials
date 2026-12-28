@@ -7,7 +7,9 @@ MA.math['mC-roots-unity'] = (() => {
   const roots = (n, r = 1, th = 0) => { const R = r ** (1 / n), deg = Array.from({ length: n }, (_, j) => (th + 360 * j) / n); return { n, r, th, R, deg, z: deg.map(d => polar(R, d)) }; };
   /** z_k を m 回かけるときに踏む頂点の番号（0回目の 1 から） */
   const path = (n, k, m) => Array.from({ length: m + 1 }, (_, i) => i * k % n);
-  /** 初めて 1 に戻る回数（通る頂点の個数でもある） */
+  /** 初めて 1 に戻る回数を、番号を k ずつ進めて数える */
+  const first = (n, k) => { let i = 1; while (i * k % n) i++; return i; };
+  /** 同じ回数を最大公約数から求める（通る頂点の個数でもある） */
   const order = (n, k) => n / gcd(n, k);
   /** √q (cos, sin) の正確な値。各成分は s√N / 2（s は符号）。30°・45°の倍数で q が整数のときだけ */
   const exact = (q, deg) => {
@@ -20,5 +22,5 @@ MA.math['mC-roots-unity'] = (() => {
   const chain = z => z.reduce((l, v) => { const p = l[l.length - 1]; return [...l, [clean(p[0] + v[0]), clean(p[1] + v[1])]]; }, [[0, 0]]);
   /** 向きだけから、最も近い解の番号 */
   const nearest = (x, y, n, th = 0) => mod(Math.round((Math.atan2(y, x) * 180 / Math.PI - th / n) * n / 360), n);
-  return { gcd, mod, polar, roots, path, order, exact, reals, chain, nearest };
+  return { gcd, mod, polar, roots, path, first, order, exact, reals, chain, nearest };
 })();

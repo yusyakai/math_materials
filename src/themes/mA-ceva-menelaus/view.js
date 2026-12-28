@@ -1,7 +1,7 @@
 (() => {
 const { C } = MA, M = MA.math['mA-ceva-menelaus'], N = M.N;
 const S = s => s.mode === 'ceva' ? M.ceva(s.p, s.q) : M.mene(s.r, s.q);
-const COL = [C.max, C.sub, C.min], NAME = [['BP', 'PC'], ['CQ', 'QA'], ['AR', 'RB']];
+const COL = [C.max, C.sub, C.min], top = s => s.mode === 'ceva' ? M.A1 : M.A;
 const rm = x => `\\mathrm{${x}}`, fr = ([a, b]) => `\\dfrac{${rm(a)}}{${rm(b)}}`, fv = v => `\\dfrac{${v}}{${N - v}}`;
 const clampInt = v => MA.clamp(Math.round(v), 1, N - 1), tri = '\\triangle';
 /** 点(x,y)に最も近い、線分p→qの6等分点の番号 */
@@ -9,7 +9,7 @@ const along = (p, q, x, y) => { const d = [q[0] - p[0], q[1] - p[1]]; return cla
 MA.define({
   id: 'mA-ceva-menelaus', subject: 'A', unit: '図形の性質',
   title: 'チェバの定理とメネラウスの定理',
-  lead: '①から⑥まで三角形をひとまわり。3つの比を動かして、<b>変わらないもの</b>を見つけよう。',
+  lead: '3つの辺の比は、2つを決めると残りが決まる。3つの比の積はいつも <b>$1$</b> になる。',
   problem: s => s.mode === 'ceva'
     ? `$${tri}\\mathrm{ABC}$ の内部の点 $\\mathrm{O}$ を通る直線 $\\mathrm{AO}$、$\\mathrm{BO}$、$\\mathrm{CO}$ が、対辺と $\\mathrm{P}$、$\\mathrm{Q}$、$\\mathrm{R}$ で交わる。$\{\\mathrm{BP}:\\mathrm{PC}=a:b}$、$\{\\mathrm{CQ}:\\mathrm{QA}=c:d}$ のとき、$\{\\mathrm{AR}:\\mathrm{RB}}$ を求めよ。`
     : `直線 $ℓ$ が、$${tri}\\mathrm{ABC}$ の辺 $\\mathrm{AB}$、$\\mathrm{CA}$ と $\\mathrm{R}$、$\\mathrm{Q}$ で、辺 $\\mathrm{BC}$ の延長と $\\mathrm{P}$ で交わる。$\{\\mathrm{AR}:\\mathrm{RB}=a:b}$、$\{\\mathrm{CQ}:\\mathrm{QA}=c:d}$ のとき、$\{\\mathrm{BP}:\\mathrm{PC}}$ を求めよ。`,
@@ -21,43 +21,50 @@ MA.define({
     { key: 'q', label: `$c:d$（$${rm('CQ')}:${rm('QA')}$）`, name: 'CQの比', min: 1, max: 5, step: 1, init: 2, marks: [[1, '1:5'], [3, '3:3'], [5, '5:1']], show: v => `${v}:${N - v}` },
     { key: 'aux', type: 'toggle', label: '証明の図（面積・平行線）', init: false }
   ],
-  plots: [{ ratio: .84, view: s => s.mode === 'ceva' ? { x: [-2, 8], y: [-1.5, 11], equal: true } : { x: [-7, 13], y: [-4.2, 11.4], equal: true },
-    handles: s => { const r = S(s), hq = { x: r.Q[0], y: r.Q[1], name: '点Q', move: (x, y) => ({ q: along(M.C, M.A, x, y) }) };
+  plots: [{ ratio: .84, view: s => s.mode === 'ceva' ? { x: [-1.1, 7.1], y: [-1.05, 6.45], equal: true } : { x: [-7.2, 13.2], y: [-1.7, 11.1], equal: true },
+    handles: s => { const r = S(s), hq = { x: r.Q[0], y: r.Q[1], name: '点Q', move: (x, y) => ({ q: along(M.C, top(s), x, y) }) };
       return s.mode === 'ceva' ? [{ x: r.P[0], y: r.P[1], name: '点P', move: x => ({ p: clampInt(x) }) }, hq, { x: r.O[0], y: r.O[1], name: '点O', move: (x, y) => {
         let best = { d: Infinity }; for (let p = 1; p < N; p++) for (let q = 1; q < N; q++) { const O = M.ceva(p, q).O, d = Math.hypot(O[0] - x, O[1] - y); if (d < best.d) best = { d, p, q }; } return { p: best.p, q: best.q }; } }]
         : [{ x: r.R[0], y: r.R[1], name: '点R', move: (x, y) => ({ r: along(M.A, M.B, x, y) }) }, hq]; },
     draw(g, s) {
-      const r = S(s), ce = s.mode === 'ceva', { A, B } = M, K = M.C, px = 1 / Math.abs(g.X(1) - g.X(0));
-      g.poly([A, B, K], { fill: '#eef2f8', fop: 1, close: true, color: C.gray, w: 1.5 });
+      const r = S(s), ce = s.mode === 'ceva', A = top(s), { B } = M, K = M.C, f = g.fs, aux = s.aux && !r.none, away = r.side === 'B';
+      g.poly([A, B, K], { fill: '#eef2f8', fop: 1, color: 'none' });
+      if (ce && s.aux) [[A, B, C.main, .18], [B, K, C.gold, .3], [K, A, C.accent, .18]].forEach(([u, v, c, k]) => g.poly([r.O, u, v], { fill: c, fop: k, color: 'none' }));
+      if (!ce) g.line(B, K, { color: C.gray, w: 1.5, dash: true });
+      // 辺。比の前の項を太く、後の項を細く
+      const part = (i, u, v, w) => g.seg(u, v, { color: COL[i], w: w ? 5.5 : 2.8 });
+      if (r.none) g.seg(B, K, { color: C.gray, w: 2.8 }); else if (ce) { part(0, r.P, K); part(0, B, r.P, 1); } else g.seg(away ? r.P : B, away ? K : r.P, { color: COL[0], w: 3.5 });
+      part(1, r.Q, A); part(1, K, r.Q, 1); part(2, r.R, B); part(2, A, r.R, 1);
+      if (ce) [[A, r.P], [B, r.Q], [K, r.R]].forEach(([u, v]) => g.seg(u, v, { color: C.main, w: 2.5 })); else g.line(r.Q, r.R, { color: C.main, w: 3 });
+      if (aux && !ce) g.seg(away ? B : K, r.D, { color: C.accent, w: 3, dash: true });
+      // 辺の文字は三角形の外側。補助線で分かれた辺の文字は出さない
+      const G = [(A[0] + 6) / 3, A[1] / 3], let4 = ce ? [['a', B, r.P, 0], ['b', r.P, K, 0], ['c', K, r.Q, 1], ['d', r.Q, A, 1]] : [['c', K, r.Q, 1], ['d', r.Q, A, 1], ['a', A, r.R, 2], ['b', r.R, B, 2]];
+      let4.forEach(([t, u, v, i]) => { if (!(aux && !ce && t === (away ? 'c' : 'b'))) g.side(u, v, t, { from: G, color: COL[i], bold: true, size: 1.15, gap: 7 * g.u }); });
+      /** 点vの名前を、向き u, w の間のまん中に置く。せまいときは離す */
+      const dir = (v, q) => { const l = Math.hypot(q[0] - v[0], q[1] - v[1]) || 1; return [(q[0] - v[0]) / l, (q[1] - v[1]) / l]; };
+      const name = (v, t, u, w, o) => { const e = [u[0] + w[0], u[1] + w[1]], l = Math.hypot(...e) || 1, h = Math.sqrt(Math.max(.02, 1 - l * l / 4)), D = u === w ? 8 * g.u + f * .62 : MA.clamp(.62 * f / h, 8 * g.u + f * .62, 2.3 * f); g.text(...v, t, { fixed: true, anchor: 'm', bold: true, dx: e[0] / l * D, dy: -e[1] / l * D, ...o }); };
+      const at = (v, t, e, o) => name(v, t, e, e, o), ink = { color: C.ink }, main = { color: C.main }, out = (u, v) => { const e = dir(u, v), n = [-e[1], e[0]]; return n[0] * (G[0] - u[0]) + n[1] * (G[1] - u[1]) > 0 ? [-n[0], -n[1]] : n; };
+      [A, B, K].forEach(v => g.pt(...v, { r: 4, color: C.ink })); at(A, 'A', [0, 1], ink);
       if (ce) {
-        if (s.aux) { g.poly([r.O, A, B], { fill: C.main, fop: .16, close: true, color: 'none' }); g.poly([r.O, B, K], { fill: C.gold, fop: .28, close: true, color: 'none' }); g.poly([r.O, K, A], { fill: C.accent, fop: .16, close: true, color: 'none' }); }
-        [[A, r.P], [B, r.Q], [K, r.R]].forEach(([u, v]) => g.seg(u, v, { color: C.main, w: 2.5 }));
+        at(B, 'B', [-1, 0], ink); at(K, 'C', [1, 0], ink); at(r.P, 'P', [0, -1], main); at(r.Q, 'Q', out(K, A), main); at(r.R, 'R', out(A, B), main);
+        const a = dir(r.O, A), q = dir(r.O, r.Q); if (a[0] * q[0] + a[1] * q[1] < .78) name(r.O, 'O', a, q, { color: C.accent }); else name(r.O, 'O', q, dir(r.O, K), { color: C.accent });
       } else {
-        g.line(B, K, { color: C.gray, w: 1.5, dash: true });
-        g.line(r.Q, r.R, { color: C.main, w: 3.5 });
-        if (s.aux && !r.none) { g.seg(r.side === 'C' ? K : B, r.D, { color: C.accent, w: 3, dash: true }); }
+        at(B, 'B', [0, -1], ink); at(K, 'C', [0, -1], ink); if (r.P) at(r.P, 'P', away ? [-.7, .7] : [.7, .7], main);
+        const lq = dir(r.R, r.Q), lr = [-lq[0], -lq[1]], uq = r.none ? s.q > N / 2 : away, ur = r.none ? s.r > N / 2 : away; // ℓ と辺がつくる広い方の角へ
+        name(r.Q, 'Q', lq, dir(r.Q, uq ? K : A), main); name(r.R, 'R', lr, dir(r.R, ur ? A : B), main);
+        if (aux) name(r.D, 'D', dir(r.D, B), dir(r.D, K), { color: C.accent });
+        let x = away ? 9.5 : -5; const sl = lq[1] / lq[0], Y = z => r.R[1] + sl * (z - r.R[0]); if (Y(x) > 10.2) x = r.R[0] + (10.2 - r.R[1]) / sl; g.side([x - .3, Y(x - .3)], [x + .3, Y(x + .3)], 'ℓ', { from: [x, Y(x) - 5], color: C.main, bold: true, size: 1.2 });
       }
-      /** 6つの線分を、ひとまわりの向きの矢印でかく。問題文の a, b, c, d を添える。n は図の外向きの単位ベクトル */
-      const LET = ce ? ['a', 'b', 'c', 'd'] : ['BP', 'PC', 'c', 'd', 'a', 'b'];
-      const arc = (i, u, v, n, off = 0, k = .95) => { const d = off * px, a = [u[0] + n[0] * d, u[1] + n[1] * d], b = [v[0] + n[0] * d, v[1] + n[1] * d], c = COL[i >> 1];
-        g.arrow(a, b, { color: c, w: i % 2 ? 2.6 : 5 }); if (LET[i] && (LET[i].length < 2 || Math.hypot(b[0] - a[0], b[1] - a[1]) > 40 * px)) g.text((a[0] + b[0]) / 2 + n[0] * g.fs * k * px, (a[1] + b[1]) / 2 + n[1] * g.fs * k * px, LET[i], { color: c, bold: true, fixed: true, anchor: 'm', dy: g.fs * .1, size: 1.2 }); };
-      const nrm = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]); return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; }, nb = [0, -1], nc = nrm(K, A), na = nrm(A, B);
-      if (ce) { arc(0, B, r.P, nb); arc(1, r.P, K, nb); }
-      else if (!r.none) { arc(0, B, r.P, nb, g.fs * 1, .8); arc(1, r.P, K, nb, g.fs * 3, .8); }
-      /* ℓ が通る側をよけて文字を置く */ arc(2, K, r.Q, nc, 0, r.side === 'C' ? -.95 : .95); arc(3, r.Q, A, nc); arc(4, A, r.R, na); arc(5, r.R, B, na, 0, r.side === 'B' ? -.95 : .95);
-      const v = { r: 4, bold: true, color: C.ink };
-      g.pt(...A, { ...v, label: 'A', dir: 'n' }); g.pt(...B, { ...v, label: 'B', dir: ce ? 'w' : 'nw' }); g.pt(...K, { ...v, label: 'C', dir: ce ? 'e' : 'ne' });
-      const w = { r: 6, bold: true, color: C.main };
-      if (r.P) g.pt(...r.P, { ...w, label: 'P', dir: ce ? 'ne' : 'n' }); g.pt(...r.Q, { ...w, label: 'Q', dir: 'e' }); g.pt(...r.R, { ...w, label: 'R', dir: 'w' });
-      if (ce) g.pt(...r.O, { r: 7, bold: true, color: C.accent, label: 'O', dir: 'ne' });
-      else { if (s.aux && !r.none) g.pt(...r.D, { r: 5, bold: true, color: C.accent, label: 'D', dir: r.side === 'C' ? 'w' : 'e' });
-        const e = r.side === 'B' ? 1 : -1, sl = (r.Q[1] - r.R[1]) / (r.Q[0] - r.R[0]); let x = e > 0 ? 9.5 : -4.5, y = r.R[1] + sl * (x - r.R[0]); if (y > 10) { y = 10; x = r.R[0] + (y - r.R[1]) / sl; }
-        g.text(x, y, 'ℓ', { color: C.main, bold: true, size: 1.2, gap: 7, dir: r.none ? 'n' : e > 0 ? 'nw' : 'ne' });
-        if (r.none) g.text(3, 0, 'ℓ // BC（交点 P はない）', { color: C.max, bold: true, dir: 's' }); }
+      [...(r.P ? [r.P] : []), r.Q, r.R].forEach(v => g.pt(...v, { r: 6, color: C.main })); if (ce) g.pt(...r.O, { r: 7, color: C.accent }); else if (aux) g.pt(...r.D, { r: 5, color: C.accent });
     } }],
-  readout: s => { const r = S(s), ce = s.mode === 'ceva', ask = ce ? r.ratios[2] : r.ratios[0], g = [fv(ce ? s.p : s.r), fv(s.q)], x = fr(NAME[ce ? 2 : 0]);
-    return r.none ? [[`$${rm('BP')}:${rm('PC')}$`, `$ℓ\\parallel ${rm('BC')}$ なので $${rm('P')}$ がない`, C.max]]
-      : [[ce ? 'チェバの定理' : 'メネラウスの定理', `$${ce ? `${g[0]}\\cdot ${g[1]}\\cdot ${x}` : `${x}\\cdot ${g[1]}\\cdot ${g[0]}`}=1$`, C.main], [`$${rm(ce ? 'AR' : 'BP')}:${rm(ce ? 'RB' : 'PC')}$`, `$${ask[0]}:${ask[1]}$`, ce ? COL[2] : COL[0]]]; },
+  table: (s, on) => {
+    const r = S(s), ce = s.mode === 'ceva', a = ce ? s.p : s.r, given = `$${fr(ce ? ['BP', 'PC'] : ['AR', 'RB'])}=${fv(a)}$　$${fr(['CQ', 'QA'])}=${fv(s.q)}$`, note = [];
+    if (r.none) return { rows: [[given]], note: `$ℓ\\parallel ${rm('BC')}$ なので、$${rm('P')}$ はない` };
+    const x = r.ratios[ce ? 2 : 0];
+    if (on('x') && on('m')) note.push('2つの比を変えても、積は $1$ のまま');
+    if (s.aux) note.push(ce ? `$${rm('BP')}:${rm('PC')}=${tri}${rm('OAB')}:${tri}${rm('OCA')}$` : r.side === 'C' ? `$${rm('CD')}\\parallel ℓ$ より $${rm('BP')}:${rm('PC')}=${rm('BR')}:${rm('RD')}$` : `$${rm('BD')}\\parallel ℓ$ より $${rm('BP')}:${rm('PC')}=${rm('DQ')}:${rm('QC')}$`);
+    return { rows: [[given], [{ calc: 'x', label: ce ? `$${rm('AR')}:${rm('RB')}$` : `$${rm('BP')}:${rm('PC')}$`, value: `$${x[0]}:${x[1]}$` }], [{ calc: 'm', label: `$${fr(['BP', 'PC'])}\\cdot${fr(['CQ', 'QA'])}\\cdot${fr(['AR', 'RB'])}$`, value: '$1$' }]], note: note.join('<br>') };
+  },
   points: [
     '$\\mathrm{B}→\\mathrm{P}→\\mathrm{C}→\\mathrm{Q}→\\mathrm{A}→\\mathrm{R}→\\mathrm{B}$ とひとまわりし、分子・分母の順に置く。',
     'どちらの定理も $\\dfrac{\\mathrm{BP}}{\\mathrm{PC}}\\cdot\\dfrac{\\mathrm{CQ}}{\\mathrm{QA}}\\cdot\\dfrac{\\mathrm{AR}}{\\mathrm{RB}}=1$。',

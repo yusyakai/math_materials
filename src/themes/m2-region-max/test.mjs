@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m2-region-max');
+const { m, MA, t } = load('m2-region-max');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 /** 別の方法：不等式だけを使い、格子点（刻み h）を総当たりする。頂点の表は使わない */
 const grid = (inside, [x0, x1], [y0, y1], h) => { const P = []; for (let i = 0; i <= Math.round((x1 - x0) / h); i++) for (let j = 0; j <= Math.round((y1 - y0) / h); j++) { const x = x0 + i * h, y = y0 + j * h; if (inside(x, y)) P.push([x, y]); } return P; };
@@ -11,6 +11,10 @@ test('多角形：最大・最小が格子の総当たりと一致（a の全目
     for (const [k, P] of [['max', b.Mp], ['min', b.Lp]]) { assert.equal(P.length > 1, r[k].p.length === 2, `辺かどうか a=${a}`); for (const p of r[k].p) assert.ok(P.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-7), `場所 a=${a}`); } }
 });
 test('多角形：場合分けの番号と、式の最大値が総当たりと一致', () => { for (const a of as) near([5, 5, 4 * a + 3, 9, 6 * a][m.zone(a)], ext(poly, (x, y) => a * x + y).M, 1e-8, a); assert.equal(m.zone(.5), 1); assert.equal(m.zone(1.5), 3); assert.deepEqual([.4, .6, 1.4, 1.6].map(m.zone), [0, 2, 2, 4]); });
+test('表：4つの頂点の値の最大・最小が、領域全体の総当たりと一致', () => { for (const a of as) { const R = t.table({ mode: 'poly', a, k: 0 }, () => true), v = R.rows.flat().map(c => Number(c.value.replace(/\$/g, ''))), b = ext(poly, (x, y) => a * x + y); near(Math.max(...v), b.M, 1e-8, `最大 a=${a}`); near(Math.min(...v), b.L, 1e-8, `最小 a=${a}`); } });
+test('場合分けの現在地に書いた式が、領域全体の総当たりと一致', () => { const F = { '5': () => 5, '0': () => 0, '6a': a => 6 * a, '4a+3': a => 4 * a + 3 };
+  for (const a of as) { const w = t.cases({ mode: 'poly', a, k: 0 }).groups[0].items.find(x => x.on).then, b = ext(poly, (x, y) => a * x + y), [hi, lo] = w.split('、').map(x => x.match(/\$(.+?)\$/));
+    near(F[lo[1]](a), b.L, 1e-8, `最小 a=${a}`); if (hi) { near(F[hi[1]](a), b.M, 1e-8, `最大 a=${a}`); assert.equal(b.Mp.length, 1, `最大は1点 a=${a}`); } else assert.ok(b.Mp.length > 1, `辺の上 a=${a}`); } });
 test('円：最大・最小が円周の総当たりと一致し、接点は円周上で直線に垂直', () => {
   for (const a of bs) { let M = -Infinity, L = Infinity; for (let i = 0; i < 40000; i++) { const t = i * Math.PI / 20000, v = 5 * (a * Math.cos(t) + Math.sin(t)); M = Math.max(M, v); L = Math.min(L, v); } const r = m.solve('circ', a); near(r.max.v, M, 1e-6, a); near(r.min.v, L, 1e-6, a);
     const [x, y] = r.max.p[0]; near(x * x + y * y, 25, 1e-9, '円周上'); near(a * x + y, r.max.v, 1e-9, '直線上'); near(x * 1 + y * -a, 0, 1e-9, '垂直'); }

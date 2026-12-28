@@ -23,7 +23,9 @@ MA.math['m2-trig-compose'] = (() => {
     return { max: { v: B, at: zero ? [0, PI] : [b > 0 ? 0 : PI] }, min: { v: -r, at: [bot] } };
   };
   const solve = s => { const [a, b] = ab(s), th = s.n * U; return { a, b, r: Math.hypot(a, b), al: alpha(a, b), k: kind(a, b), th, A: a * Math.sin(th), B: b * Math.cos(th), f: t => a * Math.sin(t) + b * Math.cos(t), ...extreme(a, b, s.mode === 'rng') }; };
+  /** 点 (x, y) を原点のまわりに t だけ回す */
+  const turn = ([x, y], t) => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
   /** 4r² は整数。r = k√m / 2 の k, m */
   const root = r => { const N = Math.round(4 * r * r); let k = 1; for (let i = Math.floor(Math.sqrt(N)); i > 1; i--) if (N % (i * i) === 0) { k = i; break; } return N ? { k, m: N / k / k } : { k: 0, m: 1 }; };
-  return { U, FORM, ab, alpha, kind, extreme, solve, root };
+  return { U, FORM, ab, alpha, kind, extreme, solve, root, turn };
 })();

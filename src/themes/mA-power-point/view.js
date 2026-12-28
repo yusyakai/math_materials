@@ -1,89 +1,69 @@
 (() => {
-const { C, num } = MA, M = MA.math['mA-power-point'], R = M.R;
-const L = s => M.line(s.d, s.th), n3 = v => num(v, 3);
-/* 縦長の枠では図を90°回し、Pを上に置く（枠を大きく使うため）。turn で座標を入れかえる */
-const tall = (w, h) => h > w * 1.05, turn = g => tall(g.w, g.h) ? ([x, y]) => [-y, x] : p => p, back = g => tall(g.w, g.h) ? (x, y) => [y, -x] : (x, y) => [x, y];
-function drawCircle(g, s) {
-  const Q = turn(g), l = L(s), P = [s.d, 0], ps = M.pos(s.d), px = 1 / g.kx, tri = s.two ? M.pair(s.d, s.th) : null;
-  g.line(Q([-1, 0]), Q([1, 0]), { color: C.gray, w: 1.4, dash: true, op: .7 });
-  g.circle([0, 0], R, { color: C.ink, w: 3 });
-  if (tri && tri.ok) {
-    g.poly([P, l.A, tri.C].map(Q), { fill: C.gold, fop: .3, color: 'none' }).poly([P, tri.D, l.B].map(Q), { fill: C.sub, fop: .17, color: 'none' });
-    g.seg(Q(l.A), Q(tri.C), { color: C.gold, w: 3.5 }).seg(Q(tri.D), Q(l.B), { color: C.sub, w: 3.5 });
+const { C, num } = MA, M = MA.math['mA-power-point'], R = M.R, DEG = Math.PI / 180;
+const C1 = C.main, C2 = C.min, rm = x => `\\mathrm{${x}}`, dot = x => `${rm('P' + x[0])}\\cdot${rm('P' + x[1])}`, TRI = '\\triangle';
+const unit = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l]; }, sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+/** 円周上の点Xの名前を置く向き。円の外側で、直線の延びる向き e と接線の間の、広い方のまん中。sg: 直線が中心を通るときに選ぶ側 */
+const outer = (X, e, sg) => { const n = unit(X), a = Math.atan2(n[0] * e[1] - n[1] * e[0], n[0] * e[0] + n[1] * e[1]), s = Math.abs(a) > 1e-4 ? Math.sign(a) : sg, t = Math.atan2(n[1], n[0]) + (a - s * Math.PI / 2) / 2; return [Math.cos(t), Math.sin(t)]; };
+function draw(g, s) {
+  const P = [s.d, 0], O = [0, 0], l = M.line(s.d, s.b), m = M.second(s.d), ps = M.pos(s.d), ok = s.sim && M.similar(s.d, s.b), f = g.fs, k = g.kx, touch = l.touch && ps === 2;
+  if (ok) { // 相似な三角形。大きい方を先に塗る
+    [[P, l.A, m.C, C.gold, .42, l.PA * m.PC], [P, m.D, l.B, C.sub, .16, m.PD * l.PB]].sort((a, b) => b[5] - a[5]).forEach(x => g.poly(x.slice(0, 3), { fill: x[3], fop: x[4], color: 'none' }));
+    g.seg(l.A, m.C, { color: C.gold, w: 3 }).seg(m.D, l.B, { color: C.sub, w: 3 });
   }
-  if (tri) g.line(Q(P), Q(tri.D), { color: C.sub, w: 2.2 });
-  g.line(Q(P), Q(l.at(1)), { color: C.main, w: 2.4 });
-  if (tri && tri.ok) for (const [v, a, b] of [[l.A, P, tri.C], [tri.D, P, l.B]].map(z => z.map(Q))) { // 等しい角。点の名前が印に重ならないよう、印の場所を文字よけにする
-    g.angle(v, a, b, { color: C.accent, w: 4, r: 24 }); const e = q => { const x = q[0] - v[0], y = q[1] - v[1], n = Math.hypot(x, y) || 1; return [x / n, y / n]; }, m = [e(a), e(b)], w = Math.hypot(m[0][0] + m[1][0], m[0][1] + m[1][1]) || 1;
-    const x = g.X(v[0]) + 22 * g.u * (m[0][0] + m[1][0]) / w, y = g.Y(v[1]) - 22 * g.u * (m[0][1] + m[1][1]) / w, k = 9 * g.u; g.boxes.push([x - k, y - k, x + k, y + k, 1]);
-  }
-  if (!s.two && s.d > .5 && Math.abs(l.deg) >= 24 && !(l.kind === 2 && ps === 2 && l.PA * g.kx < 46 * g.u)) g.angle(Q(P), Q([-9, 0]), Q(l.at(1)), { r: 38, label: 'θ', color: C.gray, size: .95 });
-  if (l.kind < 2 && ps === 2) g.seg([0, 0], Q(l.foot), { color: C.gray, w: 2.2 }).angle(Q(l.foot), [0, 0], Q(P), { right: true, color: C.gray, r: 20 });
-  if (!l.kind) g.text(...Q([l.foot[0] / 2, l.foot[1] / 2]), '半径より長い', { color: C.gray, size: .9 });
-  if (l.kind) { // PA, PB の長さは、直線の両わきにずらした帯で示す
-    const n = [l.u[1], -l.u[0]], k = 7 * g.u * px, bar = (t, sg, col, name) => { if (Math.abs(t) * g.kx < 3) return; const o = p => Q([p[0] + sg * k * n[0], p[1] + sg * k * n[1]]);
-      g.seg(o(P), o(l.at(t)), { color: col, w: 6.5 }); if (Math.abs(t) * g.kx > (l.kind === 1 ? 90 * g.u : 30)) { const m = l.at(t * (name === 'PB' && l.kind === 2 && ps === 2 ? .72 : .5)), j = 3.3 * k; g.text(...Q([m[0] + sg * j * n[0], m[1] + sg * j * n[1]]), name, { fixed: true, anchor: 'm', color: col, bold: true }); } };
-    bar(l.tB, -1, C.min, 'PB'); bar(l.tA, 1, C.max, 'PA');
-  }
-  /* Pが円周のすぐ外にあるとき：Pの名前は円の外側、近いほうの点（A, C）の名前は円周に沿って離して置き、混み合わないようにする */
-  const near = v => ps === 2 && Math.hypot(v[0] - s.d, v[1]) * g.kx < 46 * g.u, away = (v, name, color, sg) => { const e = Q([-.45, .9 * sg]), n = Math.hypot(...e), k = g.fs * .95 + 9 * g.u; g.text(...Q(v), name, { fixed: true, anchor: 'm', dx: e[0] / n * k, dy: -e[1] / n * k, color, bold: true }); };
-  const nA = l.kind === 2 && near(l.A), nC = tri && near(tri.C), sA = l.A && l.A[1] < 0 ? -1 : 1, sC = nA && nC ? -sA : tri && tri.C[1] < 0 ? -1 : 1;
-  g.pt(...Q([0, 0]), { r: 4, color: C.ink, label: s.d < .05 ? '' : 'O', dir: 'sw' });
-  if (tri) { if (ps !== 1) g.pt(...Q(tri.C), { color: C.sub, r: 6.5, label: nC ? '' : 'C', bold: true }); if (nC) away(tri.C, 'C', C.sub, sC); g.pt(...Q(tri.D), { color: C.sub, r: 6.5, label: 'D', bold: true }); }
-  const same = ps === 1 && l.kind === 1;
-  if (l.kind === 1 && !same) { // 接点の名前は、接線に垂直な向き（円の外側）へ離して置く
-    const q = Q(l.A), e = [q[0] / R, q[1] / R], k = (Math.abs(e[0]) * 1.75 + Math.abs(e[1]) * .55) * g.fs + 12 * g.u;
-    g.pt(...q, { color: C.max, r: 8 }).text(...q, 'A=B=T', { fixed: true, anchor: 'm', dx: e[0] * k, dy: -e[1] * k, color: C.max, bold: true });
-  }
-  if (l.kind === 2) { if (ps !== 1) g.pt(...Q(l.A), { color: C.max, r: 7.5, label: nA ? '' : 'A', bold: true }); if (nA) away(l.A, 'A', C.max, sA); g.pt(...Q(l.B), { color: C.min, r: 7.5, label: 'B', bold: true }); }
-  g.pt(...Q(P), { color: C.accent, r: 9, bold: true, label: s.d < .05 ? 'P=O' : ps === 1 ? (same ? 'P=A=B' : s.two ? 'P=A=C' : 'P=A') : 'P', dir: nA || nC ? (tall(g.w, g.h) ? 'n' : 'e') : 'e' });
+  g.circle(O, R, { color: C.ink, w: 3 });
+  g.line(P, [P[0] + m.u[0], P[1] + m.u[1]], { color: C2, w: 3 }).line(P, [P[0] + l.u[0], P[1] + l.u[1]], { color: C1, w: 3 });
+  if (touch && !ok) g.seg(O, P, { color: C.gray, w: 1.8, dash: true }).seg(O, l.B, { color: C.gray, w: 1.8 }).angle(l.B, O, P, { right: true, color: C.gray, r: 20 });
+  if (ok) for (const [v, a, b] of [[l.A, P, m.C], [m.D, P, l.B]]) { const q = Math.min(Math.hypot(...sub(v, a)), Math.hypot(...sub(v, b))) * k / g.u; g.angle(v, a, b, { color: C.accent, w: 4, r: MA.clamp(q * .45, 9, 26) }); }
+  /* 円周上の点の名前。L の x,y は中心Oから測った px（上が正） */
+  const q = M.line(s.d, MA.clamp(s.b, 1, 179)), side = (X, Y) => { const e = sub(X, Y); return Math.sign(X[0] * e[1] - X[1] * e[0]) || 1; }, L = [], gap = 9 * g.u + f * .62;
+  const add = (X, Y, t, color, sg) => { const n = touch && X === l.B ? unit(X) : outer(X, unit(sub(X, Y)), sg); L.push({ X, t, color, x: X[0] * k + n[0] * gap, y: X[1] * k + n[1] * gap }); };
+  if (touch) add(l.B, l.A, 'T', C1);
+  else { if (!l.touch) add(l.B, l.A, 'B', C1, side(q.B, q.A)); if (ps !== 1) add(l.A, l.B, 'A', C1, side(q.A, q.B)); }
+  add(m.D, m.C, 'D', C2, 1); if (ps !== 1) add(m.C, m.D, 'C', C2, 1);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { // 近い2点の名前は、2点を結ぶ向きに離す
+    const a = L[i], b = L[j], w = 1.05 * f - Math.hypot(a.x - b.x, a.y - b.y); if (w <= 0) continue; const e = unit(sub(a.X, b.X)); a.x += e[0] * w / 2; a.y += e[1] * w / 2; b.x -= e[0] * w / 2; b.y -= e[1] * w / 2; }
+  const put = (x, y, t, color, bold = true) => g.text(x / k, y / k, t, { fixed: true, anchor: 'm', bold, color });
+  g.pt(...O, { r: 4 }); put(-f * .85, -f * .5, 'O', C.ink, false);
+  for (const [X, c] of [[m.C, C2], [m.D, C2], [l.A, C1], [l.B, C1]]) g.pt(...X, { color: c, r: 7 });
+  L.forEach(a => put(a.x, a.y, a.t, a.color));
+  /* Pの名前は、2直線の間のまん中へ。円の内部では左、円周上と外部では右 */
+  const w0 = Math.atan2(-m.u[1], -m.u[0]), w1 = Math.atan2(l.u[1], l.u[0]), half = (Math.PI - Math.abs(w0 - w1)) / 2, a = (w0 + w1) / 2 + (ps ? -1 : 1) * Math.PI / 2, D = MA.clamp(.66 * f / Math.max(.1, Math.sin(half)), 9 * g.u + f * .65, 3.4 * f);
+  const name = ps !== 1 ? 'P' : l.touch ? 'P=A=B=C' : 'P=A=C', wide = ps !== 1 ? 0 : f * (l.touch ? 2.1 : 1.45);
+  g.pt(...P, { color: C.accent, r: 8 }); put(P[0] * k + Math.cos(a) * D + wide, Math.sin(a) * D, name, C.accent);
 }
-function drawRect(g, s) { // 長方形：PB × PA。縦長の枠ではPBを縦に
-  const T = ([x, y]) => tall(g.w, g.h) ? [y, x] : [x, y], l = L(s), k = M.power(s.d);
-  g.seg(T([0, 0]), T([8.4, 0]), { color: C.light, w: 2 }).seg(T([0, 0]), T([0, 4.4]), { color: C.light, w: 2 });
-  if (k > 1e-9) { const a = Math.sqrt(k), b = s.d + R; g.param(t => T([t, k / t]), { from: a, to: Math.max(b, a + 1e-6), color: C.gray, w: 2, dash: true }); }
-  if (!l.kind) { g.text(...T(tall(g.w, g.h) ? [2.4, 2.3] : [4.2, 1.2]), '長方形はできない', { fixed: true, anchor: 'm', color: C.gray }); return; }
-  const eqv = l.kind === 1 && k > 1e-9;
-  g.poly([[0, 0], [l.PB, 0], [l.PB, l.PA], [0, l.PA]].map(T), { fill: C.main, fop: .2, color: C.main, w: 2 });
-  g.seg(T([0, 0]), T([l.PB, 0]), { color: C.min, w: 7 }).seg(T([0, 0]), T([0, l.PA]), { color: C.max, w: 7 });
-  if (k > 1e-9) g.pt(...T([l.PB, l.PA]), { color: C.main, r: 6 });
-  const tl = tall(g.w, g.h), f = g.fs;
-  if (l.PB * g.kx > 24) g.text(...T([l.PB / 2, 0]), 'PB', { fixed: true, anchor: 'm', color: C.min, bold: true, ...(tl ? { dx: -f * 1.2 } : { dy: f }) });
-  if (l.PA * g.kx > 24) g.text(...T([0, l.PA / 2]), 'PA', { fixed: true, anchor: 'm', color: C.max, bold: true, ...(tl ? { dy: f } : { dx: -f * 1.2 }) });
-  g.text(...(tl ? [3.1, 8.25] : [6.6, 4.1]), '面積 PA・PB', { fixed: true, anchor: 'm', color: C.main, bold: true, size: 1.15 });
-  if (eqv) g.text(...(tl ? [3.1, 7.6] : [6.6, 3.45]), '正方形（1辺 PT）', { fixed: true, anchor: 'm', color: C.max, size: .95 });
-}
-const PAPB = '\\mathrm{PA}\\cdot\\mathrm{PB}';
+const clampB = (x, y) => y < 0 ? (x < 0 ? 180 : 0) : Math.atan2(y, x) / DEG;
 MA.define({
   id: 'mA-power-point', subject: 'A', unit: '図形の性質',
   title: '方べきの定理',
-  lead: '点 $\\mathrm{P}$ を通る直線を回して、$\\mathrm{PA}$ と $\\mathrm{PB}$ が変わる中で<b>変わらないもの</b>を見つけよう。',
-  problem: '半径 $3$ の円 $\\mathrm{O}$ と、$\\mathrm{OP}=d$ である点 $\\mathrm{P}$ がある。$\\mathrm{P}$ を通る直線が円と2点 $\\mathrm{A},\\ \\mathrm{B}$ で交わるとき、$\\mathrm{PA}\\cdot\\mathrm{PB}$ を $d$ で表せ。',
-  vary: '直線の向き $\\theta$ と、$\\mathrm{OP}$ の長さ $d$（$0$〜$5$）',
+  lead: '点 $\\mathrm{P}$ を通る直線を回すと $\\mathrm{PA}$ と $\\mathrm{PB}$ は変わる。その積がどうなるかを調べる。',
+  problem: '半径 $3$ の円 $\\mathrm{O}$ と、$\\mathrm{OP}=d$ の点 $\\mathrm{P}$ がある。$\\mathrm{P}$ を通る2直線が円と $\\mathrm{A},\\ \\mathrm{B}$、$\\mathrm{C},\\ \\mathrm{D}$ で交わるとき、$\\mathrm{PA}\\cdot\\mathrm{PB}$ と $\\mathrm{PC}\\cdot\\mathrm{PD}$ を比べよ。',
+  vary: '点 $\\mathrm{B}$（直線 $\\mathrm{AB}$ が回る）と、$\\mathrm{OP}$ の長さ $d$',
   params: [
-    { key: 'th', label: '$\\theta$', name: '直線の向き', min: -90, max: 90, step: 1, init: 40, marks: [[0, '0°']], show: v => `${num(v)}^{\\circ}` },
-    { key: 'd', label: '$d$', name: 'OPの長さ', min: 0, max: 5, step: .1, init: 2, marks: [[0, '中心'], [3, '円周上']] },
-    { key: 'two', type: 'toggle', label: '2本目の直線 $\\mathrm{CD}$ をひく', init: false }
+    { key: 'b', label: '$\\angle\\mathrm{POB}$', name: '点Bの位置', min: 0, max: 180, step: 1, init: 115, marks: [[0, '0°'], [90, '90°'], [180, '180°']], show: v => `${num(v)}^{\\circ}` },
+    { key: 'd', label: '$d$', name: 'OPの長さ', min: 1, max: 5, step: .5, init: 1.5, marks: [[3, '円周上'], [5, '5']] },
+    { key: 'sim', type: 'toggle', label: '相似な三角形を見る', init: false }
   ],
-  layout: 'row',
-  plots: [
-    { ratio: .7, view: (s, w, h) => ({ equal: true, pad: [6, 6, 6, 6], ...(tall(w, h) ? { x: [-3.3, 3.3], y: [-3.25, 5.6] } : { x: [-3.25, 5.6], y: [-3.3, 3.3] }) }), draw: drawCircle,
-      handles: (s, g) => { const Q = turn(g), B = back(g), l = L(s), p = Q([s.d, 0]), q = Q(l.kind ? l.B : l.foot), near = Math.hypot(p[0] - q[0], p[1] - q[1]) < .5, e = near ? Q(l.at(1.2)) : q; return [
-        { x: e[0], y: e[1], name: '直線を回す', move: (x, y, t) => { const [a, b] = B(x, y); let k = Math.atan2(b, t.d - a) * 180 / Math.PI; if (k > 90) k -= 180; if (k < -90) k += 180; return { th: k }; } },
-        { x: p[0], y: p[1], name: '点Pを動かす', move: (x, y) => ({ d: B(x, y)[0] }) }]; } },
-    { ratio: .44, title: '$\\mathrm{PA}$ と $\\mathrm{PB}$ を2辺とする長方形', view: (s, w, h) => ({ equal: true, pad: [6, 6, 6, 6], ...(tall(w, h) ? { x: [-.75, 4.7], y: [-.7, 8.6] } : { x: [-.85, 8.5], y: [-.6, 4.6] }) }), draw: drawRect }
-  ],
-  readout: s => { const l = L(s), r = [['$\\mathrm{PA},\\ \\mathrm{PB}$', l.kind ? '$' + n3(l.PA) + ',\\ \\ ' + n3(l.PB) + '$' : '交点がない', C.max], ['$' + PAPB + '$', l.kind ? '$' + num(l.prod) + '$' : 'なし', C.main]];
-    if (s.two) r.push(['$\\mathrm{PC}\\cdot\\mathrm{PD}$', '$' + num(M.pair(s.d, s.th).b.prod) + '$', C.sub]); return r; },
-  cases: s => { const p = M.pos(s.d), k = L(s).kind; return { groups: [
-    { title: '$\\mathrm{P}$ の位置', items: [
-      { when: '円の内部', then: '$' + PAPB + '=9-d^2$', on: p === 0 }, { when: '円周上', then: '$' + PAPB + '=0$', on: p === 1 }, { when: '円の外部', then: '$' + PAPB + '=d^2-9$', on: p === 2 }] },
-    { title: '直線と円', items: [
-      { when: '2点で交わる', then: '', on: k === 2 }, { when: '接する', then: p === 1 ? '$\\mathrm{P}$ が接点' : '接点を $\\mathrm{T}$ として $\\mathrm{PT}^2=d^2-9$', on: k === 1 }, { when: '共有点なし', then: '', on: k === 0 }] }] }; },
+  plots: [{ ratio: .8, view: { x: [-3.75, 5.75], y: [-3.7, 3.7], equal: true, pad: [4, 4, 4, 4] }, draw,
+    handles: s => { const l = M.line(s.d, s.b); return [
+      { x: l.A[0], y: l.A[1], name: '点Aを円周上で動かす', move: (x, y, t) => { const [a, b] = unit([x, y]), A = [a * R, b * R], u = unit(sub([t.d, 0], A)), k = A[0] * u[0] + A[1] * u[1]; return { b: clampB(A[0] - 2 * k * u[0], A[1] - 2 * k * u[1]) }; } },
+      { x: l.B[0], y: l.B[1], name: '点Bを円周上で動かす', move: (x, y) => ({ b: clampB(x, y) }) },
+      { x: s.d, y: 0, name: '点Pを動かす', move: x => ({ d: x }) }]; } }],
+  table: (s, on) => {
+    const l = M.line(s.d, s.b), m = M.second(s.d), v = (n, x) => `$${rm(n)}=${num(x, 3)}$`, T = l.touch && M.pos(s.d) === 2, note = [];
+    if (on('ab') && on('cd')) note.push(T ? `$${rm('PT')}^2=${dot('CD')}$` : `$${dot('AB')}=${dot('CD')}$`);
+    if (s.sim) note.push(M.similar(s.d, s.b) ? `$${TRI}${rm(T ? 'PTC' : 'PAC')}$ ∽ $${TRI}${rm(T ? 'PDT' : 'PDB')}$ より $${rm(T ? 'PT' : 'PA')}:${rm('PD')}=${rm('PC')}:${rm(T ? 'PT' : 'PB')}$` : '三角形ができない');
+    return { rows: [
+      T ? [v('PT', l.PB), { calc: 'ab', label: `$${rm('PT')}^2$`, value: `$${num(l.prod)}$` }] : [v('PA', l.PA) + '<br>' + v('PB', l.PB), { calc: 'ab', label: `$${dot('AB')}$`, value: `$${num(l.prod)}$` }],
+      [v('PC', m.PC) + '<br>' + v('PD', m.PD), { calc: 'cd', label: `$${dot('CD')}$`, value: `$${num(m.prod)}$` }]], note: note.join('<br>') };
+  },
+  cases: s => { const p = M.pos(s.d), t = M.line(s.d, s.b).touch; return { groups: [{ title: '$\\mathrm{P}$ の位置', items: [
+    { when: '円の内部', then: '$\\mathrm{P}$ は弦 $\\mathrm{AB}$ の上', on: p === 0 }, { when: '円周上', then: '$\\mathrm{P}$ と $\\mathrm{A}$ が重なる', on: p === 1 },
+    { when: '円の外部', then: '$\\mathrm{P}$ は弦 $\\mathrm{AB}$ の延長の上', on: p === 2 && !t }, { when: '円の外部（接線）', then: '$\\mathrm{A}$ と $\\mathrm{B}$ が接点 $\\mathrm{T}$ で重なる', on: p === 2 && t }] }] }; },
   points: [
     '<b>方べきの定理</b>：$\\mathrm{PA}\\cdot\\mathrm{PB}=\\mathrm{PC}\\cdot\\mathrm{PD}$（$\\mathrm{P}$ が円の内部でも外部でも）',
-    '一定の値は $|\\mathrm{OP}^2-r^2|$。長さはどれも<b>$\\mathrm{P}$ から</b>測る。',
-    '$\\mathrm{P}$ が外部にあり、$\\mathrm{PT}$ が接線のとき $\\mathrm{PA}\\cdot\\mathrm{PB}=\\mathrm{PT}^2$'
+    '$\\triangle\\mathrm{PAC}$ ∽ $\\triangle\\mathrm{PDB}$ から $\\mathrm{PA}:\\mathrm{PD}=\\mathrm{PC}:\\mathrm{PB}$',
+    '$\\mathrm{P}$ が外部にあり、$\\mathrm{PT}$ が接線のとき $\\mathrm{PC}\\cdot\\mathrm{PD}=\\mathrm{PT}^2$',
+    '一定の値は $|\\mathrm{OP}^2-r^2|$。長さはどれも<b>$\\mathrm{P}$ から</b>測る。'
   ],
   exercises: [
     { level: '基本', q: '円の2つの弦 $\\mathrm{AB},\\ \\mathrm{CD}$ が円の内部の点 $\\mathrm{P}$ で交わっている。$\\mathrm{PA}=4,\\ \\mathrm{PB}=6,\\ \\mathrm{PC}=3$ のとき、$\\mathrm{PD}$ の長さを求めよ。', hint: '4つの長さはすべて $\\mathrm{P}$ から測られている。',
@@ -97,6 +77,6 @@ MA.define({
     { level: '発展', q: '2点 $\\mathrm{A},\\ \\mathrm{B}$ で交わる2つの円に、共通接線を1本引き、接点を $\\mathrm{S},\\ \\mathrm{T}$ とする。直線 $\\mathrm{AB}$ と $\\mathrm{ST}$ の交点 $\\mathrm{M}$ が線分 $\\mathrm{AB}$ の $\\mathrm{A}$ の側の延長上にあり、$\\mathrm{MA}=4,\\ \\mathrm{AB}=5$ であるとき、$\\mathrm{ST}$ の長さを求めよ。', hint: '点 $\\mathrm{M}$ について、それぞれの円で方べきの定理を使う。',
       a: '一方の円で $\\mathrm{MS}^2=\\mathrm{MA}\\cdot\\mathrm{MB}$、もう一方の円で $\\mathrm{MT}^2=\\mathrm{MA}\\cdot\\mathrm{MB}$。右辺が同じだから $\\mathrm{MS}=\\mathrm{MT}$ で、$\\mathrm{M}$ は $\\mathrm{ST}$ の中点である。$\\mathrm{MA}\\cdot\\mathrm{MB}=4\\times9=36$ より $\\mathrm{MS}=\\mathrm{MT}=6$、$\\mathrm{ST}=12$。' }
   ],
-  thumb: { d: 5, th: 24 }, thumbPlot: 0
+  thumb: { d: 5, b: 140 }, thumbPlot: 0
 });
 })();

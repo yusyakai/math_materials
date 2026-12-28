@@ -20,11 +20,20 @@ test('変形：周期・振幅・平行移動・式の表示が、値の総当�
     if (a === 2 && c % 2 === 0) near(period(f), w.period * PI / 12, 1e-9, `周期 ${at}`);
     if (fn !== 'tan') { let M = -9; for (let i = 0; i <= 2000; i++) M = Math.max(M, f(4 * PI * i / 2000)); near(M, w.amp, 1e-4, `振幅 ${at}`); } else assert.equal(w.amp, null);
     // 表示した式（両辺）に数を入れて比べる
-    t.formula({ ...MA.initState(t), view: 'wave', fn, a, b, c }).replace(/\$|y=/g, '').split('=').forEach(e => { const js = e.replace(/\\left|\\right/g, '').replace(/\\frac\{1\}\{2\}/g, '.5 ').replace(/\\frac\{(\d*)\\pi\}\{(\d+)\}/g, (_, k, q) => `${k || 1}*PI/${q}`).replace(/\\pi/g, 'PI').replace(new RegExp(`^([\\d.]*)\\s*\\\\${fn}\\s*(.*)$`), (_, k, r) => `${k || 1}*F(${r})`).replace(/([\d.])\s*(\\theta|\()/g, '$1*$2').replace(/\\theta/g, 'x');
+    const q = { ...MA.initState(t), view: 'wave', fn, a, b, c }, T = t.table(q, () => true); near(ev(T.rows[0][1].value.replace(/\$/g, '')), w.period * PI / 12, 1e-12, `表の周期 ${at}`); near(ev(T.rows[1][1].value.replace(/\$/g, '')), c * PI / 12 / b, 1e-12, `表の移動 ${at}`); assert.equal(!!T.note, c !== 0 && b !== 1);
+    [T.title.replace(/<[^>]+>/g, ''), T.note].filter(Boolean).map(e => e.replace(/\$|y=/g, '')).forEach(e => { const js = e.replace(/\\left|\\right/g, '').replace(/\\frac\{1\}\{2\}/g, '.5 ').replace(/\\frac\{(\d*)\\pi\}\{(\d+)\}/g, (_, k, q) => `${k || 1}*PI/${q}`).replace(/\\pi/g, 'PI').replace(new RegExp(`^([\\d.]*)\\s*\\\\${fn}\\s*(.*)$`), (_, k, r) => `${k || 1}*F(${r})`).replace(/([\d.])\s*(\\theta|\()/g, '$1*$2').replace(/\\theta/g, 'x');
       for (const x of [.3, 1.9]) near(Function('F', 'PI', 'x', 'return ' + js)(F[fn], PI, x), f(x), 1e-7 * (1 + f(x) ** 2), `式 ${at} ${js}`); });
   }
 });
 test('点Pのドラッグ：全目盛りの向きで同じ角に戻り、1周の境目でも連続', () => { for (const n of N) { assert.equal(m.unwrap(Math.atan2(Math.sin(n * PI / 12), Math.cos(n * PI / 12)), n, -6, 30), n); if (n < 30) assert.equal(m.unwrap(Math.atan2(Math.sin((n + 1) * PI / 12), Math.cos((n + 1) * PI / 12)), n, -6, 30), n + 1); } });
+test('図の文字：P と θ はいつも出ていて、つまみの輪・値の文字と重ならない（全目盛り）', () => {
+  for (const fn of ['sin', 'cos', 'tan']) for (const n of N) for (const [w, h, fs] of [[366, fn === 'tan' ? 300 : 205, 15], [890, 548, 23.3]]) {
+    const i = fn === 'tan' ? 1 : 0, s = MA.fix(t, { ...MA.initState(t), fn, n }), g = MA.render(t, i, s, w, h, fs), at = `${fn} n=${n} 幅${w}`; g.svg(); const c = l => [l.x + l.w / 2, l.y + l.h / 2], H = t.plots[i].handles(s, g)[0], P = [g.X(H.x), g.Y(H.y)], L = g.labs, p = L.filter(l => l.t === 'P'); assert.equal(p.length, 1, `P ${at}`);
+    const O = [g.X(1.24), g.Y(0)], d = c(p[0]); assert.ok(Math.hypot(d[0] - O[0], d[1] - O[1]) > g.kx + 6, `P が円の外側にない ${at}`); assert.ok(Math.hypot(d[0] - P[0], d[1] - P[1]) > 24, `P がつまみと重なる ${at}`);
+    if (n) assert.ok(L.some(l => l.t === 'θ' && Math.hypot(c(l)[0] - O[0], c(l)[1] - O[1]) < g.kx * .85), `θ ${at}`);
+    const v = L.filter(l => l.t === fn + 'θ'); if (fn !== 'tan') assert.equal(v.length, 1, at); for (const a of v) for (const b of L) if (b !== a) assert.ok(Math.abs(c(a)[0] - c(b)[0]) > (a.w + b.w) / 2 - 4 || Math.abs(c(a)[1] - c(b)[1]) > (a.h + b.h) / 2 * .6, `値の文字と「${b.t}」が重なる ${at}`);
+  }
+});
 test('練習1 三つの値', () => { const [x, y] = walk(7 * PI / 6); near(y, -1 / 2, 1e-7, '(1)'); near(walk(-PI / 4)[0], 1 / Math.sqrt(2), 1e-7, '(2)'); const p = walk(4 * PI / 3); near(p[1] / p[0], Math.sqrt(3), 1e-6, '(3)'); });
 /** f=0 の解を、符号の変化と二分法で全部探す */
 const roots = (f, a, b, n = 5000) => { const r = []; for (let i = 0; i < n; i++) { let l = a + (b - a) * i / n, h = a + (b - a) * (i + 1) / n; if (f(l) === 0) { r.push(l); continue; } if (f(l) * f(h) < 0) { for (let k = 0; k < 60; k++) { const c = (l + h) / 2; f(l) * f(c) <= 0 ? h = c : l = c; } r.push(l); } } return r; };

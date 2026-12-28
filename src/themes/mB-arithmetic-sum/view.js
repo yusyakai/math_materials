@@ -1,78 +1,81 @@
 (() => {
 const { C, frac, poly } = MA, M = MA.math['mB-arithmetic-sum'];
-const N = 12, X = [-.9, 12.95], POS = C.main, NEG = C.accent;
-const S = s => { const { a, d, n } = s, l = M.term(a, d, n), sg = M.sign(a, d, n); return { a, d, n, l, sg, t: M.terms(a, d, N), sum: M.sum(a, d, n), way: s.way === 'two' && sg === 0 ? 'avg' : s.way, hi: M.maxAt(a, d), lo: M.minAt(a, d) }; };
+const N = 12, X = [-.9, 13.7], POS = C.main, NEG = C.accent;
+const isSum = s => s.ask === 'sum', isMax = s => s.ask === 'max';
 /** 目盛の上端を、とびとびの値に切り上げる（動かしたときに目盛が細かく変わらないように） */
-const up = v => [2, 4, 6, 10, 14, 20, 30, 40, 55, 80, 120, 180, 260, 380, 600].find(x => x >= v);
-const range = (vs, m = 1.2) => { let hi = up(Math.max(...vs, 0) * m), lo = up(Math.max(...vs.map(v => -v), 0) * m); const w = .27 * (hi + lo); return [-Math.max(lo, w), Math.max(hi, w)]; };
-/** 番号 k を、棒や点のない側に書く */
-const index = (g, k, below, on) => g.text(k, 0, String(k), { fixed: true, dy: (below ? .72 : -.72) * g.fs, size: .8, color: on ? C.ink : '#7b8798', bold: on });
-/** 最大（最小）を過ぎたら印をつける */
+const up = v => [2, 3, 4, 6, 8, 10, 14, 20, 26, 32, 40, 55, 80, 120, 180, 260, 380, 600, 900].find(x => x >= v);
+const range = (vs, m, q = m) => { let hi = up(Math.max(...vs, 0) * m), lo = up(Math.max(...vs.map(v => -v), 0) * q); const w = .27 * (hi + lo); return [-Math.max(lo, w), Math.max(hi, w)]; };
+/** 最大を過ぎるまでは、答えを出さない */
 const seen = (at, n) => Array.isArray(at) && at.length > 0 && n > at[at.length - 1];
 const par = v => v < 0 ? `(${v})` : `${v}`;
+/** 計算ボタンで確かめる列（左から3つまで） */
+const cols = n => MA.range(1, Math.min(n, 3));
 MA.define({
   id: 'mB-arithmetic-sum', subject: 'B', unit: '数列',
   title: '等差数列の和（図で見る）',
-  lead: '$n$ を1つずつ増やして、和 $S_n$ が<b>どこで最大になるか</b>を、上の図の棒の向きとくらべよう。',
-  problem: '初項 $a_1$、公差 $d$ の等差数列 $\\{a_n\\}$ の、初項から第 $n$ 項までの和 $S_n$ を求めよ。また、$S_n$ が最大になる $n$ があれば求めよ。',
-  vary: '$n$（足す項の数）、$a_1$（左端の棒の高さ）、$d$（となりの棒との高さの差）',
+  lead: '逆の順に並べた棒を上に重ねて、どの列も同じ高さになることを確かめる。和が最大になる所は、足す項の符号で見る。',
+  problem: s => isSum(s) ? '初項 $a_1$、公差 $d$ の等差数列 $\\{a_n\\}$ の、初項から第 $n$ 項までの和 $S_n$ を、$n,\\ a_1,\\ a_n$ を用いて表せ。' : '初項 $a_1$、公差 $d$ の等差数列 $\\{a_n\\}$ の、初項から第 $n$ 項までの和を $S_n$ とする。$S_n$ が最大になる $n$ があれば求めよ。',
+  vary: s => isSum(s) ? '逆の順の棒を重ねた列の数と、$n$（項数）、$a_1$（左端の棒の高さ）、$d$（となりの棒との高さの差）' : '$n$（足した項の数）、$a_1$（左端の棒の高さ）、$d$（となりの棒との高さの差）',
   params: [
+    { key: 'ask', type: 'choice', pick: true, label: '問い', init: 'sum', options: [['sum', '和の公式'], ['max', '和が最大になる $n$']], onset: v => v === 'max' ? { n: 3 } : { n: 7, m: 2 } },
+    { key: 'm', label: '重ねた列の数', name: '重ねた列の数', min: 0, max: N, step: 1, init: 2, marks: [0, 12], when: isSum },
     { key: 'n', label: '項数 $n$', name: 'n', min: 1, max: N, step: 1, init: 7, marks: [1, 4, 8, 12] },
-    { key: 'a', label: '初項 $a_1$', name: '初項', min: -8, max: 10, step: 1, init: 9, marks: [-8, 0, 10] },
-    { key: 'd', label: '公差 $d$', name: '公差', min: -3, max: 3, step: 1, init: -2, marks: [-3, 0, 3] },
-    { key: 'way', type: 'choice', label: '和の見方', init: 'bar', options: [['bar', '項を並べる'], ['two', '2つ重ねる'], ['avg', '平均の高さ']] }
+    { key: 'b', label: '初項 $a_1$', name: '初項', min: 1, max: 8, step: 1, init: 3, marks: [1, 8], when: isSum },
+    { key: 'c', label: '公差 $d$', name: '公差', min: 0, max: 3, step: 1, init: 2, marks: [0, 3], when: isSum },
+    { key: 'a', label: '初項 $a_1$', name: '初項', min: -8, max: 10, step: 1, init: 9, marks: [-8, 0, 10], when: isMax },
+    { key: 'd', label: '公差 $d$', name: '公差', min: -3, max: 3, step: 1, init: -2, marks: [-3, 0, 3], when: isMax }
   ],
+  normalize: s => s.m > s.n ? { m: s.n } : {},
   layout: 'col',
   plots: [
-    { ratio: .47, title: '項を幅 $1$ の棒で並べる（色つきは第 $n$ 項まで）',
-      view: s => { const r = S(s); return { x: X, y: range(r.way === 'two' ? [r.a + r.l] : r.t, r.way === 'two' ? 1.25 : 1.2) }; },
-      handles: s => [{ x: .5, y: s.a, name: '初項', move: (x, y) => ({ a: y }) }],
+    { ratio: .72, when: isSum,
+      view: s => { const H = up((2 * s.b + (s.n - 1) * s.c) * 1.06); return { x: s.n > 8 ? [-2.7, 12.9] : [-1.9, 8.9], y: [-.13 * H, H] }; },
       draw(g, s) {
-        const r = S(s), { a, d, n, l, t, way, sg } = r, f = g.fs, H = a + l, name = k => k === 1 ? 'a_{1}' : 'a_{n}', ends = n > 1 ? [1, n] : [1];
+        const { b, c, n, m } = s, f = g.fs, H = 2 * b + (n - 1) * c, full = m === n;
+        for (let k = 1; k <= n; k++) { const { p, q } = M.pair(b, c, n, k); g.rect(k - .5, 0, 1, p, { color: POS, w: 2, fill: POS, fop: .3 }); if (k <= m) g.rect(k - .5, p, 1, q, { color: C.gold, w: 2, fill: C.band, fop: .8 }); }
+        g.seg([.2, 0], [n + .8, 0], { color: C.ink, w: 2.5 });
+        const nm = k => k === 1 ? 'a_{1}' : 'a_{n}';
+        for (const k of n > 1 ? [1, n] : [1]) { const { p, q } = M.pair(b, c, n, k); if (p * g.ky > f * 1.15) g.text(k, p / 2, nm(k), { fixed: true, bold: true, color: POS }); if (k <= m && q * g.ky > f * 1.15) g.text(k, p + q / 2, nm(n + 1 - k), { fixed: true, bold: true, color: C.gold }); }
+        if (full) g.secret(() => { g.rect(.5, 0, n, H, { color: C.max, w: 5 }).text(.3, H / 2, 'a_{1}+a_{n}', { fixed: true, anchor: 'r', bold: true, color: C.max }).text(n / 2 + .5, 0, 'n', { fixed: true, dy: .85 * f, bold: true, color: C.max, size: 1.1 }); });
+      } },
+    { ratio: .47, title: '足す項 $a_1,\\ a_2,\\ \\cdots$（色つきは第 $n$ 項まで）', when: isMax,
+      view: s => ({ x: X, y: range(M.terms(s.a, s.d, N), 1.32) }),
+      draw(g, s) {
+        const { a, d, n } = s, t = M.terms(a, d, N), hi = M.maxAt(a, d), f = g.fs;
         g.axes({ x: '', y: '', xticks: false, yticks: false, origin: false });
         t.forEach((v, i) => { const k = i + 1, on = k <= n, col = v < 0 ? NEG : POS;
-          if (!on && way === 'two') return;
-          if (v) g.rect(k - .5, 0, 1, v, on ? { color: col, w: 2, fill: col, fop: .3 } : { color: '#94a3b8', w: 1.5, dash: true });
-          else g.seg([k - .5, 0], [k + .5, 0], { color: on ? C.ink : '#94a3b8', w: on ? 6 : 3 }); });
-        if (way === 'two') {
-          for (let k = 1; k <= n; k++) { const v = t[k - 1], w = t[n - k]; if (w) g.rect(k - .5, v, 1, w, { color: C.gold, w: 2, fill: C.band, fop: .75 }); }
-          g.rect(.5, 0, n, H, { color: C.ink, w: 3.5 });
-          for (const k of ends) for (const [y0, v, col, w] of [[0, t[k - 1], POS, name(k)], [t[k - 1], t[n - k], C.gold, name(n + 1 - k)]]) if (Math.abs(v) * g.ky > f * 1.1) g.text(k, y0 + v / 2, w, { fixed: true, bold: true, color: v < 0 && col === POS ? NEG : col });
-          g.text(Math.max(n / 2 + .5, 3), H, '横 n，高さ a_{1}+a_{n}', { fixed: true, dy: (sg < 0 ? 1 : -1) * .95 * f, bold: true });
-        } else {
-          for (const k of ends) { const v = t[k - 1]; g.text(k, v, name(k), { fixed: true, dy: (v < 0 ? .8 : -.8) * f - (v ? 0 : f * .15), bold: true, color: v < 0 ? NEG : v ? POS : C.ink }); }
-          if (way === 'avg') { const h = H / 2; if (h) g.rect(.5, 0, n, h, { color: C.gold, w: 4.5, fill: C.band, fop: .45 }); else g.seg([.5, 0], [n + .5, 0], { color: C.gold, w: 7 }); }
-        }
-        const high = g.y1 >= -g.y0, right = high === d <= 0, note = way === 'avg' ? '平均の高さ (a_{1}+a_{n})/2' : '';
-        if (note) g.text(right ? g.x1 - .1 : .4, high ? g.y1 : g.y0, note, { fixed: true, anchor: right ? 'r' : 'l', dy: (high ? .7 : -.7) * f, color: C.gold, bold: true });
-        if (seen(r.hi, n) && way !== 'two') g.secret(() => { const e = r.hi[r.hi.length - 1] + .5; const low = g.y1 < .35 * (g.y1 - g.y0); if (!low || way === 'bar') g.seg([e, g.y0 * (low ? .92 : .45)], [e, g.y1 * .72], { color: C.max, w: 3, dash: true }).text(e, low ? g.y0 * .86 : g.y1 * .55, a <= 0 ? '最初の項だけで最大' : 'ここまで足すと最大', { fixed: true, anchor: e > 8 ? 'r' : 'l', dx: e > 8 ? -8 : 8, color: C.max, bold: true }); });
+          if (v) g.rect(k - .5, 0, 1, v, on ? { color: col, w: 2, fill: col, fop: .3 } : { color: 'none', fill: '#94a3b8', fop: .1 });
+          if (on ? !v : 1) g.seg([k - .5, v], [k + .5, v], on ? { color: C.ink, w: 6 } : { color: '#94a3b8', w: v ? 1.8 : 3, dash: !!v });
+          if (!on) for (const [x, u] of [[k - .5, k - 1 > n ? t[k - 2] : v], ...(k === N ? [[k + .5, v]] : [])]) { const z = Math.abs(u) > Math.abs(v) ? u : v; if (z) g.seg([x, 0], [x, z], { color: '#94a3b8', w: 1.8, dash: true }); } });
+        for (const k of n > 1 ? [1, n] : [1]) { const v = t[k - 1]; g.text(k, v, k === 1 ? 'a_{1}' : 'a_{n}', { fixed: true, dy: (v < 0 ? .8 : -.8) * f - (v ? 0 : f * .15), bold: true, color: v < 0 ? NEG : v ? POS : C.ink }); }
+        if (seen(hi, n)) g.secret(() => { const e = hi[hi.length - 1] + .5, L = e > 8; g.seg([e, g.y0 * .8], [e, g.y1 * .95], { color: C.max, w: 3, dash: true }).text(e, g.y1, a <= 0 ? '最初の項だけで最大' : 'ここまで足すと最大', { fixed: true, anchor: L ? 'r' : 'l', dx: L ? -8 : 8, dy: .6 * f, color: C.max, bold: true }); });
       } },
-    { ratio: .47, title: '和 $S_n$（横軸は $n$。縦の太線は、足した項）',
-      view: s => { const v = []; for (let k = 1; k <= Math.max(s.n, 8); k++) v.push(M.sum(s.a, s.d, k)); return { x: X, y: range(v, 1.3) }; },
-      handles: s => [{ x: s.n, y: M.sum(s.a, s.d, s.n), name: 'n', move: x => ({ n: x }) }],
+    { ratio: .47, title: '和 $S_n$（縦の太線は、足した項の分の増減）', when: isMax,
+      view: s => { const v = []; for (let k = 1; k <= Math.max(s.n, 8); k++) v.push(M.sum(s.a, s.d, k)); return { x: X, y: range(v, 1.35, 2.1) }; },
       draw(g, s) {
-        const r = S(s), { a, d, n } = r, F = k => M.sum(a, d, k);
+        const { a, d, n } = s, F = k => M.sum(a, d, k), hi = M.maxAt(a, d);
         g.axes({ x: '', y: '', xticks: false, yticks: false, origin: false });
         g.fn(x => d / 2 * x * x + (a - d / 2) * x, { from: 0, to: n, color: '#8b98ad', w: 2, dash: true });
-        for (let k = 1; k <= N; k++) index(g, k, k > n || F(k) > 0 || (F(k) === 0 && F(k - 1) >= 0), k <= n);
+        for (let k = 1; k <= N; k++) g.text(k, g.y0, String(k), { fixed: true, dy: -.35 * g.fs, size: .8, color: k <= n ? C.ink : '#7b8798', bold: k <= n });
         for (let k = 1; k <= n; k++) { const p = F(k - 1), q = F(k); g.seg([k - 1, p], [k, p], { color: '#b6c0cf', w: 1.6 }); if (q !== p) g.seg([k, p], [k, q], { color: q > p ? POS : NEG, w: 6 }); }
-        const mark = (at, name, col, dir) => at.forEach((k, i) => { g.drop(k, F(k), { color: col, y: false }); g.pt(k, F(k), { color: col, r: 8, bold: true, dir, ...(i === 0 ? { label: name, dir: at.length > 1 ? dir + 'w' : dir } : {}) }); });
         g.pt(0, 0, { color: C.gray, r: 4.5, open: true });
         for (let k = 1; k <= n; k++) g.pt(k, F(k), { color: C.ink, r: k === n ? 7 : 4 });
-        g.secret(() => { if (seen(r.hi, n)) mark(r.hi, '最大', C.max, 'n'); if (seen(r.lo, n) && a < 0) mark(r.lo, '最小', C.min, 's'); });
-        const low = n > 1 && r.l < 0 ? 'se' : 'nw';
-        g.text(n, F(n), 'S_{n}', { bold: true, dir: n > 10 && low === 'se' ? 'sw' : low, gap: 11 * g.u });
+        if (seen(hi, n)) g.secret(() => { for (const k of hi) g.seg([k, F(k)], [k, g.y0 + g.fs * 1.1 / g.ky], { color: C.max, w: 1.8, dash: true }).pt(k, F(k), { color: C.max, r: 8 }); g.text((hi[0] + hi[hi.length - 1]) / 2, F(hi[0]), '最大', { fixed: true, dy: -1.25 * g.fs, bold: true, color: C.max }); });
+        g.text(n, F(n), 'S_{n}', { bold: true, fixed: true, anchor: 'l', dx: 11 * g.u, dy: (F(n) < 0 ? .5 : -.5) * g.fs });
       } }
   ],
-  readout: s => { const r = S(s), { a, d, n, l, sum, way } = r; return [
-    ['和 $S_n$', `$${poly([...M.coef(a, d), 0], 'n', frac)}$`, C.main],
-    [`$n=${n}$ のとき`, way === 'avg' ? `$${n}\\times${par((a + l) / 2)}=${sum}$${s.way === 'two' ? '（正負が混じるので平均で）' : ''}` : `$\\tfrac12\\cdot${n}\\{${a}+${par(l)}\\}=${sum}$`]]; },
-  cases: s => { const { a, d } = s, k = M.kind(a, d), hi = M.maxAt(a, d), past = seen(hi, s.n);
-    return [['$d>0$', k === 0 && a < 0 ? '最大はない（負の項を足し終えると最小）' : '最大はない'], ['$d=0$', '$S_n=na_1$（$1$ 直線上に並ぶ）'],
+  table: (s, on) => { if (!isSum(s)) return null; const { b, c, n } = s, k = cols(n), all = k.every(i => on('h' + i));
+    return { title: `重ねた列の高さ（$n=${n}$）`, head: ['', '下の項', '上の項', '高さ'], rows: k.map(i => { const { p, q, h } = M.pair(b, c, n, i); return [`$${i}$ 列目`, `$a_{${i}}=${p}$`, `$a_{${n + 1 - i}}=${q}$`, { calc: 'h' + i, label: `$${p}+${q}$`, value: `$${h}$` }]; }),
+      note: all ? `$2S_n=n(a_1+a_n)$ より $S_n=\\dfrac12\\cdot${n}\\cdot${M.pair(b, c, n, 1).h}=${M.sum(b, c, n)}$` : '' }; },
+  readout: s => isSum(s) ? [] : (({ a, d, n }, l) => [
+    ['足した項 $a_n$', `$${l}$（${l > 0 ? '正：和は増える' : l < 0 ? '負：和は減る' : '和は変わらない'}）`, l < 0 ? NEG : POS],
+    ['和 $S_n$', `$${poly([...M.coef(a, d), 0], 'n', frac)}${a === 0 && d === 0 ? '' : `=${M.sum(a, d, n)}`}$`]])(s, M.term(s.a, s.d, s.n)),
+  cases: s => { if (isSum(s)) return { groups: [] }; const { a, d } = s, k = M.kind(a, d), hi = M.maxAt(a, d), past = seen(hi, s.n);
+    return [['$d>0$', '最大はない'], ['$d=0$', '$S_n=na_1$（$1$ 直線上に並ぶ）'],
       ['$d<0,\\ a_1>0$（$0$ の項なし）', k === 2 && past ? `最大は $1$ か所（$n=${hi[0]}$）` : '最大は $1$ か所'], ['$d<0,\\ a_1>0$（$0$ の項あり）', k === 3 && past ? `最大は $2$ か所（$n=${hi[0]},\\ ${hi[1]}$）` : '最大は $2$ か所'], ['$d<0,\\ a_1\\leqq0$', '$n=1$ で最大']]
       .map(([when, then], i) => ({ when, then, on: k === i })); },
   points: [
-    '$S_n=\\dfrac12n(a_1+a_n)=\\dfrac12n\\{2a_1+(n-1)d\\}$',
+    '逆の順に重ねると、どの列も高さ $a_1+a_n$。$S_n=\\dfrac12n(a_1+a_n)=\\dfrac12n\\{2a_1+(n-1)d\\}$',
     '足す項 $a_n$ が正なら $S_n$ は増え、負なら減り、$0$ なら変わらない。',
     '$a_1>0,\\ d<0$ のとき、<b>正の項をすべて足した所</b>で $S_n$ は最大。',
     'その次の項が $0$ なら、それを足した所も最大（$2$ か所）。'
@@ -89,6 +92,6 @@ MA.define({
     { level: '発展', q: '初項が $36$ の等差数列で、初項から第 $n$ 項までの和を $S_n$ とすると、$S_{10}=S_{15}$ であった。<br>(1) 公差を求めよ。<br>(2) $S_n$ の最大値と、そのときの $n$ をすべて求めよ。', hint: '$S_{15}-S_{10}$ は、どの項の和か。',
       a: '<p>(1) $S_{15}-S_{10}=a_{11}+a_{12}+a_{13}+a_{14}+a_{15}=0$。等差数列なので、この $5$ つの和は真ん中の項の $5$ 倍、つまり $5a_{13}=0$。</p><p>$a_{13}=36+12d=0$ より $d=-3$。</p><p>(2) $a_{12}=3>0,\\ a_{13}=0,\\ a_{14}=-3<0$ だから、$n=12,\\ 13$ のとき最大。</p><p>最大値は $\\dfrac12\\cdot12(36+3)=234$。</p>' }
   ],
-  thumb: { a: 9, d: -2, n: 8, way: 'bar' }, thumbPlot: 0
+  thumb: { ask: 'sum', b: 2, c: 2, n: 7, m: 4 }, thumbPlot: 0
 });
 })();

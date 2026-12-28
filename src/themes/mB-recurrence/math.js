@@ -13,5 +13,9 @@ MA.math['mB-recurrence'] = (() => {
   const still = (p, q, a1) => Math.abs(p * a1 + q - a1) < EPS;
   /** 折れ線の頂点：横軸 → 直線 y=px+q → 直線 y=x → … → (a_N, a_N) */
   const web = (p, q, a1, N) => { const a = terms(p, q, a1, N), r = [[a1, 0]]; for (let i = 1; i < N; i++) r.push([a[i - 1], a[i]], [a[i], a[i]]); return r; };
-  return { kind, alpha, terms, term, still, web, R };
+  /** α との差 a_k−α を1項ずつ求めた値から出す。p=1 のときは null */
+  const gaps = (p, q, a1, N) => { const al = alpha(p, q); return al === null ? null : terms(p, q, a1, N).map(v => Math.abs(v - al) < EPS ? 0 : v - al); };
+  /** 刻み 0.5 の p のうち、同じ場合（p と 1, 0, -1 の大小）に入る値 */
+  const half = p => [Math.max(1.5, Math.round(p * 2) / 2), 1, .5, 0, -.5, -1, -1.5][kind(p)];
+  return { kind, alpha, terms, term, still, web, gaps, half, R };
 })();

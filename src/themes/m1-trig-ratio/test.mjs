@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m1-trig-ratio');
+const { m, t, MA } = load('m1-trig-ratio');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 const all = [...MA.range(0, 180, 5)], rs = [...MA.range(1, 2.4, .1)];
 /** 別の方法：三角関数を使わず、半円の弧の中点を求める操作（座標の足し算と平方根）だけで角 d° の点を求める */
@@ -15,6 +15,26 @@ test('180°−θ：sin は同じ、cos・tan は符号が逆', () => { for (cons
 const scan = f => [...MA.range(0, 180, 1)].filter(d => Math.abs(f(...byBisect(d))) < 1e-9);
 test('sinθ=k, cosθ=k の解が総当たりと一致', () => { for (let n = -4; n <= 4; n++) { const k = m.kOf(n); assert.deepEqual([...m.solveCos(n)], scan(x => x - k), `cos ${n}`); assert.deepEqual([...m.solveSin(n)], scan((x, y) => y - k), `sin ${n}`); } });
 test('鋭角・直角・鈍角の分類は cos の符号と一致', () => { for (const d of all) { const x = byBisect(d)[0], k = m.kind(d); assert.equal(k < 2 ? 1 : k === 2 ? 0 : -1, Math.abs(x) < 1e-9 ? 0 : Math.sign(x)); } });
+/** 表示の TeX を数に直す */
+const ev = x => { const q = x.replace(/<[^>]+>|\$|約|\s/g, '').replace(/\\sqrt\{(\d)\}/g, 'Math.sqrt($1)').replace(/\\dfrac\{([^{}]*)\}\{([^{}]*)\}/g, '(($1)/($2))'); return Function('return ' + q)(); };
+test('表の座標・計算ボタンの結果が、弧の二等分で求めた点の比と一致（全目盛り・全半径）', () => {
+  for (const d of all) { const [x, y] = byBisect(d), [u, v] = byBisect(180 - d), chk = (c, want, k) => { if (want === null) assert.equal(c.value, 'なし', k); else near(ev(c.value), want, c.value.includes('約') ? 5.1e-5 : 1e-9, `${k} ${d}`); };
+    for (const r of rs) { const T = t.table({ ...MA.initState(t), mode: 'def', th: d, r }, () => false), [X, Y, R] = T.title.replace(/\$/g, '').split(',\\quad').map(e => ev(e.split(/=|\\fallingdotseq/)[1])); near(X, r * x, 5.1e-5, 'x'); near(Y, r * y, 5.1e-5, 'y'); assert.equal(R, r); [y, x, d === 90 ? null : y / x].forEach((w, i) => chk(T.rows[i][1], w, 'def')); }
+    const T = t.table({ ...MA.initState(t), mode: 'sym', th: d }, () => true); [v, u, d === 90 ? null : v / u].forEach((w, i) => chk(T.rows[i][2], w, 'sym')); [y, x, d === 90 ? null : y / x].forEach((w, i) => { const e = T.rows[i][1].split(/=|\\fallingdotseq/)[1]; if (w === null) assert.equal(T.rows[i][1], 'なし'); else near(ev(e), w, 5.1e-5, 'もとの値'); }); }
+});
+test('図の文字は、全目盛りで決まった側にあり、つまみ・ほかの文字と重ならない', () => {
+  const S = all.flatMap(th => [...[1, 1.5, 2.4].map(r => ({ mode: 'def', th, r })), { mode: 'sym', th }, ...MA.range(0, 4, 1).map(ks => ({ mode: 'sin', th, ks })), ...MA.range(-4, 4, 1).map(kc => ({ mode: 'cos', th, kc }))]);
+  for (const o of S) for (const [w, h, fs] of [[366, 242, 15], [890, 548, 23.3]]) {
+    const s = MA.fix(t, { ...MA.initState(t), ...o }), at = JSON.stringify([o, w]), g = MA.render(t, 0, s, w, h, fs); g.svg(); const p = t.plots[0].handles(s)[0], P = [g.X(p.x), g.Y(p.y)], L = g.labs.map(l => ({ ...l, c: [l.x + l.w / 2, l.y + l.h / 2] })), get = k => L.filter(l => l.t === k), O = [g.X(0), g.Y(0)];
+    for (const k of ['P', 'O']) assert.equal(get(k).length, 1, `${k} がない ${at}`); assert.equal(get('θ').length, o.th ? 1 : 0, `θ ${at}`);
+    if (o.mode === 'sin') assert.equal(get('y=k').length, 1, at); if (o.mode === 'cos') assert.equal(get('x=k').length, 1, at);
+    const y = o.mode === 'sym' ? get('y').filter(l => (l.c[0] > O[0]) === (o.th <= 90)) : get('y'); if (O[1] - P[1] > fs * 1.6) { assert.equal(y.length, 1, `y がない ${at}`); assert.ok(o.th <= 90 ? y[0].c[0] > P[0] : y[0].c[0] < P[0], `y が三角形の外側にない ${at}`); }
+    for (const l of get('x')) assert.ok(l.c[1] > O[1], `x が軸の下にない ${at}`);
+    for (const l of get('r')) { const n = o.th <= 90 ? 1 : -1; assert.ok(n * ((P[0] - O[0]) * (O[1] - l.c[1]) - (O[1] - P[1]) * (l.c[0] - O[0])) > 0, `r が OP の上側にない ${at}`); }
+    for (const l of L) { const dx = Math.max(0, Math.abs(P[0] - l.c[0]) - l.w / 2), dy = Math.max(0, Math.abs(P[1] - l.c[1]) - l.h * .36); assert.ok(Math.hypot(dx, dy) > 17, `つまみと重なる「${l.t}」 ${at}`); }
+    L.forEach((a, i) => L.slice(i + 1).forEach(b => assert.ok(Math.abs(a.c[0] - b.c[0]) > (a.w + b.w) / 2 - 3 || Math.abs(a.c[1] - b.c[1]) > (a.h + b.h) / 2 * .72, `「${a.t}」と「${b.t}」が重なる ${at}`)));
+  }
+});
 test('練習1 P(-3,4)', () => { const r = Math.sqrt((-3) ** 2 + 4 ** 2), d = Math.acos(-3 / r); assert.equal(r, 5); near(Math.sin(d), 4 / 5, 1e-12, 'sin'); near(Math.cos(d), -3 / 5, 1e-12, 'cos'); near(Math.tan(d), -4 / 3, 1e-12, 'tan'); });
 test('練習2 160°の三角比', () => { const [x, y] = byBisect(160), [u, v] = byBisect(20); near(v, .3420, 5e-5, 'sin20'); near(u, .9397, 5e-5, 'cos20'); near(y, .3420, 5e-5, 'sin'); near(x, -.9397, 5e-5, 'cos'); near(y / x, -.364, 5e-4, 'tan'); near(.3420 / .9397, .364, 5e-4, '割り算'); });
 test('練習3 方程式', () => { assert.deepEqual(scan((x, y) => 2 * y - Math.sqrt(3)), [60, 120]); assert.deepEqual(scan(x => Math.SQRT2 * x + 1), [135]); assert.deepEqual([...MA.range(0, 180, 1)].filter(d => d !== 90 && Math.abs(Math.sqrt(3) * Math.tan(d * Math.PI / 180) + 1) < 1e-9), [150]); });

@@ -19,7 +19,7 @@
 | 4 | 三角比の拡張（半円） | m1-trig-ratio | 完成 |
 | 5 | 二次不等式とグラフ | m1-quadratic-ineq | 完成 |
 | 6 | 正弦定理と外接円 | m1-sine-rule | 完成 |
-| 7 | 箱ひげ図とデータの動き | m1-boxplot | 完成 |
+| 7 | 箱ひげ図と分布 | m1-boxplot | 完成 |
 | 8 | 放物線の平行移動と a,p,q | m1-parabola-shift | 完成 |
 | 9 | 余弦定理と三平方の定理 | m1-cosine-rule | 完成 |
 | 10 | 絶対値のグラフと方程式の解の個数 | m1-abs-graph | 完成 |
@@ -35,7 +35,7 @@
 | 5 | 円周角と内接四角形 | mA-inscribed-angle | 完成 |
 | 6 | 反復試行の確率 | mA-repeated-trials | 完成 |
 | 7 | 三角形の重心・外心・内心・垂心 | mA-triangle-centers | 完成 |
-| 8 | 互除法を長方形で見る | mA-euclid | 完成 |
+| 8 | ユークリッドの互除法 | mA-euclid | 完成 |
 | 9 | 最短経路と組合せ | mA-shortest-path | 完成 |
 | 10 | チェバの定理とメネラウスの定理 | mA-ceva-menelaus | 完成 |
 | 11 | 一次不定方程式と格子点 | mA-diophantine | 未着手 |

@@ -4,19 +4,31 @@ const KEY = { cubic: 'a', xexp: 'b', gauss: 'c', quartic: 'e' }, T = s => s[KEY[
 const UP = C.min, DN = C.max, col = v => v > 0 ? UP : DN;
 // 表示する範囲：x は2枚の図で共通、y は f, f', f'' の順
 const V = {
-  cubic: { x: [-1.4, 3.4], y: [[-3.1, 3.6], [-4.4, 10], [-13.5, 13.5]] }, xexp: { x: [-.5, 6], y: [[-.13, .5], [-.24, .4], [-1, .22]] },
-  gauss: { x: [-3.4, 3.4], y: [[-.35, 1.35], [-.85, .85], [-1.25, .75]] }, quartic: { x: [-1.6, 1.6], y: [[-.75, 3.4], [-10.5, 10.5], [-4, 23]] }
+  cubic: { x: [-1.4, 3.4], y: [[-3.1, 4.3], [-4.4, 10], [-13.5, 13.5]] }, xexp: { x: [-.5, 6], y: [[-.13, .5], [-.24, .4], [-1, .22]] },
+  gauss: { x: [-3.4, 3.4], y: [[-.35, 1.7], [-.85, .85], [-1.25, .75]] }, quartic: { x: [-1.6, 1.6], y: [[-.75, 3.4], [-10.5, 10.5], [-4, 23]] }
 };
 const TEX = {
   cubic: ['x^3-3x^2+2', '3x^2-6x', '6x-6'], xexp: ['xe^{-x}', '(1-x)e^{-x}', '(x-2)e^{-x}'],
   gauss: ['e^{-\\frac{x^2}{2}}', '-xe^{-\\frac{x^2}{2}}', '(x^2-1)e^{-\\frac{x^2}{2}}'], quartic: ['x^4', '4x^3', '12x^2']
 };
-const INF = { cubic: '0', xexp: '\\frac{2}{e^2}', gauss: '\\frac{1}{\\sqrt{e}}' }; // 変曲点の y 座標
+const INF = { cubic: '0', xexp: '\\dfrac{2}{e^2}', gauss: '\\dfrac{1}{\\sqrt{e}}' }; // 変曲点の y 座標
+const VAL = { cubic: { 0: '2', 1: INF.cubic, 2: '-2' }, xexp: { 1: '\\dfrac1e', 2: INF.xexp }, gauss: { '-1': INF.gauss, 0: '1', 1: INF.gauss }, quartic: { 0: '0' } }; // 増減表に書く f(x) の値
 // 増減と凹凸の4つの矢印（曲がり方がそのまま形になる）
 const ARW = [['M3 19C16 19 23 14 25 4', '25 1 20 8 29 8.5'], ['M3 20C5 10 12 5 25 5', '29 5 21.5 .5 21.5 9.5'], ['M3 3C5 13 12 18 25 18', '29 18 21.5 13.5 21.5 22.5'], ['M3 4C16 4 23 9 25 19', '25 22.5 20 15 29 14.5']];
 const arw = i => `<svg viewBox="0 0 32 23" style="height:1.15em;width:1.6em;vertical-align:-.2em" aria-hidden="true"><path d="${ARW[i][0]}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><polygon points="${ARW[i][1]}" fill="currentColor"/></svg>`;
-const conv = v => v > 0 ? '下に凸' : '上に凸';
-const edge = r => r.infl ? '変曲点' : r.ext ? `${r.ext === 'max' ? '極大' : '極小'}（${conv(r.left)}）` : '';
+/** 文字の中心を画面の位置（px）で決めて置く */
+const put = (g, px, py, t, o) => g.text(g.ux(px), g.uy(py), t, { fixed: true, anchor: 'm', bold: true, color: C.accent, ...o });
+/** 点から、曲線の傾き m に垂直な向き（up=1 上側 / -1 下側）へ離した場所。y軸に重なるときは横へよける */
+const off = (g, x, y, m, up, w, gap = 8 * g.u) => { const k = -m * g.ky / g.kx, L = Math.hypot(k, 1), r = gap + g.fs * (.48 + .5 * w * Math.abs(k) / L); let X = g.X(x) + up * k / L * r; const ax = g.X(0), h = w * g.fs / 2 + 5 * g.u; if (Math.abs(X - ax) < h) X = ax + (x < 0 ? -h : h); return [X, g.Y(y) - up * r / L]; };
+/** 増減表。通ってきた所まで（mk なら全部）埋まる */
+const chart = s => {
+  const k = s.fn, L = M.cols(k), now = M.colAt(k, T(s)), sg = v => `$${v > 0 ? '+' : v < 0 ? '-' : '0'}$`;
+  const row = (h, f) => [h, ...L.map((c, i) => { const v = s.mk || i <= now ? f(c) : `<span style="visibility:hidden">${f(c)}</span>`; return i === now ? `<span style="display:block;background:#fde68a;border-radius:.3rem">${v}</span>` : v; })];
+  const w = t => `<span style="font-size:.78em">${t}</span>`, c0 = (v, t) => `<span style="color:${v ? col(v) : C.ink}">${t}</span>`;
+  const f0 = c => c.x === null ? c0(c.s2, arw(c.s1 > 0 ? (c.s2 > 0 ? 0 : 1) : (c.s2 > 0 ? 2 : 3))) : `${w(c.ext ? (c.ext === 'max' ? '極大' : '極小') : '変曲点')}<br>$${VAL[k][c.x]}$`;
+  const c = L[now], note = c.infl ? `$x=${num(c.x)}$ の前後で $f''(x)$ の符号が<b>変わる</b> → 変曲点` : c.x !== null && !c.s2 ? `$f''(${num(c.x)})=0$ だが、前後の符号が<b>同じ</b> → 変曲点でない` : '';
+  return { title: s.mk ? '増減表' : '増減表（$t$ が通ってきた所まで）', head: ['$x$', ...L.map(c => c.x === null ? '$\\cdots$' : `$${num(c.x)}$`)], rows: [row("$f'(x)$", c => sg(c.s1)), row("$f''(x)$", c => c0(c.s2, sg(c.s2))), row('$f(x)$', f0)], note };
+};
 const split = k => M.pieces(k, ...V[k].x);
 MA.define({
   id: 'm3-concavity', subject: '3', unit: '微分法の応用',
@@ -39,44 +51,34 @@ MA.define({
     { ratio: .57, title: `曲線と接線。<b style="color:${UP}">緑</b>は曲線が接線の上、<b style="color:${DN}">橙</b>は下`, view: s => ({ x: V[s.fn].x, y: V[s.fn].y[0] }), draw(g, s) {
       const k = s.fn, F = M.F[k], r = S(s), t = r.t, { f } = F;
       g.axes({ xticks: false, yticks: false });
-      if (s.mk) F.infl.forEach(x => g.vline(x, { color: C.sub, dash: true, w: 1.6 }));
-      g.seg([t, g.y0], [t, g.y1], { color: C.gray, dash: true, w: 1.6 });
-      const half = (m, px) => px / Math.hypot(g.kx, m * g.ky);
-      if (s.tr) for (const x of MA.range(F.lo, F.hi, (F.hi - F.lo) / 20)) if (x < t - 1e-9) { const m = F.d1(x), h = half(m, 46 * g.u); g.seg([x - h, f(x) - m * h], [x + h, f(x) + m * h], { color: C.accent, w: 1.5, op: .5 }); }
+      if (s.mk) F.infl.forEach(x => { g.vline(x, { color: C.sub, dash: true, w: 1.6 }); g.text(x, g.y1, '変曲点', { fixed: true, anchor: x < 0 ? 'r' : 'l', dx: (x < 0 ? -6 : 6) * g.u, dy: g.fs * .7, color: C.sub, bold: true, size: .9 }); });
+      g.seg([t, Math.max(r.y, 0)], [t, g.y0 - 1], { color: C.gray, dash: true, w: 1.6 });
+      if (s.tr) for (const x of MA.range(F.lo, F.hi, (F.hi - F.lo) / 20)) if (x < t - 1e-9) { const m = F.d1(x), h = 46 * g.u / Math.hypot(g.kx, m * g.ky); g.seg([x - h, f(x) - m * h], [x + h, f(x) + m * h], { color: C.accent, w: 1.5, op: .5 }); }
       M.parts(k, t).forEach(([a, b, v]) => g.area(f, r.tan, a, b, { fill: col(v), fop: .42 }));
       if (s.mk) split(k).forEach(([a, b, v]) => g.fn(f, { from: a, to: b, color: col(v), w: 4.5 })); else g.fn(f, { w: 4 });
-      g.line([t, r.y], [t + 1, r.tan(t + 1)], { color: C.accent, w: 1.6 });
-      const h = half(r.m, 120 * g.u); g.seg([t - h, r.tan(t - h)], [t + h, r.tan(t + h)], { color: C.accent, w: 3.6 });
-      const e = t > (g.x0 + g.x1) / 2 ? -1 : 1;
-      g.pt(t, r.y, { color: C.accent, r: 8, label: 'P', bold: true, dir: r.right > 0 ? 's' : 'n' }).text(t, 0, 't', { color: C.accent, bold: true, dir: r.y < 0 ? 'ne' : 'se' });
-      g.text(t + e * h * .9, r.tan(t + e * h * .9), "傾き f '(t)", { color: C.accent, bold: true });
+      g.line([t, r.y], [t + 1, r.tan(t + 1)], { color: C.accent, w: 3 });
+      const near = x => Math.abs(g.X(x) - g.X(t)) < 3 * g.fs;
       if (s.mk) {
-        F.ext.forEach(([x, w]) => g.pt(x, f(x), { color: C.ink, r: 5.5, label: Math.abs(x - t) < 1e-9 ? '' : w === 'max' ? '極大' : '極小', dir: w === 'max' ? 'n' : 's' }));
-        F.infl.forEach(x => g.pt(x, f(x), { color: C.sub, r: 6.5, label: '変曲点', bold: true, dir: F.d1(x) > 0 ? 'nw' : 'ne' }));
-        if (F.asy) g.text(g.x1 - (g.x1 - g.x0) * .16, 0, '漸近線', { color: C.gray, dir: 'n', size: .9, gap: 16 * g.u });
+        F.ext.forEach(([x, w]) => g.pt(x, f(x), { color: C.ink, r: 5.5, label: near(x) ? undefined : w === 'max' ? '極大' : '極小', dir: k === 'cubic' && w === 'min' ? 's' : 'ne', keep: true }));
+        F.infl.forEach(x => g.pt(x, f(x), { color: C.sub, r: 6.5 }));
       }
+      g.pt(t, r.y, { color: C.accent, r: 8 }); put(g, ...off(g, t, r.y, r.m, 1, .7, 20), 'P'); // P はいつも接線の上側
+      put(g, g.X(t) + g.fs * .5, g.Y(0) + (r.y < -1e-9 ? -.62 : .72) * g.fs, 't');
     }, handles: s => { const r = S(s); return [{ x: r.t, y: r.y, name: '接点', move: x => ({ [KEY[s.fn]]: x }) }]; } },
     { ratio: .47, title: '導関数のグラフ（太線は通ってきた所）', view: s => ({ x: V[s.fn].x, y: V[s.fn].y[s.d] }), draw(g, s) {
       const k = s.fn, F = M.F[k], r = S(s), t = r.t, f = s.d === 1 ? F.d1 : F.d2, v = f(t);
       g.axes({ xticks: false, yticks: false, y: s.d === 1 ? "f '(x)" : "f ''(x)" });
       if (s.mk) F.infl.forEach(x => g.vline(x, { color: C.sub, dash: true, w: 1.6 }));
-      g.seg([t, g.y0], [t, g.y1], { color: C.gray, dash: true, w: 1.6 });
       if (s.d === 2) split(k).forEach(([a, b, q]) => { const l = Math.max(a, F.lo), h = Math.min(b, t); g.area(f, null, l, h, { fill: col(q), fop: .3 }); });
       g.fn(f, { color: '#93a4c3', w: 2.2 });
       split(k).forEach(([a, b, q]) => g.fn(f, { from: Math.max(a, F.lo), to: Math.min(b, t), w: 5, color: col(q) }));
-      if (s.d === 1 && !r.infl && r.s2) { const n = 62 * g.u / Math.hypot(g.kx, r.c * g.ky); g.arrow([t, v], [t + n, v + r.c * n], { color: col(r.s2), w: 3 }); }
-      const dn = f(t + .01) < f(t - .01); // 曲線と矢印のない側に文字を置く
-      g.pt(t, v, { color: C.accent, r: 8, label: `f ${s.d === 1 ? "'" : "''"}(t)`, bold: true, dir: v < 0 ? (dn ? 'sw' : 'se') : (dn ? 'ne' : 'nw') });
+      g.seg([t, 0], [t, v], { color: C.accent, w: 3 }).pt(t, v, { color: C.accent, r: 8 }); // 軸からの高さが f'(t)（f''(t)）
+      const m = (f(t + 1e-4) - f(t - 1e-4)) / 2e-4; put(g, ...off(g, t, v, m, v < 0 ? -1 : 1, 2.1), s.d === 1 ? "f '(t)" : "f ''(t)");
       if (s.mk) F.infl.forEach(x => Math.abs(x - t) > 1e-9 && g.pt(x, f(x), { color: C.sub, r: 6 }));
     } }
   ],
   formula: s => `$${s.d === 1 ? "f'" : "f''"}(x)=${TEX[s.fn][s.d]}$`,
-  readout: s => { const r = S(s), L = M.F[s.fn].infl; return [
-    ["$f'(t)$", `$${num(r.m, 3)}$（${['減少', '傾きが $0$', '増加'][r.s1 + 1]}）`, C.accent],
-    ["$f''(t)$", `$${num(r.c, 3)}$（${r.s2 ? conv(r.s2) : r.infl ? '前後で符号が変わる' : '前後で符号が同じ'}）`, r.s2 ? col(r.s2) : C.gray],
-    ...(s.mk ? [['変曲点', L.length ? L.map(x => `$\\left(${num(x)},\\ ${INF[s.fn]}\\right)$`).join('、') : 'なし', C.sub]] : [])]; },
-  cases: s => { const r = S(s), L = [["f'>0,\\ f''>0", '増加で下に凸'], ["f'>0,\\ f''<0", '増加で上に凸'], ["f'<0,\\ f''>0", '減少で下に凸'], ["f'<0,\\ f''<0", '減少で上に凸']];
-    return { groups: [{ title: '点 $\\mathrm{P}$ での増減と凹凸', items: [...L.map(([w, t], i) => ({ when: `$${w}$`, then: `${arw(i)} ${t}`, on: r.pat === i })), { when: "$f'$ か $f''$ が $0$", then: r.pat === 4 ? edge(r) : '境目の点', on: r.pat === 4 }] }] }; },
+  table: chart,
   points: [
     `$f''(x)>0$ の区間：接線の傾きが増加 → <b>下に凸</b>（曲線は接線の上側）`,
     `$f''(x)<0$ の区間：接線の傾きが減少 → <b>上に凸</b>（曲線は接線の下側）`,

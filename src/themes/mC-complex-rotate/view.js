@@ -2,43 +2,70 @@
 const { C, num } = MA, M = MA.math['mC-complex-rotate'], DEG = '^\\circ', O = [0, 0], ONE = [1, 0], rad = d => d * Math.PI / 180;
 const S = s => M.act(s.mode, [s.x, s.y], s.mode === 'div' ? s.q : s.r, s.th), T = s => M.about([s.p, s.v], [s.x, s.y], s.th);
 const cx = ([a, b]) => { const x = num(a), y = num(Math.abs(b)), im = y === '0' ? '' : (y === '1' ? '' : y) + 'i'; return !im ? x : (x === '0' ? (b < 0 ? '-' : '') : x + (b < 0 ? '-' : '+')) + im; };
-const par = z => { const t = cx(z); return /.[+-]/.test(t) || t[0] === '-' ? `(${t})` : t; };
 const ok = (...v) => v.every(x => Math.abs(x - MA.round(x, 2)) < 1e-9), eq = (...v) => ok(...v) ? '=' : '\\fallingdotseq ';
-const ang = d => num(d, 1) + DEG, pang = d => d < 0 ? `(${ang(d)})` : ang(d);
-const trig = th => { const a = pang(th); return `\\cos${a}+i\\sin${a}`; };
+const ang = d => num(d, 1) + DEG;
 const len = z => { const N = Math.round(4 * (z[0] ** 2 + z[1] ** 2)); return N % 4 ? `\\frac{${MA.sqrtTex(N)}}{2}` : MA.sqrtTex(N / 4); };
-const OUT = { mul: 'zw', div: 'z\\div w' };
-/** 点をまとめて打つ。同じ位置に重なった点は「z=1」のように1つの文字にする */
-const dots = (g, list) => { const gs = []; for (const q of list) { const h = gs.find(e => M.same(e.p, q.p)); if (h) { h.label += '=' + q.label; if ((q.r || 7) > h.r) { h.r = q.r; h.color = q.color; } } else gs.push({ r: 7, ...q }); } gs.forEach(q => q.below && !q.label.includes('=') ? (g.pt(q.p[0], q.p[1], { color: q.color, r: q.r }), g.text(q.p[0], q.p[1], q.label, { fixed: true, dy: q.below * g.fs * 1.15, color: q.color, bold: true })) : g.pt(q.p[0], q.p[1], { label: q.label, color: q.color, r: q.r, bold: true, dir: q.dir, size: q.size || 1.12 })); };
-const away = z => { const d = Math.atan2(z[1], z[0]) * 4 / Math.PI; return ['e', 'ne', 'n', 'nw', 'w', 'sw', 's', 'se'][(Math.round(d) + 8) % 8]; };
+/** 文字の置き場所を決める小さな道具（px）。線・点・ほかの文字を覚えておき、候補のうち費用が最小で空いている所に置く。空きがなければ書かない（must なら最初の候補に置く） */
+const wid = (t, f) => { let w = 0; for (const [, fr, a, b, c] of t.matchAll(/(\\frac)|[_^]\{([^}]*)\}|(arg)|(.)/g)) w += (a !== undefined ? .4 * a.length : b ? 1.5 : fr ? 0 : /[{}\\]/.test(c) ? 0 : /[=+-]/.test(c) ? .64 : /[ぁ-龥]/.test(c) ? 1 : /[()'I]/.test(c) ? .36 : c === ' ' ? .3 : .56); return w * f; };
+const placer = g => {
+  const pts = [], X = p => [g.X(p[0]), g.Y(p[1])], o = {
+    seg: (p, q, r = 2) => { const a = X(p), b = X(q), n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4) || 1; for (let i = 0; i <= n; i++) pts.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, r]); return o; },
+    arc: (c, R, d0, d1, r = 2) => { const q = X(c), n = Math.ceil(R * g.kx * Math.abs(rad(d1 - d0)) / 4) || 1; for (let i = 0; i <= n; i++) { const t = rad(d0 + (d1 - d0) * i / n); pts.push([q[0] + R * g.kx * Math.cos(t), q[1] - R * g.kx * Math.sin(t), r]); } return o; },
+    disc: (p, r) => { pts.push([...X(p), r]); return o; },
+    axes: () => o.seg([g.x0, 0], [g.x1, 0], 1).seg([0, g.y0], [0, g.y1], 1).seg([g.ux(g.w - g.fs * 1.4), g.uy(g.Y(0) + g.fs * 1.1)], [g.ux(g.w - 8), g.uy(g.Y(0) + g.fs * 1.1)], g.fs * .4).seg([g.ux(g.X(0) + g.fs * .8), g.y1], [g.ux(g.X(0) + g.fs * .8), g.uy(g.fs * 1.2)], g.fs * .4),
+    /** cands: [[x, y, 費用], ...] */
+    put: (t, cands, op = {}) => {
+      const f = g.fs * (op.size || 1), w = wid(t, f) * (op.bold ? 1.06 : 1), h = f * (t.includes('frac') ? 2.1 : .9), L = [...cands].sort((a, b) => a[2] - b[2]), m = op.m ?? 2, fit = c => c[0] - w / 2 > 3 && c[0] + w / 2 < g.w - 3 && c[1] - h / 2 > 2 && c[1] + h / 2 < g.h - 2;
+      const c = L.find(c => fit(c) && pts.every(q => Math.hypot(Math.max(0, Math.abs(q[0] - c[0]) - w / 2), Math.max(0, Math.abs(q[1] - c[1]) - h / 2)) >= q[2] + m)) || (op.must && (L.find(fit) || L[0])); if (!c) return false;
+      g.text(g.ux(c[0]), g.uy(c[1]), t, { ...op, fixed: true, anchor: 'm' }); for (let i = 0; i <= 8; i++) for (const j of [-.5, 0, .5]) pts.push([c[0] + (i / 8 - .5) * w, c[1] + j * h, 2]); return true; },
+    /** 点 p のまわり。向き dir（度）を中心に、gap(px) だけ離す。空いていなければ少しずつ横へ、外へ */
+    at: (t, p, dir, gap, op = {}) => { const f = g.fs * (op.size || 1), w = wid(t, f), h = f * (t.includes('frac') ? 2.1 : .9), q = X(p), A = op.span ?? 60, L = [];
+      for (let a = 0; a <= A; a += 5) for (const s of a ? [-1, 1] : [1]) for (let e = 0; e <= (op.out ?? 3); e++) { const d = rad(dir + s * a), c = Math.cos(d), n = Math.sin(d), k = gap + Math.min(w / 2 / Math.max(1e-6, Math.abs(c)), h / 2 / Math.max(1e-6, Math.abs(n))) + e * f * .3; L.push([q[0] + c * k, q[1] - n * k, a + e * 9 + (s > 0 ? .5 : 0)]); } return o.put(t, L, op); },
+    /** 頂点 c の角（from から turn 度）の文字。弧のすぐ外に置き、弧の半径を返す。細い角では、文字が2辺の間に入る所まで弧を大きくする */
+    ang: (t, c, r, from, turn, max, op = {}) => { const q = X(c), f = g.fs * (op.size || 1), w = wid(t, f), half = Math.abs(turn) / 2, need = half < 80 ? (w * .5 + 5 * g.u) / Math.sin(rad(half)) : 0, base = r * g.kx + f * .5 + w * .2 + 3, d = Math.max(base, need), L = [];
+      if (d < max * g.kx) for (let a = 0; a <= half * .85; a += 3) for (const s of a ? [1, -1] : [1]) for (let e = 0; e < 8; e++) { const z = rad(from + turn / 2 + s * a), k = d + e * 3; if (k < max * g.kx) L.push([q[0] + k * Math.cos(z), q[1] - k * Math.sin(z), a * .4 + e * 3]); }
+      return o.put(t, L, { m: 1, ...op }) ? (d - base) / g.kx + r : r; }
+  }; return o;
+};
+const RING = 21; // つまみの点線の輪（px）
+/** 点をまとめて打つ。同じ位置に重なった点は「z=1」のように1つの文字にする。文字は dir（度）の向きに置く */
+const dots = (g, L, list) => { const gs = []; for (const q of list) { const h = gs.find(e => M.same(e.p, q.p)); if (h) { h.label += '=' + q.label; h.ring ||= q.ring; h.open &&= q.open; if ((q.r || 7) > h.r) { h.r = q.r; h.color = q.color; } } else gs.push({ r: 7, ...q }); }
+  gs.forEach(q => { L.disc(q.p, q.ring ? RING : q.r * g.u + 2); g.pt(q.p[0], q.p[1], { color: q.color, r: q.r, open: q.open }); });
+  gs.forEach(q => L.at(q.label, q.p, q.dir, q.ring ? RING + 3 : q.r * g.u + 5, { color: q.color, bold: true, size: q.size || 1.12, span: 150, out: 5, must: true })); };
 /** 中心 c、半径 R の回転の弧。先に矢じり */
 const spin = (g, c, R, from, turn, o = {}) => { if (!turn || R < 1e-6) return; const a = rad(from), b = rad(from + turn), P = t => [c[0] + R * Math.cos(t), c[1] + R * Math.sin(t)], w = o.w || 2.6, px = Math.min(6 * w * g.u, Math.abs(b - a) * R * g.kx * .9), e = b - Math.sign(turn) * px / g.kx / R;
   g.arc(c, R, a, e, { color: C.accent, ...o, w }); g.arrow(P(e), P(b), { color: C.accent, w, head: 5.2 }); };
-const mark = (g, c, R, from, turn, label) => { if (!turn || R < 1e-6) return; const m = rad(from + turn / 2), d = [Math.cos(m), Math.sin(m)]; spin(g, c, R, from, turn); g.text(c[0] + R * d[0], c[1] + R * d[1], label, { color: C.accent, bold: true, dir: away(d) }); };
-const base = g => g.axes({ xticks: false, yticks: false });
+const base = (g, L) => { g.axes({ xticks: false, yticks: false, origin: false }); L.axes(); };
+/** 原点の名前。線に当たらない斜めの向きに置く */
+const zero = (g, L) => L.at('O', O, 225, 5, { span: 180, out: 1, color: C.ink });
 
 function drawMul(g, s) {
-  const o = S(s), { z, w, out } = o, dv = s.mode === 'div', a = dv ? w : ONE, b = dv ? ONE : w, az = M.arg(z), name = dv ? '\\frac{z}{w}' : 'zw', L = M.abs(z);
-  base(g); g.circle(O, 1, { color: C.gray, w: 1.4, dash: true });
-  if (!o.zero) g.circle(O, L, { color: C.gray, w: 1.4, dash: true });
-  const tri = (p, q, big) => { g.poly([O, p, q], { fill: C.sub, fop: big ? .16 : .3, color: 'none' }); g.seg(p, q, { color: C.sub, w: big ? 3.4 : 2.6, dash: true }); g.seg(O, q, { color: C.max, w: big ? 5.5 : 3.6 }); g.seg(O, p, { color: C.main, w: big ? 5.5 : 3.6 }); };
+  const o = S(s), { z, w, out } = o, dv = s.mode === 'div', a = dv ? w : ONE, b = dv ? ONE : w, az = M.arg(z), aw = s.th, name = dv ? '\\frac{z}{w}' : 'zw', R = M.abs(z), L = placer(g), sg = o.turn < 0 ? -1 : 1;
+  base(g, L); g.circle(O, 1, { color: '#94a3b8', w: 1.3, dash: true });
+  const tri = (p, q, big) => { g.poly([O, p, q], { fill: C.sub, fop: big ? .16 : .3, color: 'none' }); g.seg(p, q, { color: C.sub, w: big ? 3.4 : 2.6, dash: true }); g.seg(O, q, { color: C.max, w: big ? 5.5 : 3.6 }); g.seg(O, p, { color: C.main, w: big ? 5.5 : 3.6 }); L.seg(O, p, 3).seg(O, q, 3).seg(p, q, 2); };
   if (!o.zero) tri(z, out, true); tri(a, b, false);
-  const t = dv ? '-θ' : 'θ'; mark(g, O, .42 * M.abs(a), M.arg(a), o.turn, t);
-  if (!o.zero) { if (L > 1.05 || L < .95) mark(g, O, .42 * L, az, o.turn, t); if (Math.abs(o.k - 1) > 1e-9 && o.turn) { spin(g, O, L, az, o.turn, { w: 2 }); g.pt(o.rot[0], o.rot[1], { open: true, color: C.accent, r: 6 }); } }
-  if (o.zero) { g.pt(0, 0, { color: C.main, r: 10 }); g.text(0, 0, dv ? 'z÷w=z=0' : 'zw=z=0', { fixed: true, anchor: 'r', dx: -g.fs * .8, dy: -g.fs * 1.1, color: C.main, bold: true, size: 1.12 }); }
-  dots(g, [...(o.zero ? [] : [{ p: z, label: 'z', color: C.main, r: 10, dir: away(z) }, { p: out, label: name, color: C.max, r: 10, dir: away(out) }]), { p: ONE, label: '1', color: dv ? C.max : C.main, r: 6.5, below: w[1] < 0 ? -1 : 1 }, { p: w, label: 'w', color: dv ? C.main : C.max, r: 6.5, dir: away(w) }]);
+  // z の動き：円にそって回り、原点からの距離が変わる
+  if (!o.zero) { spin(g, O, R, az, o.turn, { w: 2.8 }); if (o.turn) L.arc(O, R, az, az + o.turn); if (Math.abs(o.k - 1) > 1e-9) { const v = M.sub(out, o.rot), k = Math.max(0, 1 - 9 * g.u / g.kx / M.abs(v)); if (k > .15) g.arrow(o.rot, [o.rot[0] + v[0] * k, o.rot[1] + v[1] * k], { color: C.accent, w: 3.6, head: 4.6 }); if (o.turn) { g.pt(o.rot[0], o.rot[1], { open: true, color: C.accent, r: 6 }); L.disc(o.rot, 9 * g.u); } } }
+  const A = M.abs(a), one = { p: ONE, label: '1', color: dv ? C.max : C.main, r: 6.5, dir: s.th < 0 ? 60 : -60 }, ww = { p: w, label: 'w', color: dv ? C.main : C.max, r: 6.5, dir: aw };
+  if (o.zero) dots(g, L, [{ p: z, label: 'z', color: C.main, r: 10, ring: true, dir: sg * 200 }, { p: out, label: name, color: C.max, r: 9, dir: 0 }, one, ww]);
+  else { dots(g, L, [{ p: z, label: 'z', color: C.main, r: 10, ring: true, dir: az }, { p: out, label: name, color: C.max, r: 10, dir: az + o.turn }, one, ww]); }
+  if (o.turn) { const T = dv ? '-θ' : 'θ', q = { color: C.accent, bold: true };
+    const arc = (r, from) => { spin(g, O, r, from, o.turn); L.arc(O, r, from, from + o.turn); };
+    if (!o.zero && Math.abs(R - A) > .12) arc(L.ang(T, O, .42 * R, az, o.turn, R - .25, q), az); arc(L.ang(T, O, .42 * A, M.arg(a), o.turn, Math.min(A, M.abs(b)) * .98, q), M.arg(a)); }
+  if (!o.zero) zero(g, L);
 }
 function drawAbout(g, s) {
-  const o = T(s), { a, b, d, e, out } = o, k = +s.st, A = v => M.arg(v), L = M.abs(d);
-  base(g); const li = [];
-  const move = (p, q) => g.arrow(p, q, { color: C.gold, w: 2.4, head: 5.5 }), bar = (p, q, c, on) => g.seg(p, q, { color: c, w: on ? 6 : 3.4, op: on ? 1 : .4 });
-  bar(a, b, C.main, k === 0 || k === 3); li.push({ p: a, label: 'α', color: C.gold, r: 9, dir: 'sw' }, { p: b, label: 'z', color: C.main, r: 10, dir: away(M.sub(b, a)) });
-  if (o.fixed) { dots(g, k === 3 ? [...li, { p: out, label: "z'", color: C.max, r: 10 }] : li); return; }
-  if (k === 1 || k === 2) { bar(O, d, C.main, k === 1 || k === 2); if (!M.zero(a)) { li.push({ p: d, label: 'z-α', color: C.main, r: 7, size: k === 3 ? .85 : 1, dir: away(d) }); if (k === 1) { move(a, O); move(b, d); } } }
-  if (k >= 2) { bar(O, e, C.max, k === 2); if (k === 2 || !M.zero(a)) li.push({ p: e, label: '(z-α)w', color: C.max, r: 7, size: k === 3 ? .85 : 1, dir: away(e) }); if (k === 2) { spin(g, O, L, A(d), s.th, { w: 2, op: .6 }); mark(g, O, .42 * L, A(d), s.th, 'θ'); } }
-  if (k === 3) { bar(a, out, C.max, true); if (!M.zero(a)) { move(O, a); move(e, out); } spin(g, a, L, A(d), s.th, { w: 2 }); mark(g, a, .42 * L, A(d), s.th, 'θ'); li.push({ p: out, label: "z'", color: C.max, r: 10, dir: away(M.sub(out, a)) }); }
-  if (k === 0) g.circle(a, L, { color: C.gray, w: 1.6, dash: true });
-  dots(g, li);
+  const o = T(s), { a, b, d, e, out } = o, k = +s.st, A = M.arg(d), R = M.abs(d), L = placer(g), at0 = M.zero(a), q = { color: C.accent, bold: true };
+  base(g, L); const li = [], move = (p, q) => { g.arrow(p, q, { color: C.gold, w: 2.4, head: 5.5 }); L.seg(p, q); }, bar = (p, q, c, on = true) => { g.seg(p, q, { color: c, w: on ? 6 : 3.4, op: on ? 1 : .35 }); L.seg(p, q, 3); };
+  const turn = c => { if (!s.th) return; spin(g, c, R, A, s.th, { w: 2.2 }); L.arc(c, R, A, A + s.th); }, mark = c => { if (s.th) spin(g, c, L.ang('θ', c, Math.min(.42 * R, 1.1), A, s.th, R - .3, q), A, s.th); };
+  li.push({ p: b, label: 'z', color: C.main, r: 10, ring: true, dir: A ?? 45 }, ...(k === 0 || k === 3 || o.fixed ? [{ p: out, label: "z'", color: C.max, r: 9, dir: (A ?? 45) + (o.fixed ? 0 : s.th) }] : []), { p: a, label: 'α', color: C.gold, r: 9, ring: true, dir: 225 });
+  if (o.fixed) { dots(g, L, li); if (!at0) zero(g, L); return; }
+  const own = k === 0 || k === 3; if (k !== 2) bar(a, b, C.main, own); if (own) { bar(a, out, C.max); turn(a); }
+  if (k === 1 || k === 2) { bar(O, d, C.main); if (!at0) li.push({ p: d, label: 'z-α', color: C.main, r: 7, size: 1, dir: A }); }
+  if (k === 1 && !at0) { move(a, O); move(b, d); }
+  if (k === 2) { bar(O, e, C.max); turn(O); li.push({ p: e, label: at0 ? "z'" : '(z-α)w', color: C.max, r: 7, size: 1, dir: A + s.th }); }
+  if (k === 3 && !at0) { bar(O, e, C.max, false); move(O, a); move(e, out); li.push({ p: e, label: '(z-α)w', color: C.max, r: 7, size: 1, dir: A + s.th }); }
+  dots(g, L, li); if (k !== 1) mark(k === 2 ? O : a); if (!at0) zero(g, L);
 }
 const isA = s => s.mode === 'ctr', tab = s => isA(s) ? s.tb : s.tab, half = v => MA.clamp(MA.round(v * 2, 0) / 2, -2, 2);
 MA.define({
@@ -49,36 +76,37 @@ MA.define({
     : `$r>0$、$w=r(\\cos\\theta+i\\sin\\theta)$ とする。複素数平面で、点 $${s.mode === 'div' ? '\\dfrac{z}{w}' : 'zw'}$ は、点 $z$ をどのように移動した点か。`,
   vary: s => ({ w: `$\\theta$（$w$ の偏角）を $-180^\\circ$ から $180^\\circ$ まで${isA(s) ? '' : '、$r$'}`, z: '点 $z$（実部と虚部を $-2$ から $2$ まで）', a: '中心 $\\alpha$（実部と虚部を $-1$ から $1$ まで）' })[tab(s)],
   params: [
-    { key: 'mode', type: 'choice', pick: true, label: '計算', init: 'mul', options: [['mul', '$w$ をかける'], ['div', '$w$ でわる'], ['ctr', '点 $\\alpha$ 中心']], onset: (v, s) => v === 'div' ? { q: MA.clamp(s.r, .75, 2) } : v === 'mul' && s.mode === 'div' ? { r: MA.clamp(s.q, .5, 1.5) } : {} },
-    { key: 'st', type: 'choice', label: '手順', init: 3, options: [[0, 'はじめ'], [1, '①'], [2, '②'], [3, '③']], when: isA },
+    { key: 'mode', type: 'choice', pick: true, label: '計算', init: 'mul', options: [['mul', '$w$ をかける'], ['div', '$w$ でわる'], ['ctr', '点 $\\alpha$ 中心']], onset: (v, s) => ({ ...(s.mode === 'ctr' && v !== 'ctr' ? { x: -2, y: 1.5 } : {}), ...(v === 'div' ? { q: MA.clamp(s.r, .75, 2) } : v === 'mul' && s.mode === 'div' ? { r: MA.clamp(s.q, .5, 1.5) } : v === 'ctr' ? { st: 0, x: 2, y: -.5, p: -1, v: -1 } : {}) }) },
+    { key: 'st', type: 'choice', label: '手順', init: 0, options: [[0, 'はじめ'], [1, '①'], [2, '②'], [3, '③']], when: isA },
     { key: 'tab', type: 'choice', label: '動かすもの', init: 'w', options: [['w', '$w$'], ['z', '点 $z$']], when: s => !isA(s) },
     { key: 'tb', type: 'choice', label: '動かすもの', init: 'w', options: [['w', '$\\theta$'], ['z', '点 $z$'], ['a', '中心 $\\alpha$']], when: isA },
     { key: 'th', label: '$\\theta$', name: 'θ', min: -180, max: 180, step: 15, init: 45, marks: [-90, 0, 90, 180], show: v => v + DEG, when: s => tab(s) === 'w' },
     { key: 'r', label: '$r$', name: 'r', min: .5, max: 1.5, step: .05, init: 1.5, marks: [1], when: s => tab(s) === 'w' && s.mode === 'mul' },
     { key: 'q', label: '$r$', name: 'r', min: .75, max: 2, step: .05, init: 1.5, marks: [1], when: s => tab(s) === 'w' && s.mode === 'div' },
-    { key: 'x', label: '$z$ の実部', name: '実部', min: -2, max: 2, step: .5, init: 1, marks: [0], when: s => tab(s) === 'z' },
-    { key: 'y', label: '$z$ の虚部', name: '虚部', min: -2, max: 2, step: .5, init: 2, marks: [0], when: s => tab(s) === 'z' },
+    { key: 'x', label: '$z$ の実部', name: '実部', min: -2, max: 2, step: .5, init: -2, marks: [0], when: s => tab(s) === 'z' },
+    { key: 'y', label: '$z$ の虚部', name: '虚部', min: -2, max: 2, step: .5, init: 1.5, marks: [0], when: s => tab(s) === 'z' },
     { key: 'p', label: '中心 $\\alpha$ の実部', name: 'αの実部', min: -1, max: 1, step: .5, init: -1, marks: [0], when: s => tab(s) === 'a' },
-    { key: 'v', label: '中心 $\\alpha$ の虚部', name: 'αの虚部', min: -1, max: 1, step: .5, init: .5, marks: [0], when: s => tab(s) === 'a' }
+    { key: 'v', label: '中心 $\\alpha$ の虚部', name: 'αの虚部', min: -1, max: 1, step: .5, init: -1, marks: [0], when: s => tab(s) === 'a' }
   ],
   plots: [{ ratio: .98, view: s => { const R = isA(s) ? 5.95 : 4.45; return { x: [-R, R], y: [-R, R], equal: true, pad: [8, 8, 8, 8] }; },
     draw: (g, s) => isA(s) ? drawAbout(g, s) : drawMul(g, s),
     handles: s => [...(isA(s) ? [{ x: s.p, y: s.v, name: '中心α', move: (x, y) => ({ p: MA.clamp(half(x), -1, 1), v: MA.clamp(half(y), -1, 1) }) }] : []), { x: s.x, y: s.y, name: '点z', move: (x, y) => ({ x: half(x), y: half(y) }) }] }],
+  table: (s, on) => {
+    if (isA(s)) return null; const o = S(s), dv = s.mode === 'div', r = dv ? s.q : s.r, A = M.arg(o.z), sum = (A ?? 0) + o.turn, f = v => num(v, 3), k = M.kind(o.w);
+    const deg = o.zero ? 0 : M.arg(o.out) + 360 * Math.round((sum - M.arg(o.out)) / 360), nm = dv ? '\\dfrac{z}{w}' : 'zw', no = '決まらない', R0 = len(o.z);
+    return { head: ['', '絶対値', '偏角'], rows: [
+      ['$z$', `$${R0}${/sqrt|frac/.test(R0) ? `${eq(M.abs(o.z))}${f(M.abs(o.z))}` : ''}$`, o.zero ? no : `$${ang(A)}$`], ['$w$', `$${num(r)}$`, `$${ang(s.th)}$`],
+      [`$${nm}$`, { calc: 'R', label: dv ? '$\\left|\\dfrac{z}{w}\\right|$' : '$|zw|$', value: `$${f(M.abs(o.out))}$` }, { calc: 'A', label: `$\\arg ${nm}$`, value: o.zero ? no : `$${ang(deg)}$` }]],
+      note: !(on('R') && on('A')) ? '' : o.zero ? '原点は動かない。' : k === 4 ? `点 $z$ を原点を中心に $${dv ? '-' : ''}\\theta$ 回転し、$${dv ? '\\dfrac1r' : 'r'}$ 倍した点。` : `$w=${['1', 'i', '-1', '-i'][k]}$ ${dv ? 'でわる' : 'をかける'}と、${dv ? ['動かない', '$-90^\\circ$ 回転する', '$180^\\circ$ 回転する', '$90^\\circ$ 回転する'][k] : ['動かない', '$90^\\circ$ 回転する', '$180^\\circ$ 回転する', '$-90^\\circ$ 回転する'][k]}。` };
+  },
   readout: s => {
-    if (isA(s)) { const o = T(s); return [["$z'$ の式", "$z'=(z-\\alpha)w+\\alpha$", C.max], [`$\\alpha=${cx(o.a)},\\ z=${cx(o.b)}$ のとき`, o.fixed ? '中心は動かない' : `$z'${eq(...o.out)}${cx(o.out)}$`]]; }
-    const o = S(s), dv = s.mode === 'div', r = dv ? s.q : s.r, n = OUT[s.mode], A = M.arg(o.z), R = M.abs(o.out), sum = (A ?? 0) + o.turn, nm = M.norm(sum), N = dv ? '\\left|\\dfrac{z}{w}\\right|' : '|zw|';
-    return [[`$z=${cx(o.z)}$ のとき`, `$${n}${eq(...o.out)}${cx(o.out)}$`, C.max],
-      [`$${N}$`, o.zero ? `$0$` : `$${len(o.z)}${dv ? '\\div' : '\\times'}${num(r)}${eq(R)}${num(R)}$`, C.main],
-      ['偏角', o.zero ? '決まらない' : `$${ang(A)}${dv ? '-' : '+'}${pang(s.th)}=${ang(sum)}$${Math.abs(nm - sum) > .01 ? `（$${ang(nm)}$）` : ''}`, C.accent]];
+    if (isA(s)) return T(s).fixed ? [['$z=\\alpha$ のとき', '中心は動かない', C.gold]] : [];
+    const o = S(s); return [[`$z=${cx(o.z)}$ のとき`, `$${s.mode === 'div' ? '\\dfrac{z}{w}' : 'zw'}${eq(...o.out)}${cx(o.out)}$`, C.max]];
   },
-  cases: s => {
-    if (isA(s)) return { groups: [{ title: '手順（いま見ている段階）', items: [['はじめ', '$z$'], ['① $\\alpha$ を原点へ', '$z-\\alpha$'], ['② 原点で回す', '$(z-\\alpha)w$'], ['③ もどす', '$(z-\\alpha)w+\\alpha$']].map(([when, then], i) => ({ when, then, on: s.st === i })) }] };
-    const dv = s.mode === 'div', k = M.kind(S(s).w), T4 = dv ? ['動かない', '$-90^\\circ$ 回転', '$180^\\circ$ 回転', '$90^\\circ$ 回転', '$-\\theta$ 回転して $\\frac1r$ 倍'] : ['動かない', '$90^\\circ$ 回転', '$180^\\circ$ 回転', '$-90^\\circ$ 回転', '$\\theta$ 回転して $r$ 倍'];
-    return { groups: [{ title: `$w$ ${dv ? 'でわる' : 'をかける'}と`, items: ['$w=1$', '$w=i$', '$w=-1$', '$w=-i$', 'そのほか'].map((when, i) => ({ when, then: T4[i], on: i === k })) }] };
-  },
+  cases: s => !isA(s) ? { groups: [] } : { groups: [{ title: '手順', items: [['はじめ', '点 $z$'], ['① $\\alpha$ を原点へ', '$z-\\alpha$'], ['② 原点で回す', '$(z-\\alpha)w$'], ['③ もどす', "$z'=(z-\\alpha)w+\\alpha$"]].map(([when, then], i) => ({ when, then: i <= s.st ? then : '', on: s.st === i })) }] },
   points: [
-    `$zw$：点 $z$ を原点を中心に $\\theta$ 回転し、$r$ 倍する（大きさは<b>積</b>、偏角は<b>和</b>）`,
-    `$\\dfrac{z}{w}$：$-\\theta$ 回転し、$\\dfrac1r$ 倍する（大きさは商、偏角は差）`,
+    `$zw$：点 $z$ を原点を中心に $\\theta$ 回転し、$r$ 倍する（絶対値は<b>積</b>、偏角は<b>和</b>）`,
+    `$\\dfrac{z}{w}$：$-\\theta$ 回転し、$\\dfrac1r$ 倍する（絶対値は商、偏角は差）`,
     `$iz$ は $90^\\circ$ 回転、$-z$ は $180^\\circ$ 回転。`,
     `点 $\\alpha$ を中心とする回転：$z'=(z-\\alpha)w+\\alpha$`
   ],
@@ -87,8 +115,8 @@ MA.define({
       a: '$90^\\circ$ 回転は $i$ をかけて $i(3+i)=3i+i^2=-1+3i$。<br>$-90^\\circ$ 回転は $-i$ をかけて $-i(3+i)=1-3i$。' },
     { level: '基本', q: '点 $2+6i$ を、原点を中心に $60^\\circ$ 回転し、原点からの距離を $\\dfrac12$ 倍した点を表す複素数を求めよ。', hint: '$w=\\dfrac12(\\cos60^\\circ+i\\sin60^\\circ)$ を $a+bi$ の形にしてかける。',
       a: '$w=\\dfrac{1+\\sqrt3\\,i}{4}$。<br>$(2+6i)\\cdot\\dfrac{1+\\sqrt3\\,i}{4}=\\dfrac{(2-6\\sqrt3)+(6+2\\sqrt3)i}{4}=\\dfrac{1-3\\sqrt3}{2}+\\dfrac{3+\\sqrt3}{2}i$' },
-    { level: '標準', q: '$z=\\sqrt3+i$ に複素数 $w$ をかけると $-2+2\\sqrt3\\,i$ になった。$w$ を求め、点 $z$ がどのように移ったかを説明せよ。', hint: '2つの点の大きさと偏角をくらべる。',
-      a: '$z$ は大きさ $2$、偏角 $30^\\circ$。$-2+2\\sqrt3\\,i$ は大きさ $4$、偏角 $120^\\circ$。<br>$w$ の大きさは $4\\div2=2$、偏角は $120^\\circ-30^\\circ=90^\\circ$ なので $w=2i$。<br>原点のまわりに $90^\\circ$ 回転し、原点からの距離を $2$ 倍した。' },
+    { level: '標準', q: '$z=\\sqrt3+i$ に複素数 $w$ をかけると $-2+2\\sqrt3\\,i$ になった。$w$ を求め、点 $z$ がどのように移ったかを説明せよ。', hint: '2つの点の絶対値と偏角をくらべる。',
+      a: '$z$ は絶対値 $2$、偏角 $30^\\circ$。$-2+2\\sqrt3\\,i$ は絶対値 $4$、偏角 $120^\\circ$。<br>$w$ の絶対値は $\\dfrac{4}{2}=2$、偏角は $120^\\circ-30^\\circ=90^\\circ$ なので $w=2i$。<br>原点のまわりに $90^\\circ$ 回転し、原点からの距離を $2$ 倍した。' },
     { level: '標準', q: '点 $4+4i$ を、点 $1+2i$ を中心に $90^\\circ$ 回転した点を表す複素数を求めよ。', hint: '中心をひいてから $i$ をかけ、中心をたす。',
       a: '① $(4+4i)-(1+2i)=3+2i$<br>② $i(3+2i)=-2+3i$<br>③ $(-2+3i)+(1+2i)=-1+5i$' },
     { level: '発展', q: '3点 $\\mathrm{A}(1+i)$、$\\mathrm{B}(5+3i)$、$\\mathrm{C}(\\gamma)$ を頂点とする三角形が正三角形になるとき、$\\gamma$ をすべて求めよ。', hint: '$\\mathrm{B}$ を $\\mathrm{A}$ のまわりに何度回転すると $\\mathrm{C}$ に重なるか。向きは2通りある。',

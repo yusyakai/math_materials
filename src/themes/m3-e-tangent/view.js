@@ -7,6 +7,9 @@ const lin = s => s.mode === 'line' || s.mode === 'seq', isBase = s => s.mode ===
 const V = { line: { x: [-2.3, 3.2], y: [-1.05, 4.5] }, rate: { x: [-2.1, 2.1], y: [-1.1, 4.9] }, touch: { x: [-3.4, 2.4], y: [-.75, 4.85], equal: true }, seq: { x: [-.9, 1.35], y: [-.18, 2.4] } };
 /** 点(px,py)を通る傾き k の直線の、枠の上端か右端に近い点（名前を置く所） */
 const end = (v, px, py, k, r = .1) => { const Y = v.y[1] - (v.y[1] - v.y[0]) * r, X = v.x[1] - (v.x[1] - v.x[0]) * r, x = Math.min(X, px + (Y - py) / k); return [x, py + k * (x - px)]; };
+/** 点の文字を、点から決まった向き（文字の大きさの何倍か）へ置く。clear なら y 軸に重なるとき右へよける */
+const lab = (g, x, y, t, dx, dy, color, clear) => { let X = g.X(x) + dx * (g.fs + 4 * g.u); const h = g.fs * .38 + 4 * g.u, ax = g.X(0); if (clear && Math.abs(X - ax) < h) X = ax + h; g.text(g.ux(X), g.uy(g.Y(y) + dy * (g.fs + 4 * g.u)), t, { fixed: true, anchor: 'm', color, bold: true }); };
+const HS = [.1, .01, .001], NS = [10, 100, 1000, 10000];
 MA.define({
   id: 'm3-e-tangent', subject: '3', unit: '微分法',
   title: '指数関数の接線と e',
@@ -33,13 +36,14 @@ MA.define({
       const v = V[s.mode];
       if (s.mode === 'touch') {
         const r = M.touch(s.t), k = s.t, P = [k, r.y], T = [r.foot, 0], F = [k, 0];
-        g.axes({ xticks: false, yticks: false });
+        g.axes({ xticks: false, yticks: false, origin: false });
         if (s.tri) g.poly([T, F, P], { fill: C.gold, fop: .22, close: true, color: C.gold, w: 2 }).angle(F, T, P, { right: true, color: C.gold });
         g.fn(x => Math.exp(x), { w: 5 }).fn(x => r.m * x + r.b, { color: C.max, w: 3.5 });
         g.seg(F, P, { color: s.tri ? C.gold : C.gray, w: s.tri ? 5 : 2, dash: !s.tri });
-        if (s.tri) { g.seg(T, F, { color: C.gold, w: 5 }); g.text(k, r.y / 2, 'e^{t}', { color: C.gold, bold: true, dir: 'e', gap: 8 }); g.text(k - .5, 0, '1', { secret: true, color: C.gold, bold: true, dir: 's', gap: 6 }); }
+        if (s.tri) { g.seg(T, F, { color: C.gold, w: 5 }); if (r.y * g.ky > 1.6 * g.fs) g.side(F, P, 'e^{t}', { from: T, color: C.gold, bold: true }); }
         g.text(-2.75, Math.exp(-2.75), 'y=e^{x}', { color: C.main, bold: true, dir: 'n', gap: 8 });
-        g.pt(...F, { color: C.gray, r: 5, label: 'H', dir: 'se' }).pt(...T, { color: C.max, r: 7, label: 'T', bold: true, dir: 'nw' }).pt(...P, { color: C.accent, r: 9, label: 'P', bold: true, dir: 'nw' });
+        g.pt(...F, { color: C.gray, r: 5 }).pt(...T, { color: C.max, r: 7 }).pt(...P, { color: C.accent, r: 9 });
+        lab(g, ...T, 'T', .6, .7, C.max, true); lab(g, ...F, 'H', .6, .7, C.ink, true); lab(g, ...P, 'P', -1.1, -1.05, C.accent);
         return;
       }
       const a = base(s), k = M.slope(a), f = x => M.f(a, x), name = s.pick === 'e' && s.mode !== 'seq' ? 'y=e^{x}' : 'y=a^{x}';
@@ -50,48 +54,58 @@ MA.define({
         g.fn(f, { w: 5, n: 400 }).fn(x => x + 1, { color: C.sub, w: 3, dash: true });
         s.mode === 'line' ? g.text(-1.55, -.55, 'y=x+1', { color: C.sub, bold: true, dir: 'se', gap: 6 }) : g.text(-.6, .4, 'y=x+1', { color: C.sub, bold: true, dir: 'se', gap: 6 });
         if (s.mode === 'line') { const p = end(v, 0, 1, k); g.text(...p, '接線', { color: C.max, bold: true, dir: k < 1 ? 'se' : 'nw', gap: 8 }); }
-        if (q !== null) g.pt(q, q + 1, { color: C.min, r: 8, label: Math.abs(q) > (s.mode === 'seq' ? .04 : .12) ? 'Q' : undefined, bold: true, dir: q > 0 ? 'se' : 'nw' });
+        if (q !== null) g.pt(q, q + 1, { color: C.min, r: 8, }); if (q !== null && (s.mode === 'seq' || Math.abs(q) > .05)) lab(g, q, q + 1, 'Q', -.65, -.75, C.min, q > 0);
       } else {
         const r = M.rate(a, s.h), p = end(v, 0, 1, k);
         g.fn(f, { w: 5, n: 400 }).fn(x => k * x + 1, { color: C.max, w: 3 }); s.h >= 0 ? g.text(...p, '接線', { color: C.max, bold: true, dir: 'se', gap: 8 }) : g.text(Math.max(-1.55, -1.55 / k), 1 + k * Math.max(-1.55, -1.55 / k), '接線', { color: C.max, bold: true, dir: 'se', gap: 8 });
-        if (r !== null) { const B = [s.h, f(s.h)]; g.fn(x => r * x + 1, { color: C.gold, w: 3, dash: true }); if (Math.abs(s.h) > .3) g.seg([0, 1], [s.h, 1], { color: C.gold, w: 3 }).seg([s.h, 1], B, { color: C.gold, w: 3 }).text(s.h / 2, 1, 'h', { color: C.gold, bold: true, dir: s.h > 0 ? 's' : 'n', gap: 6 }); g.pt(...B, { color: C.gold, r: 8, label: Math.abs(s.h) > .12 ? 'B' : undefined, bold: true, dir: s.h > 0 ? 'se' : 'nw' }); }
+        if (r !== null) { const B = [s.h, f(s.h)]; g.fn(x => r * x + 1, { color: C.gold, w: 3, dash: true }); if (Math.abs(s.h) > .3) g.seg([0, 1], [s.h, 1], { color: C.gold, w: 3 }).seg([s.h, 1], B, { color: C.gold, w: 3 }); if (Math.abs(s.h) > .49) g.side([0, 1], [s.h, 1], 'h', { from: B, at: .62, color: C.gold, bold: true }); g.pt(...B, { color: C.gold, r: 8, }); if (Math.abs(s.h) > .12) lab(g, ...B, 'B', -.6, -.75, C.gold, s.h > 0); }
       }
       const x = v.x[0] + (s.mode === 'seq' ? .17 : .14) * (v.x[1] - v.x[0]); g.text(x, f(x), name, { color: C.main, bold: true, dir: 'n', gap: 8 });
-      g.pt(0, 1, { color: C.accent, r: 9, label: 'A', bold: true, dir: 'nw' });
+      g.pt(0, 1, { color: C.accent, r: 9 }); lab(g, 0, 1, 'A', .75, .7, C.accent);
     }, handles: s => s.mode === 'touch' ? [{ x: s.t, y: Math.exp(s.t), name: '接点P', move: x => ({ t: MA.clamp(MA.round(Math.round(x * 20) / 20, 2), -2, 1.5) }) }] : [] },
-    { ratio: .46, when: s => s.mode === 'line', title: '2つの式の差 $a^x-(x+1)$（拡大）', view: { x: [-1.6, 2.6], y: [-.36, .66] }, draw(g, s) {
+    { ratio: .46, when: s => s.mode === 'line', title: '差 $a^x-(x+1)$（拡大）。<b style="color:#0b7a75">緑</b>は曲線が直線の下', view: { x: [-1.6, 2.6], y: [-.36, .66] }, draw(g, s) {
       const a = base(s), q = M.other(a), d = x => M.f(a, x) - x - 1;
-      g.axes({ x: 'x', y: '差', xticks: false, yticks: false });
+      g.axes({ x: 'x', y: '差', xticks: false, yticks: false, origin: false });
       if (q !== null) g.area(d, () => 0, Math.min(0, q), Math.max(0, q), { fill: C.min, fop: .35 });
       g.fn(d, { w: 5, n: 400 });
-      if (q !== null) { g.secret(() => g.text(q / 2, d(q / 2), '曲線が下', { color: C.min, bold: true, dir: 's', gap: 10 })); g.pt(q, 0, { color: C.min, r: 8, label: Math.abs(q) > .1 ? 'Q' : undefined, bold: true, dir: q > 0 ? 'ne' : 'nw' }); }
-      g.pt(0, 0, { color: C.accent, r: 9, label: 'A', bold: true, dir: 'ne' });
+      if (q !== null) { g.pt(q, 0, { color: C.min, r: 8 }); if (Math.abs(q) * g.kx > 1.7 * g.fs) lab(g, q, 0, 'Q', q > 0 ? .7 : -.7, .7, C.min); }
+      g.pt(0, 0, { color: C.accent, r: 9 }); lab(g, 0, 0, 'A', .7, q !== null && q < 0 ? .75 : -.75, C.accent); // 差が負になる側をよける
     } },
     { ratio: .6, when: s => s.mode === 'rate', title: '横軸 $h$：<b style="color:#8a6100">直線ABの傾き</b>', view: { x: [-1.2, 1.2], y: [-.4, 3.9] }, draw(g, s) {
       const a = base(s), k = M.slope(a), r = M.rate(a, s.h);
       g.axes({ x: 'h', y: '', xticks: false, yticks: false }).hline(1, { color: C.sub, dash: true, w: 2.5 }).fn(h => M.rate(a, h) ?? k, { from: -1, to: 1, w: 4 });
-      g.text(-1, 1, '傾き 1', { color: C.sub, bold: true, dir: k > 1.35 ? 's' : 'n', gap: 6 });
-      g.pt(0, k, { color: C.max, r: 8, open: true }).text(0, k, s.pick === 'e' ? '1' : 'log a', { secret: true, color: C.max, bold: true, dir: 'nw', gap: 12 });
+      g.text(-1, 1, '傾き 1', { color: C.sub, bold: true, dir: 'n', keep: true, gap: 6 });
+      g.pt(0, k, { color: C.max, r: 8, open: true }).text(0, k, s.pick === 'e' ? '1' : 'log a', { secret: true, color: C.max, bold: true, dir: 'nw', keep: true, gap: 12 });
       if (r !== null) g.drop(s.h, r, { color: C.gold, y: false }).pt(s.h, r, { color: C.gold, r: 8 });
     } },
     { ratio: .6, when: s => s.mode === 'seq', title: '横軸 $n$：底 $\\left(1+\\frac1n\\right)^n$', view: { x: [-1.6, 21.5], y: [1.82, 2.88] }, draw(g, s) {
       g.axes({ x: 'n', y: '', origin: [0, 1.9], xticks: [[1, '1'], [10, '10'], [20, '20']], yticks: [[2, '2']] });
       g.secret(() => g.hline(M.E, { color: C.max, dash: true, w: 3 }).text(3, M.E, 'e', { color: C.max, bold: true, dir: 'n', gap: 6, size: 1.2 }));
       for (let n = 1; n <= 20; n++) g.pt(n, M.base(n), { color: n <= s.n ? C.main : '#a9b4c9', r: 4.5 });
-      g.seg([s.n, g.y0], [s.n, M.base(s.n)], { color: C.gray, dash: true, w: 2 }).pt(s.n, M.base(s.n), { color: C.accent, r: 9, label: 'a', bold: true, dir: 'se' });
+      g.seg([s.n, g.y0], [s.n, M.base(s.n)], { color: C.gray, dash: true, w: 2 }).pt(s.n, M.base(s.n), { color: C.accent, r: 9, }); lab(g, s.n, M.base(s.n), 'a', .6, .7, C.accent);
     } }
   ],
+  table: (s, on) => {
+    if (s.mode === 'touch') { const r = M.touch(s.t); return { rows: [['$\\mathrm{T}$ の $x$ 座標', `$${num(r.foot)}$`], ['$\\mathrm{H}$ の $x$ 座標', `$${num(s.t)}$`], ['線分 $\\mathrm{TH}$', { calc: 'TH', label: '$\\mathrm{TH}$', value: `$${num(s.t - r.foot)}$` }]], note: on('TH') ? '$t$ を動かしても、$\\mathrm{TH}$ は変わらない。' : '' }; }
+    if (s.mode === 'rate') {
+      const a = base(s), hs = [...(M.rate(a, s.h) === null || HS.includes(s.h) ? [] : [s.h]), ...HS], L = h => `\\dfrac{${s.pick === 'e' ? 'e' : 'a'}^{${num(h, 3)}}-1}{${num(h, 3)}}`;
+      return { title: '直線 $\\mathrm{AB}$ の傾き', rows: hs.map((h, i) => { const now = hs.length > HS.length && !i; return [`$h=${num(h, 3)}$${h === s.h ? '（図）' : ''}`, { calc: now ? 'h' : 'h' + h, label: `$${L(h)}$`, value: `約 $${M.rate(a, h).toFixed(4)}$` }]; }),
+        note: HS.every(h => on('h' + h)) ? (s.pick === 'e' ? '$h\\to0$ のとき $1$ に近づく。' : `$h\\to0$ のとき $\\log a${eq(M.slope(a), 4)}$ に近づく。`) : '' };
+    }
+    if (s.mode === 'seq') return { title: '$n$ をもっと大きくする', rows: NS.map(n => [`$n=${n}$`, { calc: 'n' + n, label: `$\\left(1+\\frac{1}{${n}}\\right)^{${n}}$`, value: `約 $${M.base(n).toFixed(4)}$` }]), note: NS.every(n => on('n' + n)) ? `$n\\to\\infty$ のとき $${ET}$ に近づく。` : '' };
+    return null;
+  },
   readout: s => {
-    if (s.mode === 'touch') { const r = M.touch(s.t); return [['接線の傾き（$=\\mathrm{PH}$）', `$e^t${eq(r.m)}$`, C.accent], ['交点 $\\mathrm{T}$', `$x=t-1=${num(r.foot)}$`, C.max], ['線分 $\\mathrm{TH}$', '$1$（$t$ によらない）', C.gold]]; }
+    if (s.mode === 'touch') return [['接線の傾き（$=\\mathrm{PH}$）', `$e^t${eq(M.touch(s.t).m)}$`, C.accent]];
     const a = base(s), k = M.slope(a), q = M.other(a), e = s.pick === 'e', E = ['底 $a$', `$${ET}$`, C.main];
-    if (s.mode === 'seq') return [['底 $a$', `$${n3(a)}$`, C.main], ['共有点 $\\mathrm{Q}$', s.n === 1 ? '$(1,\\ 2)$' : `$\\left(\\frac{1}{${s.n}},\\ 1+\\frac{1}{${s.n}}\\right)$`, C.min], ['$n\\to\\infty$ のとき', `$a\\to ${ET}$`, C.max]];
-    if (s.mode === 'rate') { const r = M.rate(a, s.h); return [['直線 AB の傾き', r === null ? 'A と B が重なり、定まらない' : `$${n3(r)}$`, C.gold], ['$h\\to0$ の極限', e ? '$1$' : `$\\log a${eq(k)}$`, C.max], ...(e ? [E] : [])]; }
+    if (s.mode === 'seq') return [['底 $a$（図）', `$${n3(a)}$`, C.main], ['共有点 $\\mathrm{Q}$', s.n === 1 ? '$(1,\\ 2)$' : `$\\left(\\frac{1}{${s.n}},\\ 1+\\frac{1}{${s.n}}\\right)$`, C.min]];
+    if (s.mode === 'rate') return e ? [E] : [];
     return [['A での接線の傾き', e ? '$1$' : `$\\log a${eq(k)}$`, C.max], ['A 以外の共有点 Q', q === null ? 'ない' : `$(${n3(q)},\\ ${n3(q + 1)})$`, C.min], ...(e ? [E] : [])];
   },
   cases: s => {
     const W = ['傾き $<1$', '傾き $=1$', '傾き $>1$'];
-    if (s.mode === 'touch') return { groups: [] };
-    const c = M.side(base(s)) + 1, T = s.mode === 'rate' ? ['$a<e$', '$a=e$', '$a>e$'] : ['$a<e$（A の右でも交わる）', '$a=e$（A で接する）', '$a>e$（A の左でも交わる）'];
+    if (s.mode !== 'line') return { groups: [] };
+    const c = M.side(base(s)) + 1, T = ['$a<e$（A の右でも交わる）', '$a=e$（A で接する）', '$a>e$（A の左でも交わる）'];
     return { groups: [{ title: 'A での接線の傾き', items: T.map((x, i) => ({ when: W[i], then: x, on: i === c })) }] };
   },
   points: [
