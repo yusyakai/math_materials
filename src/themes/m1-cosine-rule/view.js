@@ -46,7 +46,7 @@ function draw(g, s) {
 }
 
 /* 図から取り出した図形で、式を組み立てる。大きさは上の図と同じ */
-const land = g => g.w > g.h * .95, lab = (g, q, t, need) => { const w = far(g, q[0], q[1]), h = far(g, q[1], q[2]), W = Math.max(Math.abs(q[2][0] - q[0][0]) * g.kx, 1), z = t.replace(/ /g, '').length * g.fs * .62; if (W > z * .8 || need) g.text(...mid(q[0], q[2]), t, { fixed: true, anchor: 'm', bold: true, size: W > z ? 1 : .86 }); };
+const land = g => g.w > g.h * .95, lab = (g, q, t, need, out) => { const ys = q.map(p => g.Y(p[1])), h = Math.max(...ys) - Math.min(...ys), thin = h < g.fs * 1.05, W = Math.max(Math.abs(q[2][0] - q[0][0]) * g.kx, 1), z = t.replace(/ /g, '').length * g.fs * .62; if (thin ? out : W > z * .8 || need) g.text(...mid(q[0], q[2]), t, { fixed: true, anchor: 'm', dy: thin ? out * (h / 2 + g.fs * .7) : 0, bold: true, size: W > z ? 1 : .86 }); };
 function build(g, s) {
   const r = T(s), st = s.st, n = Math.ceil(st - 1e-6); if (st <= 5) return;
   const O = M.stage(r, land(g), 1).O, W = M.work(r), at = p => [O[0] + p[0], O[1] + p[1]], obt = r.kind === 'obtuse', rt = r.kind === 'right', f = g.fs, u = prog(st, 6, .4, 1), blue = prog(st, 7, 0, .5), green = prog(st, 7, .5, 1), v = prog(st, 8), still = st === n;
@@ -55,6 +55,7 @@ function build(g, s) {
   const red = k => { const V = k === 'c' ? 'B' : 'C', q = M.fly(r, V, M.part(r, 'A', k), u, O); if (!v || obt) return q; const x = Math.min(...q.map(p => p[0])), y = Math.min(...q.map(p => p[1])), z = at(W.red[k]); return q.map(p => [p[0] + (z[0] - x) * v, p[1] + (z[1] - y) * v]); };
   if (u > 0) for (const [k, V, go] of [['c', 'B', blue], ['b', 'C', green]]) {
     const gone = go > 0, o = { w: 3, color: gone ? GR : C.ink, dash: gone }; g.poly(M.fly(r, V, M.square(r, k), u, O), { fill: '#fff', fop: 1, color: 'none' });
+    if (obt && gone) g.poly(red(k), { fill: COL.A, fop: .1, color: COL.A, w: 2.6, dash: true }); // 出ていったあとも、赤を足した形の枠を残す（c²＋赤＋b²＋赤＝a² と読める）
     if (!rt && !(obt && gone)) { const q = red(k); g.poly(q, { fill: '#fff', fop: 1, color: 'none' }).poly(q, { fill: COL.A, fop: FOP + .08, color: COL.A, w: 2.6 }); }
     if (!gone) g.poly(M.fly(r, V, obt ? M.square(r, k) : M.part(r, V, k), u, O), { fill: COL[V], fop: FOP + .08, color: COL[V], w: 2.6 });
     g.poly(M.fly(r, V, M.square(r, k), u, O), o);
@@ -66,7 +67,7 @@ function build(g, s) {
   if (u === 1) { sign(W.plus, '+'); name([W.B[0] - r.c / 2, W.B[1]], 'c^{2}'); name([W.C[0] + r.b / 2, W.C[1]], 'b^{2}'); }
   if (n >= 7) name([W.B2[0] + r.a / 2, W.B2[1] - r.a], 'a^{2}'); if (green === 1 && (n > 7 || rt || obt)) sign(W.eq, '='); if (v === 1 && !rt && !obt) sign(W.plus2, '+');
   if (!still) return; const nm = (obt ? '-' : '') + AREA.A;
-  if (!rt) for (const [k, V] of [['c', 'B'], ['b', 'C']]) lab(g, obt && n > 6 ? M.fit(r, V, 1, O).red : red(k), nm, n === 8 && !obt);
+  if (!rt) for (const [k, V] of [['c', 'B'], ['b', 'C']]) { lab(g, red(k), nm, n === 8, n === 8 && !obt && k === 'b' ? 1 : -1); if (obt && n > 6) lab(g, M.fit(r, V, 1, O).red, nm); }
   if (!obt) for (const V of 'BC') lab(g, n > 6 ? M.fit(r, V, 1, O).all : M.fly(r, V, M.part(r, V, M.PAIR[V][0]), 1, O), AREA[V]);
 }
 const STEPS = s => { const k = T(s).kind, o = k === 'obtuse', m = v => `\\mathrm{${v}}`;

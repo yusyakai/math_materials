@@ -32,9 +32,9 @@ MA.math['m1-cosine-rule'] = (() => {
   /** 図の外へ取り出した図形の置き場所（左上が原点、下が負）。上の段：c² ＋ b²、下の段：＝ a² ＋ 赤 ＋ 赤。
       c² と b² は、B, C を下の角にしてまっすぐ立てる。鈍角の赤（つけ足し）は上につく */
   const work = r => {
-    const obt = r.kind === 'obtuse', x = Math.abs(r.b * cosd(r.t)), y = Math.abs(r.c * cosd(r.t)), H = Math.max(r.c + (obt ? x : 0), r.b + (obt ? y : 0)), L = 1.3, G = 1.5, y2 = -H - 1.9, xr = L + r.a + G, reds = r.kind === 'acute';
+    const obt = r.kind === 'obtuse', x = Math.abs(r.b * cosd(r.t)), y = Math.abs(r.c * cosd(r.t)), H = Math.max(r.c + (obt ? x : 0), r.b + (obt ? y : 0)), L = 1.3, G = 1.5, y2 = -H - 1.9, xr = L + r.a + G, reds = r.kind === 'acute', yr = y2 - Math.max(0, (r.a - x - y - .6) / 2);
     return { H, y2, B: [L + r.c, -H], C: [L + r.c + G, -H], B2: [L, y2], C2: [L + r.a, y2], plus: [L + r.c + G / 2, -H + Math.min(r.b, r.c) / 2], eq: [L / 2 - .1, y2 - r.a / 2], plus2: [L + r.a + G / 2, y2 - r.a / 2],
-      red: { c: [xr, y2 - x], b: [xr, y2 - x - .6 - y] }, w: Math.max(L + r.c + G + r.b, L + r.a + (reds ? G + Math.max(r.b, r.c) : 0)), h: H + 1.9 + Math.max(r.a, reds ? x + y + .6 : 0) + 1.1 };
+      red: { c: [xr, yr - x], b: [xr, yr - x - .6 - y] }, w: Math.max(L + r.c + G + r.b, L + r.a + (reds ? G + Math.max(r.b, r.c) : 0)), h: H + 1.9 + Math.max(r.a, reds ? x + y + .6 : 0) + 1.1 };
   };
   /** 取り出しの向き：辺 BA, CA を真上に向ける回転の角 */
   const turn = (r, V) => { const d = sub(r.A, r[V]); return Math.PI / 2 - Math.atan2(d[1], d[0]); };
@@ -51,7 +51,7 @@ MA.math['m1-cosine-rule'] = (() => {
   const box = r => { const p = [...'abc'].flatMap(k => square(r, k)); for (const V of 'ABC') for (const k of PAIR[V]) p.push(...part(r, V, k)); const x = p.map(q => q[0]), y = p.map(q => q[1]); return { x: [Math.min(...x), Math.max(...x)], y: [Math.min(...y), Math.max(...y)] }; };
   /** 画面に入れる範囲と、置き場所の原点。land：横長の画面なら図の右、縦長なら図の下に置く。u：0 は図だけ、1 は両方 */
   const stage = (r, land, u) => {
-    const f = box(r), W = work(r), my = (f.y[0] + f.y[1]) / 2, O = land ? [f.x[1] + 2.2, my + W.h / 2 - .3] : [(f.x[0] + f.x[1] - W.w) / 2, f.y[0] - 2.1];
+    const f = box(r), W = work(r), my = (f.y[0] + f.y[1]) / 2, O = land ? [f.x[1] + 2.2, my + W.h / 2 - .3] : [(f.x[0] + f.x[1] - W.w) / 2, f.y[0] - 3.8];
     const x = [Math.min(f.x[0], O[0]), Math.max(f.x[1], O[0] + W.w)], y = [Math.min(f.y[0], O[1] - W.h), Math.max(f.y[1], O[1])], g = (p, q) => p.map((v, i) => v + (q[i] - v) * u);
     return { O, x: g(f.x, x), y: g(f.y, y) };
   };
