@@ -1,28 +1,49 @@
-/* 箱ひげ図と分布：計算だけ。表示は view.js */
+/* 箱ひげ図の読み取り：計算だけ。表示は view.js */
 MA.math['m1-boxplot'] = (() => {
-  const N = 40, LO = 5, HI = 75, r1 = v => Math.round(v * 10) / 10;
+  const N = 40;
   /** m個並んだ真ん中の席（1番目から数える）。偶数個なら2つ */
   const middle = m => m % 2 ? [(m + 1) / 2] : [m / 2, m / 2 + 1];
   /** 教科書の定義：中央値で下位と上位に分け、奇数個なら真ん中の1個はどちらにも入れない */
   const seats = n => { const h = Math.floor(n / 2), lo = middle(h); return { h, q1: lo, q2: middle(n), q3: lo.map(i => i + n - h) }; };
   /** a は小さい順 */
-  const summary = a => { const n = a.length, st = seats(n), at = k => st[k].reduce((u, i) => u + a[i - 1], 0) / st[k].length, q1 = at('q1'), q2 = at('q2'), q3 = at('q3'); return { n, seats: st, min: a[0], q1, q2, q3, max: a[n - 1], iqr: q3 - q1 }; };
-  /** 小さい順の40人の「下から何割の所か」。各組10人で、両端の間がちょうど4等分になる並べ方 */
-  const H = 1 / 80, LEVEL = [...Array(N)].map((_, i) => { const k = i % 10, g = Math.floor(i / 10); return g === 0 ? k * (.25 - H) / 9 : g === 3 ? .75 + H + k * (.25 - H) / 9 : g * .25 + H + 2 * H * k; });
-  /** 山が m（0〜1）にあり、c が大きいほど山に集まる分布の、下から u の割合にあたる値。c=1 は一様 */
-  const level = (m, c, u) => u <= m ? m * (u / m) ** (1 / c) : 1 - (1 - m) * ((1 - u) / (1 - m)) ** (1 / c);
-  /** 40人の時間（0.1分単位）。山の位置 p 分、集まり具合 c。最小値と最大値はいつも同じ */
-  const people = (p, c) => LEVEL.map(u => r1(LO + (HI - LO) * level((p - LO) / (HI - LO), c, u)));
-  /** 五数が 5, 30, 40, 50, 75 のままの40人。t=0 は山が1つ、t=10 は山が2つ。左右対称 */
-  const run = (a, b, f) => [...Array(10)].map((_, k) => r1(a + (b - a) * f(k / 9))), mirror = h => [...h, ...h.map(v => 80 - v).reverse()];
-  /** まばらな所から混んだ所へ、密度が一定の割合で上がる並び。c：はじめの密度÷平均の密度 */
-  const ramp = c => u => (Math.sqrt(c * c + 4 * (1 - c) * u) - c) / (2 * (1 - c)), pow = e => u => u ** e;
-  const ONE = mirror([...run(5, 29.3, ramp(.4)), ...run(30.7, 39.6, ramp(.7))]), TWO = mirror([...run(5, 29.7, pow(.4)), ...run(30.3, 34, pow(1.2))]);
-  const same = t => ONE.map((v, i) => v + (TWO[i] - v) * t / 10);
-  const count = (a, l, h) => a.filter(v => v >= l && v <= h).length;
-  /** 4つの区間の長さと、そこに入る個数 */
-  const parts = a => { const s = summary(a), e = [s.min, s.q1, s.q2, s.q3, s.max]; return [0, 1, 2, 3].map(i => ({ from: e[i], to: e[i + 1], len: e[i + 1] - e[i], n: count(a, e[i], e[i + 1]) })); };
+  const summary = a => { const n = a.length, st = seats(n), at = k => st[k].reduce((u, i) => u + a[i - 1], 0) / st[k].length, q1 = at('q1'), q2 = at('q2'), q3 = at('q3'); return { n, seats: st, min: a[0], q1, q2, q3, max: a[n - 1], iqr: q3 - q1, range: a[n - 1] - a[0], five: [a[0], q1, q2, q3, a[n - 1]] }; };
+  const mean = a => a.reduce((u, v) => u + v, 0) / a.length, count = (a, f) => a.filter(f).length;
+
+  /* ---- 文の正誤：2つの組の箱ひげ図と、同じ箱ひげ図になる2つのデータ（40人、整数、小さい順） ---- */
+  const FIVE = { A: [25, 40, 50, 80, 95], B: [10, 60, 65, 75, 90] };
+  const EX = [
+    { A: [25, 28, 30, 32, 33, 35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 50, 52, 54, 57, 60, 63, 66, 70, 74, 78, 82, 83, 84, 85, 86, 87, 89, 91, 93, 95],
+      B: [10, 18, 23, 28, 34, 40, 46, 52, 56, 59, 61, 61, 62, 62, 63, 63, 63, 64, 64, 64, 66, 66, 67, 68, 69, 70, 71, 72, 73, 74, 76, 77, 78, 78, 79, 80, 81, 83, 86, 90] },
+    { A: [25, 33, 35, 36, 37, 38, 38, 39, 39, 40, 40, 43, 44, 45, 46, 46, 47, 47, 48, 48, 52, 62, 68, 71, 73, 75, 76, 77, 78, 79, 81, 84, 86, 88, 89, 90, 91, 92, 93, 95],
+      B: [10, 11, 12, 14, 16, 18, 21, 25, 32, 60, 60, 60, 61, 61, 62, 62, 63, 63, 64, 65, 65, 65, 65, 66, 66, 66, 67, 67, 68, 74, 76, 76, 76, 77, 77, 78, 78, 79, 81, 90] }
+  ];
+  /** 例1（t=0）から例2（t=1）へ。順番を変えずに動かすので、途中でも箱ひげ図は変わらない */
+  const blend = (k, t) => EX[0][k].map((v, i) => v + (EX[1][k][i] - v) * t);
+  /** 文に出てくる条件（人を数える条件） */
+  const COND = { 1: v => v >= 55, 3: v => v === 50, 4: v => v <= 50, 5: v => v >= 60 && v <= 65 };
+  /** 文ごとの真偽（データ a, b で成り立つか）と判定。verdict: T 正しい / F 正しくない / U この図からは分からない */
+  const CLAIMS = {
+    1: { verdict: 'T', holds: (a, b) => count(b, COND[1]) > count(a, COND[1]) },
+    2: { verdict: 'F', holds: (a, b) => { const x = summary(a), y = summary(b); return y.range > x.range && y.iqr > x.iqr; } },
+    3: { verdict: 'U', holds: a => count(a, COND[3]) > 0 },
+    4: { verdict: 'F', holds: (a, b) => count(b, COND[4]) >= 15 },
+    5: { verdict: 'T', holds: (a, b) => count(b, COND[5]) >= 10 },
+    6: { verdict: 'U', holds: (a, b) => mean(a) < mean(b) }
+  };
+
+  /* ---- ヒストグラムとの対応 ---- */
+  const CLS = [20, 30, 40, 50, 60, 70, 80, 90];
+  const HIST = { 1: [3, 9, 5, 10, 7, 4, 2], 2: [4, 11, 9, 5, 6, 3, 2], 3: [2, 5, 10, 12, 6, 3, 2] };
+  const CAND = { ア: [23, 34, 46, 64, 88], イ: [22, 35, 54, 66, 87], ウ: [24, 44, 53, 63, 86] };
+  /** 小さいほうから r 番目の人がいる階級（0から） */
+  const classOf = (f, r) => { let c = 0; for (let i = 0; i < f.length; i++) { c += f[i]; if (r <= c) return i; } return -1; };
+  /** Q1・中央値・Q3 が入る階級。2人が同じ階級にいるときだけ決まる */
+  const quartClass = f => { const st = seats(f.reduce((u, v) => u + v, 0)); return ['q1', 'q2', 'q3'].map(k => { const c = st[k].map(r => classOf(f, r)); return c.every(x => x === c[0]) ? c[0] : null; }); };
+  /** 候補の箱ひげ図が、k 番目（1:Q1, 2:中央値, 3:Q3）の階級に合うか */
+  const fits = (box, f, k) => { const c = quartClass(f)[k - 1]; return box[k] >= CLS[c] && box[k] < CLS[c + 1]; };
+  const answer = f => Object.keys(CAND).filter(n => [1, 2, 3].every(k => fits(CAND[n], f, k)));
+
   /** 求め方で使う自作データ（小さい順）。はじめの n 個を使う */
   const LIST = [3, 5, 8, 10, 14, 16, 19, 23, 25, 28, 31, 34];
-  return { N, LO, HI, LIST, seats, summary, level, people, same, count, parts };
+  return { N, FIVE, EX, COND, CLAIMS, CLS, HIST, CAND, LIST, seats, summary, mean, count, blend, classOf, quartClass, fits, answer };
 })();

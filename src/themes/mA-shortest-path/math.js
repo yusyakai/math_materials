@@ -15,5 +15,11 @@ MA.math['mA-shortest-path'] = (() => {
     const toP = comb(a + b, a), fromP = comb(m - a + n - b, m - a);
     return { up, ok, N, no, seq, pts, total: comb(m + n, m), toP, fromP, via: toP * fromP, left: a ? up[a - 1][b] : 0, below: b ? up[a][b - 1] : 0 };
   };
-  return { T, comb, pick, solve };
+  /** 隣りあう → と ↑ を1組入れかえた並び。i は入れかえる場所（真ん中に近い組） */
+  const swap = seq => { let i = -1; const c = (seq.length - 2) / 2; seq.forEach((v, j) => { if (j + 1 < seq.length && v !== seq[j + 1] && (i < 0 || Math.abs(j - c) < Math.abs(i - c))) i = j; }); if (i < 0) return { i, seq: [...seq] }; const r = [...seq]; [r[i], r[i + 1]] = [r[i + 1], r[i]]; return { i, seq: r }; };
+  /** → ↑ の並び → 通る交差点の列 */
+  const walk = seq => { const p = [[0, 0]]; for (const v of seq) { const [x, y] = p[p.length - 1]; p.push(v ? [x + 1, y] : [x, y + 1]); } return p; };
+  /** 「左から来るか、下から来るか」を見る交差点 Q */
+  const spot = (m, n) => [Math.max(1, m - 1), Math.max(1, n - 1)];
+  return { T, comb, pick, solve, swap, walk, spot };
 })();

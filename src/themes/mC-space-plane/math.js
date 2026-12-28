@@ -14,8 +14,10 @@ MA.math['mC-space-plane'] = (() => {
   };
   /** 線分を平面で2つに分ける。[始点, 終点, 平面のどちら側か] */
   const split = (a, b) => { const x = side(a)[1], y = side(b)[1]; if (x * y >= -1e-12) return [[a, b, Math.abs(x) > Math.abs(y) ? x : y]]; const w = x / (x - y), m = a.map((v, i) => v + (b[i] - v) * w); return [[a, m, x], [m, b, y]]; };
+  /** O からの高さ（平面 ABC に垂直な向き。平面の高さ h を 1 とする）が、sOA・tOB・uOC と進むたびにどこからどこへ変わるか */
+  const ruler = (s, t, u) => [[0, s], [s, s + t], [s + t, s + t + u]].map(p => p.map(r));
   /** P の動く箱と平面の交わり（平面の一部として描く六角形） */
   const PATCH = [[6, -1.5, 1.5], [6, 1.5, -1.5], [3, 3, -1.5], [-3, 3, 1.5], [-3, 1.5, 3], [3, -1.5, 3]];
   const BOX = [LO, HI].flatMap(s => [LO, HI].flatMap(t => [LO, HI].map(u => at(s, t, u))));
-  return { A, B, C, O, LO, HI, D, at, side, solve, split, n, e1, PATCH, BOX, EL: Math.asin(1 / 3) };
+  return { A, B, C, O, LO, HI, D, at, side, solve, split, ruler, n, e1, PATCH, BOX, EL: Math.asin(1 / 3) };
 })();

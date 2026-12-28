@@ -17,5 +17,10 @@ MA.math['mC-conics'] = (() => {
   /** 定義の距離。d1=PF、d2=PF'（放物線は PH） */
   const info = (k, c, t) => { const P = point(k, c, t), F = [c, 0], G = k === 'p' ? [-c, P[1]] : [-c, 0]; return { P, F, G, d1: dist(P, F), d2: dist(P, G), b2: b2(k, c) }; };
   const nearest = (k, c, x, y) => { let r = 0, m = Infinity; for (let t = 0; t <= 100; t++) { const d = dist(point(k, c, t), [x, y]); if (d < m) { m = d; r = t; } } return r; };
-  return { A, b2, at, place, point, info, nearest };
+  /** 段階 st のときの P の位置（目盛り）。楕円：1で右端、2で上端、3で t に戻る。双曲線：1で頂点、2で t に戻る */
+  const walk = (k, t, st) => { const go = (a, b, i) => { const x = Math.max(0, Math.min(1, st - i + 1)); return a + (b - a) * x * x * (3 - 2 * x); };
+    if (k === 'e') return st <= 1 ? go(t, 0, 1) : st <= 2 ? go(0, 25, 2) : go(25, t, 3);
+    if (k === 'h') { const c = t <= 50 ? 25 : 75; return st <= 1 ? go(t, c, 1) : go(c, t, 2); }
+    return t; };
+  return { A, b2, at, place, point, info, nearest, walk };
 })();

@@ -16,5 +16,7 @@ MA.math['mA-triangle-centers'] = (() => {
     const L = [a, b, c], bis = [0, 1, 2].map(i => mix(...opp(i), L[(i + 2) % 3] / (L[(i + 1) % 3] + L[(i + 2) % 3])));
     return { A, B, C, P, a, b, c, S, s, r, R: len(O, B), G, O, I, H, mids, feet, touch, bis, ang: [ang(A, B, C), ang(B, C, A), ang(C, A, B)], ...kindOf(x, y), same: len(O, H) < EPS, iso: Math.abs(x) < EPS };
   };
-  return { K, B, C, EQ, make, kindOf, foot, ang, len, mix, sub, dot };
+  /** 各頂点を通り対辺に平行な3直線でできる大きな三角形。i 番目は P[i] の向かいの頂点で、P[i] は残り2つの中点 */
+  const outer = r => [0, 1, 2].map(i => { const a = r.P[i], b = r.P[(i + 1) % 3], c = r.P[(i + 2) % 3]; return [b[0] + c[0] - a[0], b[1] + c[1] - a[1]]; });
+  return { outer, K, B, C, EQ, make, kindOf, foot, ang, len, mix, sub, dot };
 })();

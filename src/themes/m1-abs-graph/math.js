@@ -16,5 +16,7 @@ MA.math['m1-abs-graph'] = (() => {
     else xs = [...new Set(pm(4 + k).map(d => 2 + d).filter(t => t > -EPS).map(t => Math.abs(t) < EPS ? 0 : t).flatMap(t => t ? [-t, t] : [0]))];
     return xs.sort((a, b) => a - b);
   };
-  return { base, f, borders, zone, solve, COUNT: [0, 2, 4, 3, 2] };
+  /** 折り返しの途中（u: 0〜1）。もとの曲線の x=t の点が動く先。whole は x 軸、inner は y 軸で半回転させ、真横から見た位置 */
+  const flip = (mode, t, u) => { const c = Math.cos(Math.PI * u), y = base(mode)(t); return mode === 'whole' ? [t, y * c] : [t * c, y]; };
+  return { flip, base, f, borders, zone, solve, COUNT: [0, 2, 4, 3, 2] };
 })();

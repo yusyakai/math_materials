@@ -1,10 +1,14 @@
 (() => {
-const { C } = MA, M = MA.math['mB-geometric-sum'];
+const { C, prog } = MA, M = MA.math['mB-geometric-sum'];
 const tex = ([p, q]) => q === 1 ? `${p}` : `${p < 0 ? '-' : ''}\\frac{${Math.abs(p)}}{${q}}`;
 const par = v => v[0] < 0 ? `(${tex(v)})` : tex(v);
 /** ar^k の書き方。最後の2つは n の式で書く */
 const pw = (k, n) => k === 0 ? 'a' : k === 1 ? 'ar' : k === n ? 'ar^{n}' : k === n - 1 ? 'ar^{n-1}' : `ar^{${k}}`;
-const full = s => s.shift && s.k >= s.n - 1;
+/** 計算の表は残り2本になってから（段階4）、公式は r-1 で割ってから（段階5） */
+const full = s => s.st >= 4, done5 = s => s.st >= 5;
+const STEPS = s => ['初項から第 $n$ 項までを並べた。棒の長さが項の値で、全部足すと $S$。', '$S$ の項を全部 $r$ 倍して、上に並べる。$a$ は $ar$ に、$ar$ は $ar^2$ になる。', '上の段を1つ右へずらす。同じ項どうしが、上下にそろう。',
+  s.n === 2 ? '上から下を引く。上下が同じ $ar$ は、引くと $0$。' : '上から下を引く。$ar$ から $ar^{n-1}$ までは上下が同じなので、引くと全部 $0$。',
+  ...(s.r === 1 ? ['残りの2本も同じ長さで、$rS-S=0$。引き算では $S$ が決まらない。', '$r=1$ なら、同じ $a$ を $n$ 個足すだけ。$S=na$'] : ['残るのは、上の右端 $ar^n$ と、下の左端 $a$。だから $rS-S=ar^n-a$', '左辺は $(r-1)S$。$r-1\\neq0$ なので割ってよい。$S=\\dfrac{a(r^n-1)}{r-1}$'])];
 /** 図は比だけで決まるので、初項は 2 で代表させる */
 const A = 2;
 const rt = r => Number.isInteger(r) ? String(r) : `\\frac{${2 * r}}{2}`, rp = r => r < 0 ? `(${r})` : Number.isInteger(r) ? `${r}` : `\\left(${rt(r)}\\right)`;
@@ -13,50 +17,48 @@ const Y1 = .42, Y2 = 1.9, ROW = 1.36;
 MA.define({
   id: 'mB-geometric-sum', subject: 'B', unit: '数列',
   title: '等比数列とその和',
-  lead: '和 $S$ と、全部の項を $r$ 倍した $rS$ を上下に並べる。引き算をすると、<b>どの棒が残るか</b>を見つけよう。',
+  lead: '和 $S$ と、全部の項を $r$ 倍した $rS$ を上下に並べる。1つずらして引くと、<b>両端の2本だけ</b>が残る。',
   problem: '初項 $a$、公比 $r$ の等比数列の、初項から第 $n$ 項までの和 $S$ を求めよ。',
-  vary: '$rS-S$ で打ち消した棒の組の数と、$r$（公比）、$n$（項数）。図と計算は $a=2$ の場合',
+  vary: '$r$（公比）、$n$（項数）。図と計算は $a=2$ の場合',
   params: [
-    { key: 'shift', type: 'choice', label: '$rS$ の並べ方', init: true, options: [[false, 'そのまま'], [true, 'ずらす']] },
-    { key: 'k', label: '打ち消した組の数', name: '打ち消した組の数', min: 0, max: 5, step: 1, init: 2, marks: [0, 5], show: v => `${v}`, when: s => s.shift },
+    { key: 'st', type: 'step', init: 0, ms: 1700, steps: STEPS },
     { key: 'r', type: 'choice', label: '公比 $r$', init: 2, options: [[-2, '−2'], [-1, '−1'], [.5, '0.5'], [1, '1'], [1.5, '1.5'], [2, '2']] },
-    { key: 'n', label: '項数 $n$', name: 'n', min: 1, max: 6, step: 1, init: 5, marks: [1, 6] }
+    { key: 'n', label: '項数 $n$', name: 'n', min: 2, max: 6, step: 1, init: 4, marks: [2, 6] }
   ],
-  normalize: s => s.k > s.n - 1 ? { k: s.n - 1 } : {},
-  thumb: { k: 4 },
+  thumb: { st: 4 },
   plots: [
-    { ratio: .98, title: '上の段 $rS$ から下の段 $S$ を引く（棒の長さが項の値）',
+    { ratio: .98, 
       view: s => { const c = s.n / 2 - .3, w = Math.max(s.n + 1.75, 5) / 2; return { x: [c - w, c + w], y: [0, 3.3], pad: [6, 6, 6, 6] }; },
       draw(g, s) {
-        const { r, n, k, shift } = s, a = A, f = M.fit(a, r, n), neg = f.down > 0, done = full(s);
+        const { r, n, st } = s, a = A, f = M.fit(a, r, n), neg = f.down > 0, done = st >= 4, P = (i, x, y) => prog(st, i, x, y);
         const room = neg ? 1.02 : 1.08, u = f.u * room, base = y => y + .19 + (neg ? .06 : 0) + f.down * room, lx = g.x0 + .36;
-        const top = Array.from({ length: n }, (_, i) => ({ c: shift ? i + 1 : i, e: i + 1 })), low = top.map((_, i) => ({ c: i, e: i }));
-        const gone = e => shift && e >= 1 && e <= Math.min(k, n - 1);
-        g.rect(g.x0, Y2 - .04, g.x1 - g.x0, ROW + .02, { fill: '#e8f0ff', fop: .55, color: 'none', w: 0 }).rect(g.x0, Y1 - .02, g.x1 - g.x0, ROW + .02, { fill: '#e6f6f3', fop: .55, color: 'none', w: 0 });
-        for (let e = 1; e <= k && shift && e < n; e++) g.rect(e - .43, Y1 + .01, .86, Y2 + ROW - Y1 - .06, { fill: '#ffffff', fop: .8, color: C.gray, w: 2, dash: true });
-        const bars = (list, y, col) => list.forEach(({ c, e }) => {
-          const v = M.term(a, r, e), h = v[0] / v[1] * u, b = base(y), off = gone(e), key = done && !off, cl = off ? '#8a96a8' : col;
-          g.rect(c - .33, b, .66, h, { color: cl, w: off ? 1.5 : 2.5, fill: cl, fop: off ? .12 : .5, dash: off });
-          g.seg([c - .33, b], [c + .33, b], { color: cl, w: 2.5 });
-          if (key) g.secret(() => g.rect(c - .33, b, .66, h, { color: C.max, w: 5, fill: C.max, fop: .25 }));
-          g.text(c, y + .09, pw(e, n), { fixed: true, size: .92, color: off ? '#66738a' : col, bold: !off });
-        });
-        bars(top, Y2, C.main); bars(low, Y1, C.min);
-        g.text(lx, base(Y2) + .12, 'rS', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.main }).text(lx, base(Y1) + .12, '−) S', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.min });
-        if (shift) {
-          g.seg([g.x0, .37], [g.x1, .37], { color: C.ink, w: 2.5 });
-          g.text(lx, .17, '差', { fixed: true, anchor: 'm', dx: -4, bold: true });
-          for (let e = 1; e <= k && e < n; e++) g.text(e, .17, '0', { fixed: true, color: '#66738a' });
-          if (done) g.secret(() => g.text(0, .17, '−a', { fixed: true, bold: true, color: C.max, size: 1.15 }).text(n, .17, pw(n, n), { fixed: true, bold: true, color: C.max, size: 1.15 }));
+        const rise = P(1, 0, .6), grow = P(1, .6, 1), shift = P(2), off = e => e >= 1 && e < n ? P(3, (e - 1) / (n - 1) * .6, (e - 1) / (n - 1) * .6 + .4) : 0;
+        if (rise > 0) g.rect(g.x0, Y2 - .04, g.x1 - g.x0, ROW + .02, { fill: '#e8f0ff', fop: MA.round(.55 * rise, 3), color: 'none', w: 0 });
+        g.rect(g.x0, Y1 - .02, g.x1 - g.x0, ROW + .02, { fill: '#e6f6f3', fop: .55, color: 'none', w: 0 });
+        for (let e = 1; e < n; e++) if (st > 1) { const o = P(2, .7, 1); if (o > 0) g.rect(e - .43, Y1 + .01, .86, Y2 + ROW - Y1 - .06, { fill: '#ffffff', fop: .8, color: C.gray, w: 2, dash: true, op: MA.round(o, 3) }); }
+        // 棒1本。c：横の位置、e：指数、y：段の下端、v：項の値
+        const bar = (c, y, v, name, col, gone, key) => { const h = v * u, b = base(y), z = gone > .5, cl = z ? '#8a96a8' : col;
+          g.rect(c - .33, b, .66, h, { color: cl, w: z ? 1.5 : 2.5, fill: cl, fop: z ? .12 : .5, dash: z }).seg([c - .33, b], [c + .33, b], { color: cl, w: 2.5 });
+          if (key) g.rect(c - .33, b, .66, h, { color: C.max, w: 5, fill: C.max, fop: .25 });
+          g.text(c, y + .09, name, { fixed: true, size: .92, color: z ? '#66738a' : col, bold: !z }); };
+        const T = e => { const [p, q] = M.term(a, r, e); return p / q; };
+        for (let i = 0; i < n; i++) bar(i, Y1, T(i), pw(i, n), C.min, off(i), done && i === 0);
+        // r 倍：下の段の棒を写して上へ運び、そこで長さを r 倍にする。次に1つ右へずらす
+        if (rise > 0) for (let i = 0; i < n; i++) { const e = i + 1; if (rise < 1) g.rect(i - .33, base(Y1) + (base(Y2) - base(Y1)) * rise, .66, T(i) * u, { color: C.main, w: 2.5, fill: C.main, fop: .4 }); else bar(i + shift, Y2, T(i) + (T(e) - T(i)) * grow, grow < 1 ? pw(i, n) : pw(e, n), C.main, off(e), done && e === n); }
+        g.text(lx, base(Y2) + .12, rise < 1 ? '' : 'rS', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.main }).text(lx, base(Y1) + .12, st > 2 ? '−) S' : 'S', { fixed: true, anchor: 'm', dx: -4, bold: true, size: 1.15, color: C.min });
+        if (st > 2) {
+          g.seg([g.x0, .37], [g.x1, .37], { color: C.ink, w: 2.5 }).text(lx, .17, '差', { fixed: true, anchor: 'm', dx: -4, bold: true });
+          for (let e = 1; e < n; e++) if (off(e) > .5) g.text(e, .17, '0', { fixed: true, color: '#66738a' });
+          if (done) g.text(0, .17, '−a', { fixed: true, bold: true, color: C.max, size: 1.15 }).text(n, .17, pw(n, n), { fixed: true, bold: true, color: C.max, size: 1.15 });
         }
       } }
   ],
   table: (s, on) => { const { r, n } = s, l = M.terms(A, r, n), D = full(s), S = `$${tex(M.sum(A, r, n))}$`, sum = (n < 5 ? l : [...l.slice(0, r < 0 ? 2 : 3), null, l[n - 1]]).map((v, i) => !v ? '\\cdots' : i ? par(v) : tex(v)).join('+');
     return { title: `$S$ を2通りで計算（$a=2$）`, rows: [
       ['全部足す', n === 1 ? S : { calc: 'add', label: `$${sum}$`, value: S }],
-      ['残り2つから', !D ? '全部打ち消すと式が出る' : r === 1 ? '$r-1=0$ で割れない' : { calc: 'two', label: `$\\dfrac{2\\cdot${rp(r)}^{${n}}-2}{${rt(r)}-1}$`, value: S }]],
+      ['残り2つから', !D ? '引き算のあとで' : r === 1 ? '$r-1=0$ で割れない' : { calc: 'two', label: `$\\dfrac{2\\cdot${rp(r)}^{${n}}-2}{${rt(r)}-1}$`, value: S }]],
       note: D && r === 1 ? '$rS-S=0$ となり、引き算では $S$ が求められない。' : D && on('two') && (n === 1 || on('add')) ? '同じ値になる。' : '' }; },
-  cases: s => ({ groups: !full(s) ? [] : [{ title: '和の公式', items: [['r\\neq1', '$S=\\dfrac{a(r^n-1)}{r-1}$', s.r !== 1], ['r=1', '$S=na$（同じ数を $n$ 個足す）', s.r === 1]].map(([w, then, on]) => ({ when: `$${w}$`, then, on })) }] }),
+  cases: s => ({ groups: !done5(s) ? [] : [{ title: '和の公式', items: [['r\\neq1', '$S=\\dfrac{a(r^n-1)}{r-1}$', s.r !== 1], ['r=1', '$S=na$（同じ数を $n$ 個足す）', s.r === 1]].map(([w, then, on]) => ({ when: `$${w}$`, then, on })) }] }),
   points: [
     '$rS$ を1項ずらして $S$ を引くと、残るのは両端の $ar^n$ と $-a$ だけ。',
     '$r\\neq1$ のとき $S=\\dfrac{a(r^n-1)}{r-1}=\\dfrac{a(1-r^n)}{1-r}$',

@@ -18,5 +18,10 @@ MA.math['m1-trig-ratio'] = (() => {
   const solveCos = n => [n >= 0 ? 90 - ACUTE[n] : 90 + ACUTE[-n]];
   /** 0:0° 1:鋭角 2:直角 3:鈍角 4:180° */
   const kind = d => d === 0 ? 0 : d < 90 ? 1 : d === 90 ? 2 : d < 180 ? 3 : 4;
-  return { ratio, point, kOf, solveSin, solveCos, kind, ref };
+  /** 方程式の段階：P の角。はじめ 70°、段階2で 0° へもどってから 180° まで動き、段階3で解 a へ行く */
+  const FREE = 70, ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const walk = (st, a) => st <= 1 ? FREE : st <= 2 ? st < 1.25 ? FREE * (1 - ease((st - 1) / .25)) : 180 * Math.min(1, (st - 1.25) / .75) : 180 + (a - 180) * ease((st - 2) / .8);
+  /** 段階2で、P が角 d をもう通ったか */
+  const passed = (st, d) => st >= 1.25 && walk(Math.min(st, 2), d) >= d - 1e-9;
+  return { walk, passed, ratio, point, kOf, solveSin, solveCos, kind, ref };
 })();

@@ -1,58 +1,55 @@
 (() => {
-const { C, clamp, num } = MA, M = MA.math['mB-confidence'], { m, L } = M;
+const { C, clamp, num, prog } = MA, M = MA.math['mB-confidence'], { m, L } = M;
 const S = s => M.set(s.k, s.n, s.lv);
 const eq = v => (Math.abs(v * 100 - Math.round(v * 100)) < 1e-7 ? '=' : '\\fallingdotseq ') + num(v);
+const zc = s => M.Z[s.lv], D = s => `${zc(s)}\\dfrac{10}{\\sqrt n}`;
+const STEPS = s => ['$\\overline X$ の分布は $N\\Bigl(m,\\ \\dfrac{10^2}n\\Bigr)$。$m$ は、実際には分からない値。', `標準化して $|Z|\\leqq${zc(s)}$ となる確率が $${s.lv / 100}$。だから $\\overline X$ は、$m$ から $\\,{d=${D(s)}}$ 以内に $${s.lv}\\%$ の確率で入る。`, '標本を1組とる。$\\overline X$ から左右に、同じ長さ $d$ ずつのばしたものが信頼区間。',
+  '$\\overline X$ が帯の中なら、$m$ との距離は $d$ 以下。だから区間は $m$ に届き、$m$ を含む。', '別の標本。$\\overline X$ が帯の外だと、$m$ との距離が $d$ より大きい。区間は $m$ を含まない。', `$40$ 組くり返す。約 $${s.lv}\\%$ が帯に入るので、区間も約 $${s.lv}\\%$ が $m$ を含む。含まないのは平均 $\\,{40\\times${s.lv === 95 ? '0.05=2' : '0.01=0.4'}}$ 本。`];
 MA.define({
   id: 'mB-confidence', subject: 'B', unit: '統計的な推測',
   title: '信頼区間の「95%」の意味',
-  lead: '母標準偏差 $\\sigma=10$ の母集団から標本を $40$ 組とり、母平均 $m$ の信頼区間を $40$ 本並べた。<b>何を変えると、何が変わるか</b>を見つけよう。',
-  problem: s => `正規分布 $N(m,10^2)$ から大きさ $n$ の標本を $40$ 組とり、$m$ の信頼度 $${s.lv}\\%$ の信頼区間を $40$ 本作る。$m$ を含まない区間は、平均して何本か。`,
+  lead: '標本平均が $m$ の近くに入る確率が $95\\%$ だから、標本平均から同じ長さだけのばした区間も、$95\\%$ の確率で $m$ を含む。',
+  problem: s => `母集団 $N(m,10^2)$ から大きさ $n$ の標本をとる。$m$ の信頼度 $${s.lv}\\%$ の信頼区間を求めよ。$40$ 組くり返すと、$m$ を含まない区間は平均何本か。`,
   vary: '標本のとり直し（回）、$n$（標本の大きさ）',
   params: [
     { key: 'lv', type: 'choice', pick: true, label: '信頼度', init: 95, options: [[95, '$95\\%$'], [99, '$99\\%$']] },
+    { key: 'st', type: 'step', init: 0, ms: 1700, steps: STEPS },
     { key: 'k', label: '標本をとり直す（回）', name: '標本の番号', min: 1, max: M.SETS, step: 1, init: 1, marks: [1, 10, 20, 30, 40, 50] },
-    { key: 'n', label: '$n$', name: '標本の大きさ', min: M.NMIN, max: M.NMAX, step: 1, init: 25, marks: [16, 25, 36, 49, 64, 81, 100] },
-    { key: 'v', type: 'toggle', label: '平均の本数のグラフ', init: false }
+    { key: 'n', label: '$n$', name: '標本の大きさ', min: M.NMIN, max: M.NMAX, step: 1, init: 25, marks: [16, 25, 36, 49, 64, 81, 100] }
   ],
-  layout: 'row',
   plots: [
-    { ratio: .94, title: `<b style="color:${C.main}">━●━ $m$ を含む</b>　<b style="color:${C.max}">╍○╍ 含まない</b>　（丸は $\\overline{X}$）`,
-      view: { x: [34.2, 65.8], y: [0, 1], pad: [6, 8, 6, 8] },
+    { ratio: .94, view: { x: [34.2, 65.8], y: [0, 1], pad: [6, 8, 6, 8] },
       draw(g, s) {
-        // 上から「標本平均の分布」「目盛り」「40本の区間」。高さは画面の大きさに合わせて分ける
-        const r = S(s), H = g.h - g.pad[0] - g.pad[2], f = g.fs, strip = 1.5 * f / H, top = .25, y0 = 1 - top, yl = y0 - strip, dy = yl / (L + .6), Y = i => yl - (i + .9) * dy;
-        const peak = M.pdf(m, M.NMAX), c = x => y0 + M.pdf(x, s.n) / peak * (top - .012), a = m - r.h, b = m + r.h, u = g.u, tail = s.lv === 95 ? '2.5%' : '0.5%', w = clamp(dy * H * .42 / u, 2, 4.6);
-        g.poly([[a, 0], [b, 0], [b, yl], [a, yl]], { fill: C.band, fop: .5, color: 'none' });
-        g.area(c, () => y0, a, b, { fill: C.band, fop: .75 });
-        g.area(c, () => y0, g.x0, a, { fill: C.max, fop: .55 }).area(c, () => y0, b, g.x1, { fill: C.max, fop: .55 });
-        for (const x of [a, b]) g.seg([x, 0], [x, yl], { color: C.gold, w: 1.6, dash: true }).seg([x, y0], [x, c(x)], { color: C.gold, w: 2.2 });
-        g.seg([m, 0], [m, yl], { color: C.accent, w: 3 }).seg([m, y0], [m, c(m)], { color: C.accent, w: 3 });
-        g.fn(c, { color: C.sub, w: 3.4 });
-        for (const [x, an, d] of [[a, 'r', -1], [b, 'l', 1]]) g.text(x, y0, tail, { fixed: true, anchor: an, dx: d * 7 * u, dy: -1.05 * f, color: C.max, bold: true, size: .9 }); // 帯の外にある割合
-        g.text(g.x0, 1, '\\bar{X} の分布', { fixed: true, anchor: 'l', dy: .95 * f, color: C.sub, bold: true });
-        g.seg([g.x0, y0], [g.x1, y0], { color: C.ink, w: 1.8 });
-        g.text(m, y0, 'm', { fixed: true, dy: f * .85, bold: true, color: C.accent });
-        r.rows.forEach((q, i) => {
-          const miss = !q.hit, col = miss ? C.max : C.main, y = Y(i);
-          const lw = miss ? w * 1.35 : w * .8, cap = lw * u / 2 / g.kx; // 丸い端の分だけ縮め、見た目の端を正しい値にする
-          g.seg([q.lo + cap, y], [q.hi - cap, y], { color: col, w: lw, op: miss ? 1 : .62, dash: miss ? `${(8 * u).toFixed(1)} ${(5 * u).toFixed(1)}` : false });
-          g.pt(q.x, y, { color: col, r: clamp(dy * H * .4 / u, 2.6, miss ? 6 : 4.4), open: miss });
-        });
-      } },
-    { ratio: .7, when: s => s.v, title: `<b style="color:${C.accent}">含まない本数の、1回あたりの平均</b>（灰色の点は1回ごとの本数）`, view: { x: [0, 54], y: [0, 8.6], pad: [12, 14, 34, 42] },
-      draw(g, s) {
-        const miss = M.total(s.k, s.n, s.lv).map((v, i, t) => L - v + (i ? t[i - 1] : 0)); let c = 0; const P = miss.map((v, i) => [i + 1, (c += v) / (i + 1)]), e = P[P.length - 1], y = L * (100 - s.lv) / 100;
-        g.axes({ x: '', y: '', origin: false, xticks: [[50, '50']], yticks: false });
-        g.seg([0, y], [51.5, y], { color: C.gold, w: 3, dash: true }).text(0, y, num(y), { fixed: true, anchor: 'r', dx: -7 * g.u, color: C.gold, bold: true, secret: true });
-        miss.forEach((v, i) => g.pt(i + 1, v, { color: '#94a3b8', r: 3.6 }));
-        if (P.length > 1) g.poly(P, { close: false, color: C.accent, w: 4 });
-        g.pt(...e, { color: C.accent, r: 7 });
-        g.text(0, 8.3, '含まない本数', { fixed: true, anchor: 'l', dx: 10 * g.u, size: .85, color: '#334155' }); g.text(44, 0, '回', { fixed: true, anchor: 'm', dy: g.fs * 1.1, size: .85, color: '#334155' });
+        // 上から「標本平均の分布」「m の文字」「区間」。段階5で分布を小さくして、40本の場所をあける
+        const r = S(s), st = s.st, P = (i, x, y) => prog(st, i, x, y), H = g.h - g.pad[0] - g.pad[2], f = g.fs, u = g.u, strip = 1.6 * f / H, top = .5 - .24 * P(5, 0, .4), y0 = 1 - top, yl = y0 - strip, h = r.h, a = m - h, b = m + h, tail = s.lv === 95 ? '2.5%' : '0.5%';
+        const peak = M.pdf(m, M.NMAX) * (1 - (1 - P(5, 0, .4)) * (1 - M.pdf(m, s.n) / M.pdf(m, M.NMAX))), c = x => y0 + M.pdf(x, s.n) / peak * (top - .02), band = P(1), all = P(5, .3, 1);
+        if (band > 0) { const A = m - h * band, B = m + h * band; g.poly([[A, 0], [B, 0], [B, yl], [A, yl]], { fill: C.band, fop: .5, color: 'none' }).area(c, () => y0, A, B, { fill: C.band, fop: .8 }); for (const x of [A, B]) g.seg([x, 0], [x, yl], { color: C.gold, w: 1.6, dash: true }).seg([x, y0], [x, c(x)], { color: C.gold, w: 2.2 }); }
+        if (band === 1) { g.area(c, () => y0, g.x0, a, { fill: C.max, fop: .55 }).area(c, () => y0, b, g.x1, { fill: C.max, fop: .55 }); for (const [x, an, d] of [[a, 'r', -1], [b, 'l', 1]]) g.text(x, y0, tail, { fixed: true, anchor: an, dx: d * (7 + 13 * (1 - P(5, 0, .4))) * u, dy: -1.05 * f, color: C.max, bold: true, size: .9 }); // 帯の外にある割合
+          if (st < 5) g.text(m, y0, `${s.lv}%`, { fixed: true, dy: -1.6 * f, color: C.gold, bold: true, size: 1.1 }); }
+        g.seg([m, 0], [m, yl], { color: C.accent, w: 3 }).seg([m, y0], [m, c(m)], { color: C.accent, w: st < 5 && band ? 1.5 : 3, dash: st < 5 && band > 0 });
+        g.fn(c, { color: C.sub, w: 3.4 }).text(g.x0, 1, '\\bar{X} の分布', { fixed: true, anchor: 'l', dy: .95 * f, color: C.sub, bold: true });
+        g.seg([g.x0, y0], [g.x1, y0], { color: C.ink, w: 1.8 }).text(m, y0, 'm', { fixed: true, dy: f * .85, bold: true, color: C.accent });
+        // d：m から帯の端まで。段階2で、同じ長さのまま標本平均の左右へ移す
+        const E = M.pick(s.k, s.n, s.lv), yd = yl * .9, ex = [[E.hit, yl * .6, P(2, 0, .25), P(2, .25, 1), 2], [E.miss, yl * .22, P(4, 0, .25), P(4, .25, 1), 4]], fade = 1 - P(5, 0, .3);
+        const len = (x0, x1, y, o) => { const t = 5 * u / g.ky; g.seg([x0, y], [x1, y], { color: C.gold, w: 5, op: o }).seg([x0, y - t], [x0, y + t], { color: C.gold, w: 2.5, op: o }).seg([x1, y - t], [x1, y + t], { color: C.gold, w: 2.5, op: o }); };
+        if (band === 1 && fade > 0) { for (const e of [-1, 1]) { len(m, m + e * h, yd, fade); if (fade === 1) g.text(m + e * h / 2, yd, 'd', { fixed: true, dy: .85 * f, color: C.gold, bold: true }); }
+          for (const [q, y, on, mv, at] of ex) { if (!q || on <= 0) continue; const col = q.hit ? C.main : C.max, x = m + (q.x - m) * mv, Y = yd + (y - yd) * mv;
+            g.pt(q.x, y0, { color: col, r: 6, open: !q.hit }).seg([q.x, y0], [q.x, y], { color: col, w: 1.6, dash: true, op: fade }).pt(q.x, y, { color: col, r: 7, open: !q.hit });
+            if (mv < 1) { for (const e of [-1, 1]) len(x, x + e * h, Y, 1); continue; }
+            g.seg([q.lo, y], [q.hi, y], { color: col, w: 5, dash: !q.hit, op: fade }); for (const e of [q.lo, q.hi]) g.seg([e, y - 6 * u / g.ky], [e, y + 6 * u / g.ky], { color: col, w: 3, op: fade });
+            if (fade < 1) continue; const s0 = q.x > m ? -1 : 1; for (const e of [-1, 1]) g.text(q.x + e * h * ([.5, .3, .72].find(t => Math.abs(q.x + e * h * t - m) * g.kx > .8 * f) ?? .5), y, 'd', { fixed: true, dy: .9 * f, color: C.gold, bold: true });
+            if (st >= (at === 2 ? 3 : 4)) { g.seg([q.x, y], [m, y], { color: C.accent, w: 8, op: .55 }); if (q.hit) g.text(s0 > 0 ? q.lo : q.hi, y, 'm を含む', { fixed: true, anchor: s0 > 0 ? 'r' : 'l', dx: -s0 * 8 * u, color: col, bold: true }); else g.text(m, y, 'm を含まない', { fixed: true, anchor: s0 > 0 ? 'l' : 'r', dx: s0 * 9 * u, color: col, bold: true }); /* 区間が届いていない側に書く */ } } }
+        if (all > 0) { const dy = yl / (L + .6), w = clamp(dy * H * .42 / u, 2, 4.6);
+          r.rows.forEach((q, i) => { if (i >= all * L) return; const miss = !q.hit, col = miss ? C.max : C.main, y = yl - (i + .9) * dy;
+            const lw = miss ? w * 1.35 : w * .8, cap = lw * u / 2 / g.kx; // 丸い端の分だけ縮め、見た目の端を正しい値にする
+            g.seg([q.lo + cap, y], [q.hi - cap, y], { color: col, w: lw, op: miss ? 1 : .62, dash: miss ? `${(8 * u).toFixed(1)} ${(5 * u).toFixed(1)}` : false });
+            g.pt(q.x, y, { color: col, r: clamp(dy * H * .4 / u, 2.6, miss ? 6 : 4.4), open: miss }); }); }
       } }
   ],
-  table: s => { const r = S(s), c = s.k * L - M.total(s.k, s.n, s.lv).pop(); return { title: '$m$ を含まない区間', rows: [
+  table: s => { if (s.st < 5) return null; const r = S(s), rt = Math.sqrt(s.n), c = s.k * L - M.total(s.k, s.n, s.lv).pop(); return { title: '$m$ を含まない区間の本数', rows: [
     ['今回の $40$ 本', { calc: 'now', label: '本数', ask: 'を数える', value: `$${L - r.hits}$ 本` }],
-    [`$${s.k}$ 回目まで`, { calc: 'avg', label: '平均', value: `$\\dfrac{${c}}{${s.k}}${eq(c / s.k)}$ 本` }]] }; },
+    [`$${s.k}$ 回目まで`, { calc: 'avg', label: '平均', value: `$\\dfrac{${c}}{${s.k}}${eq(c / s.k)}$ 本` }], ['区間の幅', { calc: 'w', label: `$2\\times${zc(s)}\\times\\dfrac{10}{${Number.isInteger(rt) ? rt : `\\sqrt{${s.n}}`}}$`, value: `${/=/.test(eq(2 * r.h)) ? '' : '約 '}$${num(2 * r.h)}$` }]] }; },
+  readout: s => s.st < 2 ? [] : [['信頼区間', `$\\overline X-${D(s)}\\leqq m\\leqq\\overline X+${D(s)}$`, C.main]],
   points: [
     '信頼度 $95\\%$：$\\overline{X}-1.96\\dfrac{\\sigma}{\\sqrt n}\\leqq m\\leqq\\overline{X}+1.96\\dfrac{\\sigma}{\\sqrt n}$（$99\\%$ は $2.58$）',
     '$95\\%$ は「何度もくり返すと、作った区間の約 $95\\%$ が $m$ を含む」という意味。',
@@ -71,6 +68,6 @@ MA.define({
     { level: '発展', q: '母比率 $p$ を信頼度 $95\\%$ で推定する。標本比率 $R$ がどんな値になっても信頼区間の幅が $0.05$ 以下になるようにしたい。標本の大きさ $n$ を少なくともいくつにすればよいか。', hint: '$R(1-R)$ の最大値を平方完成で求める。',
       a: '$R(1-R)=-\\left(R-\\dfrac12\\right)^2+\\dfrac14\\leqq\\dfrac14$ なので、幅は最大で $2\\times1.96\\times\\dfrac{1}{2\\sqrt n}=\\dfrac{1.96}{\\sqrt n}$（$R=\\dfrac12$ のとき）。<br>$\\dfrac{1.96}{\\sqrt n}\\leqq0.05$ より $\\sqrt n\\geqq39.2$、$n\\geqq1536.64$。よって少なくとも $1537$。' }
   ],
-  thumb: { k: 5, n: 25 }, thumbPlot: 0
+  thumb: { k: 5, n: 25, st: 5 }, thumbPlot: 0
 });
 })();

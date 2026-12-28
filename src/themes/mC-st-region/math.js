@@ -26,5 +26,9 @@ MA.math['mC-st-region'] = (() => {
     for (const [a, b, k, r] of c.rows) { if (k === 'le' || k === 'in') cut(a, (k === 'in' ? r[1] : r) - b * t, true); if (k === 'ge' || k === 'in') cut(a, (k === 'in' ? r[0] : r) - b * t, false); }
     return hi < lo - EPS ? null : [lo, Math.max(lo, hi)];
   };
-  return { slice, cond, at, det, coord, value, holds, inside };
+  /** 値を u に決めたときの線分の両端 (s,t)。tri: s+t=u、half: 2s+t=u、par: t=u */
+  const slab = (id, u) => id === 'par' ? [[0, u], [1, u]] : [[id === 'half' ? u / 2 : u, 0], [0, u]];
+  /** 線分が 0 から u まで動いたときに通った図形の頂点 (s,t) */
+  const swept = (id, u) => id === 'par' ? [[0, 0], [1, 0], [1, u], [0, u]] : [[0, 0], ...slab(id, u)];
+  return { slice, cond, at, det, coord, value, holds, inside, slab, swept };
 })();

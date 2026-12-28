@@ -16,5 +16,11 @@ MA.math['mA-ceva-menelaus'] = (() => {
     const D = none ? null : d > 0 ? mix(A, B, r / (N - q)) : mix(A, C, (N - q) / r);
     return { Q, R, none, D, side: none ? '' : d > 0 ? 'C' : 'B', P: none ? null : mix(B, C, n / d), ratios: [none ? null : red(n, m), red(q, N - q), red(r, N - r)] };
   };
-  return { N, A1, A, B, C, ceva, mene, red, mix };
+  /** 点 v から直線 pq への垂線の足 */
+  const foot = (v, p, q) => { const d = [q[0] - p[0], q[1] - p[1]], k = ((v[0] - p[0]) * d[0] + (v[1] - p[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2); return [p[0] + d[0] * k, p[1] + d[1] * k]; };
+  /** チェバ：直線 v-w（w は対辺の上の点）に、残りの2頂点 e,f から下ろした垂線の足 */
+  const feet = (i, r) => { const [v, w, e, f] = [[A1, r.P, B, C], [B, r.Q, C, A1], [C, r.R, A1, B]][i]; return { v, w, e, f, H: foot(e, v, w), K: foot(f, v, w) }; };
+  /** メネラウス：ℓ に平行な線で、1本の辺の上の点 X を、D のある辺の上の点 Y へ移す。k=0: BC の上（端→P）、k=1: もう1つの辺の上（→A） */
+  const sweep = (z, k, u) => { const c = z.side === 'C', [X0, X1, Y0, Y1] = k === 0 ? (c ? [B, z.P, B, z.R] : [C, z.P, C, z.Q]) : c ? [C, A, z.D, A] : [B, A, z.D, A]; return { X0, X1, Y0, Y1, X: mix(X0, X1, u), Y: mix(Y0, Y1, u) }; };
+  return { N, A1, A, B, C, ceva, mene, red, mix, foot, feet, sweep };
 })();

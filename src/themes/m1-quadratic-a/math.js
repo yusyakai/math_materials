@@ -18,5 +18,9 @@ MA.math['m1-quadratic-a'] = (() => {
   };
   /** 高さをくらべる3か所（左端・頂点・右端）：軸からの距離 d と y の値 v。頂点が定義域の外なら inside が false */
   const places = (mode, up, a) => { const { p, lo, hi, f } = setup(mode, up, a); return [lo, p, hi].map(x => ({ x, d: Math.abs(x - p), v: f(x), inside: x > lo - EPS && x < hi + EPS })); };
-  return { setup, solve, places };
+  /** 境目の a。near: 軸が定義域の端に来るとき、far: 軸が定義域の中央に来るとき（両端までの距離が等しい） */
+  const EDGE = { axis: { near: [0, 2], far: 1 }, right: { near: [2], far: 4 }, slide: { near: [0, 2], far: 1 } };
+  /** 左端を軸の反対側の、同じ高さの点へ移す途中（u: 0〜1）。軸からの線分 [x0,x1] は長さを変えずに横へ動く。軸が定義域の中にないときは移さない */
+  const fold = (mode, a, u) => { const { p, lo, hi, f } = setup(mode, false, a), d = p - lo, on = p > lo + EPS && p < hi - EPS; return { on, d, x0: lo + d * u, x1: p + d * u, to: p + d, y: f(lo) }; };
+  return { setup, solve, places, EDGE, fold };
 })();

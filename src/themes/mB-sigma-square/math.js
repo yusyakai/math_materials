@@ -11,7 +11,9 @@ MA.math['mB-sigma-square'] = (() => {
   const sum = n => n * (n + 1) * (2 * n + 1) / 6;
   /** 図の座標。三角形の下の辺の中央が原点 */
   const pos = (n, r, i) => [i - (r + 1) / 2, (n - r) * H];
-  /** 座標に最も近い場所 */
-  const nearest = (n, x, y) => { const r = Math.min(n, Math.max(1, Math.round(n - y / H))); return { r, i: Math.min(r, Math.max(1, Math.round(x + (r + 1) / 2))) }; };
-  return { H, dist, three, cells, count, sum, pos, nearest };
+  /** 三角形の重心のまわりに deg（反時計回り）だけ回した座標 */
+  const turn = (n, r, i, deg) => { const [x, y] = pos(n, r, i), c = (n - 1) * H / 3, w = deg * Math.PI / 180; return [x * Math.cos(w) - (y - c) * Math.sin(w), c + x * Math.sin(w) + (y - c) * Math.cos(w)]; };
+  /** 見くらべる3つの場所：上の頂点 → 左下へ1つ → 右へ1つ */
+  const path = [[1, 1], [2, 1], [2, 2]];
+  return { H, dist, three, cells, count, sum, pos, turn, path };
 })();

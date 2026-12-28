@@ -8,5 +8,8 @@ MA.math['m2-box-volume'] = (() => {
   };
   /** V'=12x²-4(A+B)x+AB=0 の2つの解（小さいほうが定義域の中） */
   const roots = k => { const { A, B } = P[k], D = Math.sqrt(A * A - A * B + B * B); return [(A + B - D) / 6, (A + B + D) / 6]; };
-  return { P, at, roots };
+  /** 側面になる4枚を、底面の辺を軸に角 th だけ折り上げた位置（th=0：広げた厚紙、th=π/2：箱）。奥の2枚、手前の2枚の順。各4点は [底の辺の2点, 上の辺の2点] */
+  const flaps = (k, x, th) => { const { p, q } = at(k, x), c = x * Math.cos(th), z = x * Math.sin(th);
+    return [[[0, 0, 0], [0, q, 0], [-c, q, z], [-c, 0, z]], [[0, q, 0], [p, q, 0], [p, q + c, z], [0, q + c, z]], [[0, 0, 0], [p, 0, 0], [p, -c, z], [0, -c, z]], [[p, 0, 0], [p, q, 0], [p + c, q, z], [p + c, 0, z]]]; };
+  return { P, at, roots, flaps };
 })();

@@ -1,71 +1,55 @@
 (() => {
-const { C, num, clamp } = MA, M = MA.math['mB-hypothesis'];
+const { C, num, clamp, prog } = MA, M = MA.math['mB-hypothesis'];
 const key = n => 'x' + n, X = s => s[key(s.n)], S = s => M.solve({ n: s.n, x: X(s), side: s.side, lv: s.lv });
-const FS = w => clamp(w / 34, 15, 24), pad = w => { const f = FS(w); return [f * .5, 10, f * 2.1, 10]; };
+const FS = w => clamp(w / 34, 15, 24), pad = w => { const f = FS(w); return [f * .5, 10, f * 3.5, 10]; };
 /** 割り切れない値には「約」をつける */
 const ap = (v, d) => `${Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) < 1e-7 ? '' : '約 '}$${num(v, d)}$`;
 const near = (n, v) => clamp(Math.round(v), .3 * n, .7 * n);
 const at = (n, x, side = 'two', lv = 5) => ({ n, [key(n)]: x, side, lv });
 const GRIP = .62; // 動かす点の高さ（枠の高さに対する割合）。軸の目盛りに重ねない
-const Zmax = 5, marks = { 50: [18, 25, 32], 100: [40, 50, 60], 200: [86, 100, 114], 400: [180, 200, 220] };
-const base = (g, ticks) => { g.arrow([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.8, head: 8 }); for (const [x, t] of ticks) g.seg([x, 0], [x, g.uy(g.Y(0) + 6 * g.u)], { color: C.ink, w: 1.6 }).text(x, 0, t, { fixed: true, dy: g.fs * 1.25, color: '#334155' }); };
+const marks = { 50: [18, 25, 32], 100: [40, 50, 60], 200: [86, 100, 114], 400: [180, 200, 220] };
+const STEPS = s => { const r = S(s), two = s.side === 'two', q = `$p${two ? '\\neq' : '>'}\\frac12$`; return [
+  '表が $X$ 回出た。$p=\\frac12$ のときの平均 $\\frac n2$ とのずれは、たまたまか、硬貨のかたよりか。', 'まず $p=\\frac12$ だと仮定する（帰無仮説）。このときの $X$ の分布では、$\\frac n2$ から離れた回数ほど起こりにくい。',
+  two ? `起こりにくい両端から色をつけ、合わせて約 $${s.lv}\\%$ になる所で止める。ここが棄却域。` : `$p>\\frac12$ なら $X$ は大きくなるはず。右端から色をつけ、約 $${s.lv}\\%$ になる所で止める。ここが棄却域。`,
+  `境目は標準化して決める。平均 $\\frac n2$、標準偏差 $\\frac{\\sqrt n}2$ で標準化した $z$ が、$${two ? '\\pm' : ''}${r.c}$ になる所。`,
+  r.reject ? `$X$ は棄却域の中。$p=\\frac12$ なら約 $${s.lv}\\%$ しか起こらないことが起きた。だから $p=\\frac12$ を疑い、${q} と判断する。` : `$X$ は棄却域の外。$p=\\frac12$ でもふつうに起こる回数なので、${q} とは判断できない。`]; };
 MA.define({
   id: 'mB-hypothesis', subject: 'B', unit: '統計的な推測',
   title: '仮説検定と棄却域',
-  lead: 'コインを $n$ 回投げたら表が $X$ 回出た。「表の出る確率は $\\dfrac12$」という仮説を<b>疑ってよいのは、どこから</b>だろう。',
+  lead: 'コインを $n$ 回投げたら表が $X$ 回出た。「表の出る確率は $\\dfrac12$」という仮定のもとでは約 $5\\%$ しか起こらない範囲に入ったら、仮定を疑う。',
   problem: s => `硬貨を $n$ 回投げると、表が $X$ 回出た。表の出る確率 $p$ は $\\frac12$ ${s.side === 'two' ? 'ではない' : 'より大きい'}と判断してよいか。有意水準 $${s.lv}\\%$ で${s.side === 'two' ? '両側' : '片側'}検定せよ。`,
   vary: '$X$（表の出た回数）、$n$（投げた回数）',
   params: [
     { key: 'side', type: 'choice', pick: true, label: '検定', init: 'two', options: [['two', '両側'], ['right', '片側（右）']] },
+    { key: 'st', type: 'step', init: 0, ms: 1800, steps: STEPS },
     ...M.NS.map(n => ({ key: key(n), label: '$X$', name: '表の回数', min: .3 * n, max: .7 * n, step: 1, init: .56 * n, marks: marks[n], when: s => s.n === n })),
     { key: 'n', type: 'choice', label: '$n$', init: 100, options: M.NS.map(n => [n, `$${n}$`]), onset: (v, s) => ({ [key(v)]: near(v, X(s) / s.n * v) }) },
     { key: 'lv', type: 'choice', label: '有意水準', init: 5, options: [[5, '$5\\%$'], [1, '$1\\%$']] }
   ],
-  layout: 'col',
   plots: [
-    { ratio: .47, title: '$p=\\frac12$ のときの $X$ の分布と<b style="color:#d9480f">棄却域</b>',
-      view: (s, w) => ({ x: [.27 * s.n, .73 * s.n], y: [0, M.pmf(s.n, s.n / 2) * 1.26], pad: pad(w) }),
+    { ratio: .84, view: (s, w) => ({ x: [.27 * s.n, .73 * s.n], y: [0, M.pmf(s.n, s.n / 2) * 1.26], pad: pad(w) }),
       handles: (s, g) => [{ x: X(s), y: GRIP * g.y1, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, x) }) }],
       draw(g, s) {
-        const r = S(s), n = s.n, f = g.fs, two = s.side === 'two', x = r.x, top = g.y1;
-        if (r.hi - .5 < g.x1) g.vband(r.hi - .5, g.x1, { fill: C.max, fop: .1 }); if (two) g.vband(g.x0, r.lo + .5, { fill: C.max, fop: .1 });
-        for (let k = Math.ceil(g.x0 + .5); k <= g.x1 - .5; k++) { const on = k >= r.hi || (two && k <= r.lo), c = on ? C.max : C.main; g.rect(k - .5, 0, 1, M.pmf(n, k), { fill: c, fop: on ? .75 : .28, color: c, w: clamp(g.kx * .1, .3, 1.4) }); }
-        g.fn(v => M.pdf(v, r.m, r.sd), { color: C.main, w: 2.6 });
-        for (const b of two ? [r.lo + .5, r.hi - .5] : [r.hi - .5]) g.seg([b, 0], [b, top * .86], { color: C.max, w: 2.4, dash: true });
-        base(g, [[n / 2, String(n / 2)]]);
-        g.seg([r.hi - .5, 0], [g.x1, 0], { color: C.max, w: 7 }); if (two) g.seg([g.x0, 0], [r.lo + .5, 0], { color: C.max, w: 7 });
-        g.text(r.hi, 0, String(r.hi), { fixed: true, dy: 1.25 * f, color: C.max, bold: true, secret: true }); if (two) g.text(r.lo, 0, String(r.lo), { fixed: true, dy: 1.25 * f, color: C.max, bold: true, secret: true });
+        const r = S(s), n = s.n, st = s.st, P = (i, a, b) => prog(st, i, a, b), f = g.fs, u = g.u, two = s.side === 'two', x = r.x, top = g.y1, now = st === Math.round(st);
+        // 棄却域の境目。段階2で、端から内側へ、合わせて約 5%（1%）になる所まで動かす
+        const w = P(2), hi = g.x1 + (r.hi - .5 - g.x1) * w, lo = two ? g.x0 + (r.lo + .5 - g.x0) * w : g.x0 - 1;
+        if (w > 0) { g.vband(hi, g.x1, { fill: C.max, fop: .1 }); if (two) g.vband(g.x0, lo, { fill: C.max, fop: .1 }); }
+        const up = P(1); if (up > 0) for (let k = Math.ceil(g.x0 + .5); k <= g.x1 - .5; k++) { const on = w > 0 && (k > hi || two && k < lo), c = on ? C.max : C.main; g.rect(k - .5, 0, 1, M.pmf(n, k) * up, { fill: c, fop: on ? .75 : .28, color: c, w: clamp(g.kx * .1, .3, 1.4) }); }
+        if (st > 2) g.fn(v => M.pdf(v, r.m, r.sd), { color: C.main, w: 3, to: g.x0 + (g.x1 - g.x0) * P(3) });
+        if (w > 0) for (const b of two ? [lo, hi] : [hi]) g.seg([b, 0], [b, top * .86], { color: C.max, w: 2.4, dash: true });
+        g.arrow([g.x0, 0], [g.x1, 0], { color: C.ink, w: 1.8, head: 8 }); if (w > 0) { g.seg([hi, 0], [g.x1, 0], { color: C.max, w: 7 }); if (two) g.seg([g.x0, 0], [lo, 0], { color: C.max, w: 7 }); }
+        const row = (v, t, i, c, b) => g.text(v, 0, t, { fixed: true, dy: (i ? 2.75 : 1.25) * f, color: c, bold: b });
+        g.seg([n / 2, 0], [n / 2, g.uy(g.Y(0) + 6 * u)], { color: C.ink, w: 1.6 }); row(n / 2, String(n / 2), 0, '#334155');
+        if (w === 1) { row(r.hi, String(r.hi), 0, C.max, true); if (two) row(r.lo, String(r.lo), 0, C.max, true);
+          for (const e of two ? [-1, 1] : [1]) { const A = e > 0 ? r.hi : r.lo, B = e > 0 ? g.x1 : g.x0, t = [.55, .25, .8, .15, .88].map(k => A + (B - A) * k).find(v => Math.abs(v - x) * g.kx > 1.5 * f) ?? (A + B) / 2; g.text(t, .33 * top, two ? (s.lv === 5 ? '2.5%' : '0.5%') : `${s.lv}%`, { fixed: true, color: C.max, bold: true }); } }
+        if (P(3) === 1) { g.text(g.x0, 0, 'z', { fixed: true, anchor: 'l', dx: 4, dy: 2.75 * f, bold: true }); row(n / 2, '0', 1, '#334155'); for (const e of two ? [-1, 1] : [1]) row(n / 2 + e * r.c * r.sd, num(e * r.c), 1, C.max, true); }
         const e = x > .64 * n ? 'r' : x < .36 * n ? 'l' : 'm';
-        g.seg([x, 0], [x, top * .87], { color: C.accent, w: 4 }).pt(x, 0, { color: C.accent, r: 7, open: !r.reject }).pt(x, GRIP * top, { color: C.accent, r: 8 });
+        g.seg([x, 0], [x, top * .87], { color: C.accent, w: 4 }).pt(x, 0, { color: C.accent, r: 7, open: !(r.reject && st >= 4) }).pt(x, GRIP * top, { color: C.accent, r: 8 });
         g.text(x, top * .935, 'X', { fixed: true, anchor: e, dx: e === 'r' ? 8 : e === 'l' ? -8 : 0, color: C.accent, bold: true });
-      } },
-    { ratio: .47, title: '標準化した $z$ の分布と<b style="color:#d9480f">棄却域</b>',
-      view: (s, w) => ({ x: [-5.2, 5.2], y: [0, .5], pad: pad(w) }),
-      handles: s => [{ x: clamp(S(s).z, -Zmax, Zmax), y: GRIP * .5, name: '表の回数', move: (x, y, q) => ({ [key(q.n)]: near(q.n, q.n / 2 + x * Math.sqrt(q.n) / 2) }) }],
-      draw(g, s) {
-        const r = S(s), f = g.fs, u = g.u, two = s.side === 'two', out = Math.abs(r.z) > Zmax, z = clamp(r.z, -Zmax, Zmax), sides = two ? [-1, 1] : [1];
-        g.area(M.pdf, () => 0, two ? -r.c : g.x0, r.c, { fill: C.main, fop: .13 });
-        for (const e of sides) {
-          g.vband(e > 0 ? r.c : g.x0, e > 0 ? g.x1 : -r.c, { fill: C.max, fop: .1 });
-          g.area(M.pdf, () => 0, e > 0 ? r.c : g.x0, e > 0 ? g.x1 : -r.c, { fill: C.max, fop: .75 });
-          g.seg([e * r.c, 0], [e * r.c, .3], { color: C.max, w: 2.6, dash: true });
-        }
-        g.fn(M.pdf, { color: C.main, w: 4 });
-        base(g, [[0, '0']]);
-        for (const e of sides) {
-          g.seg([e * r.c, 0], [e * 5.05, 0], { color: C.max, w: 7 }).pt(e * r.c, 0, { color: C.max, r: 6, open: true });
-          g.text(e * r.c, 0, num(e * r.c), { fixed: true, dy: 1.25 * f, color: C.max, bold: true });
-          const d = e * z, t = d > 2.3 && d < 3.9 ? Math.min(d + .85, 4.6) : 3.2; // 確率の文字は、データの線をよけて置く
-          g.text(e * t, .075, two ? (s.lv === 5 ? '2.5%' : '0.5%') : `${s.lv}%`, { fixed: true, color: C.max, bold: true });
-        }
-        const lt = Math.abs(z) > 3.6;
-        g.seg([z, 0], [z, .435], { color: C.accent, w: 4 }).pt(z, 0, { color: C.accent, r: 7, open: !r.reject }).pt(z, GRIP * .5, { color: C.accent, r: 8 });
-        if (out) g.arrow([z - Math.sign(z) * .9, .4], [z, .4], { color: C.accent, w: 3 });
-        g.text(z, .468, `z${out ? '（図の外）' : ''}`, { fixed: true, anchor: lt ? (z > 0 ? 'r' : 'l') : 'm', dx: lt ? Math.sign(z) * 6 * u : 0, color: C.accent, bold: true });
       } }
   ],
-  thumb: at(100, 62), thumbPlot: 1,
-  table: (s, on) => { const r = S(s), two = s.side === 'two', v = two ? '|z|' : 'z', q = `$p${two ? '\\neq' : '>'}\\frac12$ `; return {
+  thumb: { ...at(100, 62), st: 4 }, thumbPlot: 0,
+  table: (s, on) => { if (s.st < 3) return null; const r = S(s), two = s.side === 'two', v = two ? '|z|' : 'z', q = `$p${two ? '\\neq' : '>'}\\frac12$ `; return {
     rows: [['棄却域', `$${v}>${r.c}$`], ['標準化', { calc: 'z', label: `$z=\\dfrac{${s.n === 50 ? `${r.x}-25}{\\sqrt{12.5}` : s.n === 200 ? `${r.x}-100}{\\sqrt{50}` : `${r.x}-${s.n / 2}}{${r.sd}`}}$`, value: ap(r.z, 2) }]],
     note: on('z') ? (r.reject ? `棄却域に入る。${q}と判断してよい` : `棄却域に入らない。${q}とは判断できない`) : '' }; },
   points: [

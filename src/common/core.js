@@ -229,12 +229,10 @@ class Plot {
     const f = (o.size || 1) * this.fs, z = measure(parse(t), f), d = (o.gap ?? 5 * this.u) + Math.abs(n[0]) * z.w / 2 + Math.abs(n[1]) * f * .42;
     return this.text(this.ux(m[0] + n[0] * d), this.uy(m[1] + n[1] * d), t, { ...o, fixed: true, anchor: 'm' });
   }
-  /** fn の中で描いたものは「結果をかくす」で図からも消える */
-  secret(fn) { const b = this.b.length, t = this.top.length, l = this.labels.length, k = (this.fixedLab || []).length; fn(this); const wrap = (A, i) => { if (A.length > i) A.splice(i, A.length - i, `<g class="secret">${A.slice(i).join('')}</g>`); }; wrap(this.b, b); wrap(this.top, t); this.labels.slice(l).forEach(x => { x.o = { ...x.o, secret: true }; }); (this.fixedLab || []).slice(k).forEach(x => { x.o = { ...x.o, secret: true }; }); return this; }
   _emit(ns, f, x, base, m, o, l) {
     if (l) this.labs.push({ t: l.t, px: l.px, py: l.py, x, y: base - m.up, w: m.w, h: m.up + m.dn, fixed: !!o.fixed }); // 位置の検査用
     this.boxes.push([x, base - m.up, x + m.w, base + m.dn, 1]); if (this.mute) return;
-    const g = `class="lab${o.secret ? ' secret' : ''}" fill="${o.color || C.ink}" stroke="${o.color || C.ink}"${o.bold ? ' font-weight="700"' : ''}`;
+    const g = `class="lab" fill="${o.color || C.ink}" stroke="${o.color || C.ink}"${o.bold ? ' font-weight="700"' : ''}`;
     const body = plain(ns) ? `<text x="${r1(x + m.w / 2)}" y="${r1(base)}" text-anchor="middle" font-size="${r1(f)}" xml:space="preserve">${inline(ns, f)}</text>` : placed(ns, x, base, f);
     this.top.push(`<g ${g}>${body}</g>`);
   }
@@ -262,7 +260,10 @@ MA.Plot = Plot;
 
 /* ---------- テーマの状態 ---------- */
 MA.initState = t => Object.fromEntries((t.params || []).map(p => [p.key, p.init]));
-MA.fix = (t, s) => { for (const p of t.params) if (p.type === 'range' || !p.type) { let v = +s[p.key]; if (!Number.isFinite(v)) v = p.init; const st = p.step || .1; s[p.key] = MA.round(MA.clamp(p.min + Math.round((v - p.min) / st) * st, p.min, p.max), 8); } else if (p.type === 'choice') { if (!p.options.some(o => o[0] === s[p.key])) { const h = p.options.find(o => String(o[0]) === String(s[p.key])); s[p.key] = h ? h[0] : p.init; } } else s[p.key] = s[p.key] === true || s[p.key] === 'true' || s[p.key] === '1'; if (t.normalize) Object.assign(s, t.normalize(s)); return s; };
+/** 段階の説明文の列（設定で変わるときは関数）と、段階 i の進み具合（0：まだ、1：済み。途中はなめらかに。from,to で段階の中の区間を指定） */
+MA.stepsOf = (p, s) => typeof p.steps === 'function' ? p.steps(s) : p.steps;
+MA.prog = (v, i, from = 0, to = 1) => { const x = MA.clamp((v - i + 1 - from) / (to - from), 0, 1); return x * x * (3 - 2 * x); };
+MA.fix = (t, s) => { for (const p of t.params) if (p.type === 'step') { const v = +s[p.key]; s[p.key] = MA.round(MA.clamp(Number.isFinite(v) ? v : p.init, 0, MA.stepsOf(p, s).length - 1), 3); } else if (p.type === 'range' || !p.type) { let v = +s[p.key]; if (!Number.isFinite(v)) v = p.init; const st = p.step || .1; s[p.key] = MA.round(MA.clamp(p.min + Math.round((v - p.min) / st) * st, p.min, p.max), 8); } else if (p.type === 'choice') { if (!p.options.some(o => o[0] === s[p.key])) { const h = p.options.find(o => String(o[0]) === String(s[p.key])); s[p.key] = h ? h[0] : p.init; } } else s[p.key] = s[p.key] === true || s[p.key] === 'true' || s[p.key] === '1'; if (t.normalize) Object.assign(s, t.normalize(s)); return s; };
 /** 図1枚を文字列で作る */
 MA.render = (t, i, s, w, h, fs, mute) => { const d = t.plots[i], v = typeof d.view === 'function' ? d.view(s, w, h) : d.view, g = new Plot(w, h, { ...v, fs, mute }); d.draw(g, s); return g; };
 /** 値の表。セルは文字列か、計算ボタン { calc:名前, label:'$\\dfrac{a}{\\sin A}$', value:'$10$' }。open に名前があるボタンは結果に変わる */
@@ -279,34 +280,39 @@ MA.subjName = k => SUBJ.find(s => s[0] === k)[1];
 MA.body = t => { // 要点・練習。Nodeの検査でも使う
   const st = (s, l) => s ? `<button class="set" type="button" data-set='${JSON.stringify(s)}'>${l}</button>` : '';
   return `<section class="ex"><h2>要点</h2><details class="ans"><summary>要点を開く</summary><div class="explain"><ul>${t.points.map(x => `<li>${MA.html(x)}</li>`).join('')}</ul></div></details></section>
-<section class="pr"><h2>練習問題</h2><ol>${t.exercises.map(q => `<li><span class="lv">${q.level || '基本'}</span><div class="q">${MA.html(q.q)}</div>${q.hint ? `<details class="ans hint"><summary>ヒント</summary><div>${MA.html(q.hint)}</div></details>` : ''}<details class="ans"><summary>解答</summary><div>${MA.html(q.a)} ${st(q.show, '図で確かめる')}</div></details></li>`).join('')}</ol></section>`; };
+<section class="pr"><h2>練習問題</h2><ol>${t.exercises.map(q => `<li><span class="lv">${q.level || '基本'}</span><div class="q">${MA.html(q.q)}</div><div class="ha">${q.hint ? '<button type="button" class="tg th" data-t="h" aria-expanded="false">ヒント</button>' : ''}<button type="button" class="tg" data-t="a" aria-expanded="false">解答</button>${q.hint ? `<div class="hb h" hidden>${MA.html(q.hint)}</div>` : ''}<div class="hb a" hidden>${MA.html(q.a)} ${st(q.show, '図で確かめる')}</div></div></li>`).join('')}</ol></section>`; };
 
 MA.mount = (el, t, nav) => {
   const doc = root.document, s = MA.fix(t, { ...MA.initState(t), ...Object.fromEntries(new URLSearchParams(nav.query())) });
   const store = k => { try { return root.localStorage.getItem(k); } catch (e) { return null; } }, save = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { } };
   doc.title = `${t.title}｜${MA.subjName(t.subject)}`;
-  const ctl = l => l.map(p => {
+  const sp = t.params.find(p => p.type === 'step');
+  const ctl = l => l.filter(p => p !== sp).map(p => {
     const ty = p.type || 'range';
     if (ty === 'range') { const pos = v => `calc(var(--th)/2 + (100% - var(--th))*${(v - p.min) / (p.max - p.min)})`; return `<div class="ctl range" data-k="${p.key}"><div class="crow"><label for="p-${p.key}">${MA.html(p.label)}</label><output></output><button type="button" data-d="-1" aria-label="${p.name || p.key}を1目盛り減らす">−</button><button type="button" data-d="1" aria-label="${p.name || p.key}を1目盛り増やす">＋</button><button type="button" class="play" aria-label="${p.name || p.key}を自動で動かす">▶</button></div><div class="sl"><input id="p-${p.key}" type="range" min="${p.min}" max="${p.max}" step="${p.step || .1}">${(p.marks || []).map(m => `<i style="left:${pos(Array.isArray(m) ? m[0] : m)}"><b>${Array.isArray(m) ? m[1] : m}</b></i>`).join('')}</div></div>`; }
     if (ty === 'choice') return `<div class="ctl choice" data-k="${p.key}"><span class="cl">${MA.html(p.label)}</span><div class="seg" role="group">${p.options.map((o, i) => `<button type="button" data-i="${i}">${MA.html(o[1])}</button>`).join('')}</div></div>`;
     return `<div class="ctl toggle" data-k="${p.key}"><label><input type="checkbox"><span>${MA.html(p.label)}</span></label></div>`;
   }).join('');
-  el.innerHTML = `<header class="top"><a class="home" href="${nav.home}">一覧</a><div class="ttl"><span class="sb s${t.subject}">${MA.subjName(t.subject)}</span><h1>${t.title}</h1></div><div class="tools"><button type="button" id="b-hide" aria-pressed="false">結果をかくす</button><button type="button" id="b-big" aria-pressed="false">文字を大きく</button><button type="button" id="b-reset">最初に戻す</button></div></header>
-<main><div class="screen"><div class="problem"><div class="ptext"></div>${ctl(t.params.filter(p => p.pick))}</div><div class="stage"><div class="figs n${t.plots.length} ${t.layout || 'row'}">${t.plots.map((d, i) => `<figure>${d.title ? `<figcaption>${MA.html(d.title)}</figcaption>` : ''}<div class="fig" data-i="${i}" style="--ratio:${d.ratio || (t.plots.length > 1 ? .62 : .82)}"></div></figure>`).join('')}</div><aside><div class="controls">${ctl(t.params.filter(p => !p.pick))}</div><div class="panel" aria-live="off"></div></aside></div></div>${MA.body(t)}</main>`;
-  const $ = q => el.querySelector(q), $$ = q => [...el.querySelectorAll(q)], P = Object.fromEntries(t.params.map(p => [p.key, p])), figs = $$('.fig'); const open = new Set(); let raf = 0, timer = 0, drag = null, plots = [], ptext = '';
+  el.innerHTML = `<header class="top"><a class="home" href="${nav.home}">一覧</a><div class="ttl"><span class="sb s${t.subject}">${MA.subjName(t.subject)}</span><h1>${t.title}</h1></div></header>
+<main><div class="screen"><div class="problem"><div class="ptext"></div>${ctl(t.params.filter(p => p.pick))}</div><div class="stage"><div class="left">${sp ? `<div class="steps" data-s="${sp.key}"><div class="sbtn"><button type="button" class="sp">前へ</button><button type="button" class="sn">次へ</button><button type="button" class="sr">もう一度</button><span class="sc"></span></div><div class="scap" aria-live="polite"></div></div>` : ''}<div class="figs n${t.plots.length} ${t.layout || 'row'}"${t.cols ? ` style="--cols:${t.cols}"` : ''}>${t.plots.map((d, i) => `<figure>${d.title ? `<figcaption>${MA.html(d.title)}</figcaption>` : ''}<div class="fig" data-i="${i}" style="--ratio:${d.ratio || (t.plots.length > 1 ? .62 : .82)}"></div></figure>`).join('')}</div></div><aside><div class="controls">${ctl(t.params.filter(p => !p.pick))}</div><div class="panel" aria-live="off"></div></aside></div></div>${MA.body(t)}</main>`;
+  const $ = q => el.querySelector(q), $$ = q => [...el.querySelectorAll(q)], P = Object.fromEntries(t.params.map(p => [p.key, p])), figs = $$('.fig'); const open = new Set(); let raf = 0, timer = 0, drag = null, plots = [], ptext = '', scap = '', anim = 0;
   const link = () => { const i = MA.initState(t), q = new URLSearchParams(); for (const k in s) if (P[k] && s[k] !== i[k]) q.set(k, s[k]); nav.replace(q.toString()); };
-  const fsOf = (w, h) => { const big = doc.documentElement.classList.contains('big') ? 1.25 : 1; return MA.clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), 15, 24) * big; };
+  const fsOf = (w, h) => { return MA.clamp(Math.max(w / 34, w > 420 ? Math.sqrt(w * h) / 30 : 0), 15, 24); };
   const draw = () => { raf = 0;
     const pt = MA.problem(t, s); if (pt !== ptext) $('.ptext').innerHTML = ptext = pt;
-    let vis = 0; figs.forEach((f, i) => { const on = !t.plots[i].when || t.plots[i].when(s); f.parentElement.hidden = !on; vis += on; }); const fg = $('.figs'); fg.classList.remove('n1', 'n2', 'n3'); fg.classList.add('n' + vis);
+    let vis = 0; figs.forEach((f, i) => { const on = !t.plots[i].when || t.plots[i].when(s); f.parentElement.hidden = !on; vis += on; }); if (sp) { const on = !sp.when || sp.when(s), L = MA.stepsOf(sp, s), v = s[sp.key], n = Math.ceil(v - 1e-6), b = $('.steps'); b.hidden = !on; $('.sp').disabled = $('.sr').disabled = v <= 0; $('.sn').disabled = v >= L.length - 1; $('.sc').textContent = `${n + 1} / ${L.length}`; const h = L.map(x => MA.html(x)).join('|'); if (scap !== h) { scap = h; $('.scap').innerHTML = L.map(x => `<div>${MA.html(x)}</div>`).join(''); } [...$('.scap').children].forEach((d, i) => d.classList.toggle('on', i === n)); } const fg = $('.figs'); fg.classList.remove('n1', 'n2', 'n3'); fg.classList.add('n' + vis);
     figs.forEach((f, i) => { const w = Math.floor(f.clientWidth), h = Math.floor(f.clientHeight); if (w < 40 || h < 40) return; const g = plots[i] = MA.render(t, i, s, w, h, fsOf(w, h)); const hs = t.plots[i].handles ? t.plots[i].handles(s, g) : [];
       const keep = drag && drag.i === i; const html = g.svg(); if (keep) { f.querySelector('svg').outerHTML = html; } else f.innerHTML = html + hs.map((q, j) => `<div class="hd" data-j="${j}" title="${q.name || 'ドラッグできます'}"></div>`).join('');
       f.querySelectorAll('.hd').forEach((d, j) => { if (hs[j]) { d.style.left = g.X(hs[j].x) + 'px'; d.style.top = g.Y(hs[j].y) + 'px'; } }); });
     $('.panel').innerHTML = MA.panel(t, s, open);
-    $$('.ctl').forEach(c => { const p = P[c.dataset.k], v = s[p.key]; c.hidden = p.when ? !p.when(s) : false; if (c.classList.contains('range')) { const r = c.querySelector('input'); if (+r.value !== v) r.value = v; r.style.setProperty('--f', (v - p.min) / (p.max - p.min)); c.querySelector('output').innerHTML = MA.html('$=' + (p.show ? p.show(v, s) : MA.num(v, 4)) + '$'); } else if (c.classList.contains('choice')) c.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', p.options[i][0] === v)); else c.querySelector('input').checked = v; });
+    let shown = !!$('.panel').firstChild; $$('.ctl').forEach(c => { const p = P[c.dataset.k], v = s[p.key]; c.hidden = p.when ? !p.when(s) : false; if (!c.hidden && !p.pick) shown = true; if (c.classList.contains('range')) { const r = c.querySelector('input'); if (+r.value !== v) r.value = v; r.style.setProperty('--f', (v - p.min) / (p.max - p.min)); c.querySelector('output').innerHTML = MA.html('$=' + (p.show ? p.show(v, s) : MA.num(v, 4)) + '$'); } else if (c.classList.contains('choice')) c.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', p.options[i][0] === v)); else c.querySelector('input').checked = v; }); el.querySelector('aside').classList.toggle('none', !shown);
   };
   const req = () => { if (!raf) raf = root.requestAnimationFrame(draw); }, set = o => { Object.assign(s, o); MA.fix(t, s); req(); link(); };
-  const stop = () => { if (timer) { root.clearInterval(timer); timer = 0; $$('.play').forEach(b => { b.textContent = '▶'; }); } };
+  const halt = () => { if (anim) { root.cancelAnimationFrame(anim); anim = 0; } };
+  /** 段階を a から b へなめらかに進める */
+  const go = (a, b) => { halt(); const k = sp.key, ms = (sp.ms || 1400) * Math.abs(b - a); if (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) return set({ [k]: b }); let t0 = 0; const f = now => { t0 = t0 || now; const x = Math.min(1, (now - t0) / ms); anim = x < 1 ? root.requestAnimationFrame(f) : 0; set({ [k]: a + (b - a) * x }); }; set({ [k]: a }); anim = root.requestAnimationFrame(f); };
+  const stop = () => { halt(); if (timer) { root.clearInterval(timer); timer = 0; $$('.play').forEach(b => { b.textContent = '▶'; }); } };
+  if (sp) { const last = () => MA.stepsOf(sp, s).length - 1, up = () => Math.ceil(s[sp.key] - 1e-6); $('.sn').addEventListener('click', () => { const n = up(); stop(); if (s[sp.key] < n) set({ [sp.key]: n }); else if (n < last()) { if (sp.enter) set(sp.enter(n + 1, s) || {}); go(n, n + 1); } }); $('.sp').addEventListener('click', () => { stop(); set({ [sp.key]: up() - 1 }); }); $('.sr').addEventListener('click', () => { const n = up(); stop(); if (n > 0) go(n - 1, n); }); }
   $$('.ctl').forEach(c => { const p = P[c.dataset.k];
     if (c.classList.contains('range')) { const st = p.step || .1; c.querySelector('input').addEventListener('input', e => { stop(); set({ [p.key]: +e.target.value }); }); c.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { stop(); set({ [p.key]: s[p.key] + st * +b.dataset.d }); }));
       c.querySelector('.play').addEventListener('click', e => { const was = e.target.textContent === '■'; stop(); if (was) return; e.target.textContent = '■'; if (s[p.key] >= p.max) set({ [p.key]: p.min }); const n = Math.round((p.max - p.min) / st), dt = MA.clamp(7000 / n, 40, 900); timer = root.setInterval(() => { const v0 = s[p.key]; if (v0 >= p.max - 1e-9) return stop(); set({ [p.key]: v0 + st }); if (s[p.key] <= v0) stop(); }, dt); }); }
@@ -316,11 +322,8 @@ MA.mount = (el, t, nav) => {
     f.addEventListener('pointermove', e => { if (!drag || drag.i !== i || e.pointerId !== drag.id) return; const r = f.getBoundingClientRect(), g = plots[i], h = t.plots[i].handles(s, g)[drag.j]; if (h) set(h.move(g.ux(e.clientX - r.left), g.uy(e.clientY - r.top), s)); });
     const end = () => { if (drag) { drag = null; req(); } }; f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end); });
   el.addEventListener('click', e => { const b = e.target.closest('[data-set]'); if (b) { stop(); set({ ...MA.initState(t), ...JSON.parse(b.dataset.set) }); $('.screen').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
-  $('#b-reset').addEventListener('click', () => { stop(); open.clear(); set(MA.initState(t)); $$('details').forEach(d => { d.open = false; }); });
-  const tg = (id, cls, node, key) => { const b = $(id), up = v => { node.classList.toggle(cls, v); b.setAttribute('aria-pressed', v); req(); }; b.addEventListener('click', () => { const v = !node.classList.contains(cls); up(v); if (key) save(key, v ? 1 : 0); }); if (key) up(store(key) === '1'); return up; };
-  const hide = tg('#b-hide', 'hidden-result', el); $('#b-hide').addEventListener('click', () => { $('#b-hide').textContent = el.classList.contains('hidden-result') ? '結果を出す' : '結果をかくす'; }); hide(false);
-  $('.panel').addEventListener('click', e => { if (el.classList.contains('hidden-result')) return $('#b-hide').click(); const b = e.target.closest('[data-calc]'); if (b) { const k = b.dataset.calc; open.has(k) ? open.delete(k) : open.add(k); req(); } });
-  tg('#b-big', 'big', doc.documentElement, 'ma-big');
+  el.addEventListener('click', e => { const b = e.target.closest('.tg'); if (!b) return; const w = b.parentElement, d = w.querySelector(b.dataset.t === 'h' ? '.h' : '.a'); d.hidden = !d.hidden; b.setAttribute('aria-expanded', !d.hidden); w.classList.toggle('two', [...w.querySelectorAll('.hb')].filter(x => !x.hidden).length === 2); });
+  $('.panel').addEventListener('click', e => { const b = e.target.closest('[data-calc]'); if (b) { const k = b.dataset.calc; open.has(k) ? open.delete(k) : open.add(k); req(); } });
   const ro = root.ResizeObserver ? new ResizeObserver(req) : null; if (ro) figs.forEach(f => ro.observe(f)); draw(); MA.current = { t, s, set, draw, open };
   return () => { stop(); if (ro) ro.disconnect(); };
 };

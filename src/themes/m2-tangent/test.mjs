@@ -15,7 +15,7 @@ for (const k of Object.keys(G)) {
       for (let i = 0; i < 2; i++) { let r = 0; const q = cs.map(c => r = r * a + c); near(q.pop(), 0, 1e-9, `余り a=${a}`); cs.length = 0; cs.push(...q); } } });
   test(`${k} 虫めがね：A と B がいつも枠の中、縦横の比は元の図と同じ`, () => { const V = t.plots[0].view({ fn: k }), W = V.x[1] - V.x[0], H = V.y[1] - V.y[0]; for (const a of as) for (const h of hs) { const L = m.lens(k, a, h, W, H); for (const x of [a, a + h]) assert.ok(x >= L.x[0] && x <= L.x[1] && G[k](x) >= L.y[0] && G[k](x) <= L.y[1]); near((L.y[1] - L.y[0]) / (L.x[1] - L.x[0]), H / W, 1e-6, '比'); assert.ok(L.zoom > 1 && isFinite(L.zoom), `倍率 ${L.zoom}`); } });
 }
-test('表示：h=0 で決まらないと示し、全目盛りで NaN が出ない', () => { for (const fn of Object.keys(G)) for (const a of as) for (const h of [-1, -.01, 0, .01, 1]) { const r = JSON.stringify(t.readout({ fn, a, h, v: 'zoom', d: false })); assert.ok(!/NaN|Infinity|undefined/.test(r)); assert.equal(r.includes('決まらない'), h === 0); } });
+test('表示：h=0 で決まらないと示し、全目盛りで NaN が出ない', () => { for (const fn of Object.keys(G)) for (const a of as) for (const h of [-1, -.01, 0, .01, 1]) { const r = JSON.stringify(t.readout({ fn, a, h, st: 0 })); assert.ok(!/NaN|Infinity|undefined/.test(r)); assert.equal(r.includes('決まらない'), h === 0); } });
 test('発問3 x=0.5 での曲線と接線の縦のずれは h が 1/10 で 1/100', () => { const { m: p, b } = m.tangent('sq', .5), e = h => G.sq(.5 + h) - (p * (.5 + h) + b); near(e(1) / e(.1), 100, 1e-6, '比'); });
 test('練習1 平均変化率7・微分係数4', () => { const f = x => x * x + 2 * x; near((f(4) - f(1)) / 3, 7, 1e-12, '(1)'); for (const s of [1, -1]) near(oneSided(f, 1, s), 4, 1e-9, '(2)'); });
 test('練習2 微分係数12、途中式 12+3h', () => { const f = x => 3 * x * x; for (const h of [-1, -.1, .1, 1]) near((f(2 + h) - f(2)) / h, 12 + 3 * h, 1e-9, h); near(oneSided(f, 2, 1), 12, 1e-9, '極限'); });
@@ -32,3 +32,11 @@ test('表：6つの傾きが約分後の式の値と一致し、h が小さい�
     for (const j of [1, 2]) assert.ok(Math.abs(val(R[2][j]) - lim) <= Math.abs(val(R[1][j]) - lim) + 1e-4, '近づく');
     near(+t.table(s, () => true).note.match(/=(-?[\d.]+)\$/)[1], lim, 5.1e-5, '近づく値'); }
 });
+/** 画面の TeX の式を、a, h の式として計算する */
+const evalTex = (x, a, h) => Function('a', 'h', 'return ' + x.split('=').pop().replace(/\\textcolor\{[^}]*\}\{(.*)\}$/, '$1').replace(/\\dfrac(\d)(\d)/g, '($1/$2)').replace(/(\)|\d|a|h)(?=[ah(])/g, '$1*').replace(/\^/g, '**').replace(/^-/, '0-').replace(/\(-/g, '(0-'))(a, h);
+test('段階の式：縦の差・h で割った式・近づく先が、関数の値と差の商の外挿に一致（全関数・全目盛り）', () => { const p = t.params.find(x => x.type === 'step'), ex = (L, re) => re.exec(L)[1];
+  for (const k of Object.keys(G)) { const L = p.steps({ fn: k, a: .5, h: 1 }), D = ex(L[2], /縦の差は \$(.*?)\$。/), q = ex(L[2], /傾きは \$(.*)\$$/), z = ex(L[3], /傾きは \$(.*?)\$ に近づく/); assert.equal(L.length, 6); assert.ok(L[3].includes(q) && L[4].includes(z));
+    for (const a of as) { near(evalTex(z, a, 0), oneSided(G[k], a, 1), 1e-9, `${k} ${a} ${z}`); for (const h of [-1, -.3, .1, .7, 1]) { near(evalTex(D, a, h), G[k](a + h) - G[k](a), 1e-9, `${k} 縦の差 ${D}`); near(evalTex(q, a, h), (G[k](a + h) - G[k](a)) / h, 1e-9, `${k} ${q}`); } } }
+  assert.match(p.steps({ fn: 'sq', a: 0, h: 0 })[1], /決まらない/); });
+test('段階3：h は符号を変えず、0 にならずに 0.01 まで小さくなり、傾きは微分係数に近づく', () => { for (const h of hs) { let o = 1e9; for (const q of MA.range(0, 1, .1)) { const v = m.shrink(h, q); assert.ok(Math.abs(v) > .0099 && Math.abs(v) <= o + 1e-12, `${h} ${q}`); if (h) assert.equal(Math.sign(v), Math.sign(h)); o = Math.abs(v); } near(m.shrink(h, 0), h || 1, 1e-12, ''); near(o, .01, 1e-12, ''); }
+  for (const fn of Object.keys(G)) for (const a of as) { const r = s => +t.readout({ fn, a, h: 1, st: s })[0][1].match(/(-?[\d.]+)\$$/)[1]; near(r(3), oneSided(G[fn], a, 1), .07, 'h=0.01'); near(r(4), oneSided(G[fn], a, 1), 5.1e-5, '接線'); } });

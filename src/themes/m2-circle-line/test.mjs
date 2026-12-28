@@ -39,3 +39,10 @@ test('表：2つのボタンの値の大小が、円周を1周して数えた共
   for (const [o, n, r] of all) { const s = MA.fix(t, { ...MA.initState(t), ...o }), T = t.table(s, () => true), at = JSON.stringify(o); assert.equal(side(r, v(T.rows[0][1])), n - 1, at); if (o.i === m.V) assert.equal(typeof T.rows[1][1], 'string'); else assert.equal(side(v(T.rows[1][1]), 0), n - 1, at);
     assert.match(T.note, new RegExp(['共有点なし', '接する', '2点で交わる'][n])); assert.equal(t.table(s, k => k === 'D').note, ''); if (o.mode === 'spin') assert.equal(t.readout(s)[0][0], n === 1 ? '接線' : '今の直線'); }
 });
+test('段階の理由：HA²=r²−d²、H は直線の上で O に最も近い点、境目の直線は接線（別に数えた共有点と合う）', () => {
+  for (const o of [...MA.range(-7, 7, .5).map(k => m.slide(k)), ...m.DIR.map((_, i) => m.spin(i))]) { const w = walk(0, 0, o.R, (x, y) => o.b * (x - o.H[0]) - o.a * (y - o.H[1])); for (const p of w) near((p[0] - o.H[0]) ** 2 + (p[1] - o.H[1]) ** 2, o.R - o.d ** 2, 1e-5, 'HA²'); for (const q of [-2, -.1, .1, 3]) assert.ok(Math.hypot(o.H[0] + q * o.a, o.H[1] + q * o.b) > o.d, 'H が最も近い'); }
+  assert.equal(walk(0, 0, 4, (x, y) => y + 3 * x / 4 - 5 / 2).length, 1); assert.equal(walk(0, 0, 4, x => x - 2).length, 1); near(-3 / 4 * 2 + 5 / 2, 1, 1e-12, '(2,1)');
+  let n = []; for (const k of MA.range(-20, 20, .25)) if (Math.abs(Math.abs(1 - 2 * k) / Math.sqrt(k * k + 1) - 2) < 1e-12) n.push(k); assert.deepEqual([...n], [-.75]); });
+test('段階：説明は共有点の個数と合い、答え（場合分け）は途中まで出ない（全目盛り）', () => { const p = t.params.find(x => x.type === 'step');
+  for (const k of MA.range(-7, 7, .5)) { const L = p.steps({ mode: 'slide', k }), c = walk(0, 0, 5, (x, y) => y - 2 * x - k).length; assert.equal(L.length, 6); assert.match(L[2], [/共有点はない/, /接する/, /両側/][c]); for (const st of [0, .5, 1, 2, 2.5, 3, 4, 5]) assert.equal(t.cases({ mode: 'slide', k, st }).groups.length, st > 2 ? 1 : 0); }
+  m.DIR.forEach((_, i) => { assert.equal(p.steps({ mode: 'spin', i }).length, 4); assert.equal(t.cases({ mode: 'spin', i, st: 0 }).groups.length, 0); }); });

@@ -29,10 +29,12 @@ MA.math['mA-two-circles'] = (() => {
     const t = tangents(r1, r2, d).find(x => x.kind === kind && !x.one); if (!t) return null; const n = t.n, a = kind === 'int' ? r1 + r2 : r1 - r2;
     return a >= 0 ? { t, H: [a * n[0], a * n[1]], o: [0, 0], p: [d, 0] } : { t, H: [d - a * n[0], -a * n[1]], o: [d, 0], p: [0, 0] };
   };
+  /** 接点を結ぶ線分を、向きと長さを変えずに、短い方の半径にそって中心までずらす途中（u:0〜1）。u=1 で H と中心 p を結ぶ線分になる */
+  const slide = (f, u) => { const [a, b] = f.o[0] === 0 ? [f.t.T1, f.t.T2] : [f.t.T2, f.t.T1], v = [f.p[0] - b[0], f.p[1] - b[1]]; return { a, b, A: [a[0] + v[0] * u, a[1] + v[1] * u], B: [b[0] + v[0] * u, b[1] + v[1] * u] }; };
   /** 2円の交点（接するときは1つ） */
   const meet = (r1, r2, d) => {
     const k = relation(r1, r2, d); if (k < 1 || k > 3) return [];
     const x = (d * d + r1 * r1 - r2 * r2) / (2 * d), y = Math.sqrt(Math.max(0, r1 * r1 - x * x)); return k === 2 ? [[x, y], [x, -y]] : [[x, 0]];
   };
-  return { relation, tangents, ext2, int2, foot, meet };
+  return { relation, tangents, ext2, int2, foot, slide, meet };
 })();

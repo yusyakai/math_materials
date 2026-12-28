@@ -25,5 +25,7 @@ MA.math['m2-cubic-roots'] = (() => {
     return r.map(o => ({ x: Math.abs(o.t + q.h) < EPS ? 0 : o.t + q.h, m: o.m })).sort((x, y) => x.x - y.x);
   };
   const count = rs => ({ n: rs.length, pos: rs.filter(r => r.x > 0).length, neg: rs.filter(r => r.x < 0).length, zero: rs.filter(r => r.x === 0).length });
-  return { F, byP, val, der, ext, roots, count };
+  /** 接線の見本をかく x：f'(x) の符号で区切った区間ごとに1つ */
+  const spots = q => { const e = ext(q); if (!e) return [q.h - 1, q.h + 1]; const r = Math.sqrt(q.P); return [q.h - 1.45 * r, q.h, q.h + 1.45 * r]; };
+  return { spots, F, byP, val, der, ext, roots, count };
 })();

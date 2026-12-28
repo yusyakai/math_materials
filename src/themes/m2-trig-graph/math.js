@@ -16,5 +16,7 @@ MA.math['m2-trig-graph'] = (() => {
   const unwrap = (ang, now, lo, hi) => { const b = Math.round(ang / U); let n = b + 24 * Math.round((now - b) / 24); while (n < lo) n += 24; while (n > hi) n -= 24; return n < lo ? lo : n; };
   /** y = a f(bθ − c)。c は π/12 の整数倍 cn。周期・平行移動は π/12 を単位にした数で返す */
   const wave = (fn, a, b, cn) => ({ f: x => a * F[fn](b * x - cn * U), g: x => a * F[fn](b * x), amp: fn === 'tan' ? null : a, period: (fn === 'tan' ? 12 : 24) / b, shift: cn / b });
-  return { U, sin, cos, tan, value, F, unwrap, wave };
+  /** 1周の段階（x：0→1）。はじめの 85% で角 0 から 2π まで進み、残りでいまの n へもどる。max：グラフをかき終えた所。n は π/12 の何倍か */
+  const sweep = (x, n) => x <= 0 ? { n, max: 0 } : x >= 1 ? { n, max: 24 } : x < .1 ? { n: n * (1 - x / .1), max: 0 } : x <= .85 ? { n: 24 * (x - .1) / .75, max: 24 * (x - .1) / .75 } : { n: 24 + (n - 24) * (x - .85) / .15, max: 24 };
+  return { U, sweep, sin, cos, tan, value, F, unwrap, wave };
 })();

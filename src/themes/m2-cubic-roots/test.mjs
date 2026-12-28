@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { load } from '../../../scripts/lib.mjs';
-const { m, MA } = load('m2-cubic-roots');
+const { m, t, MA } = load('m2-cubic-roots');
 const near = (a, b, e, msg) => assert.ok(Math.abs(a - b) <= e, `${msg}: ${a} ≠ ${b}`);
 /** 別の方法：刻み1/256（整数の点をちょうど通る）で符号の変化を探し、二分法で解を求める */
 const search = (f, lo, hi, step = 1 / 256) => {
@@ -47,3 +47,20 @@ test('練習2 x³−3x²−9x+5=0 は3個', () => { const f = x => x ** 3 - 3 * 
 test('練習3 正の解2個・負の解1個は −7<a<0', () => { const f = x => 2 * x ** 3 + 3 * x * x - 12 * x, b = peaks(f, -5, 5); assert.deepEqual([b.max, b.min], [[[-2, 20]], [[1, -7]]]); for (const a of MA.range(-10, 22, .25)) { const r = search(x => f(x) - a, -8, 8); assert.equal(a > -7 && a < 0, r.filter(x => x > 1e-9).length === 2 && r.filter(x => x < -1e-9).length === 1, a); } });
 test('練習4 極値をもたない k の範囲', () => { for (const k of MA.range(-5, 5, .25)) { const b = peaks(x => x ** 3 + k * x * x + 3 * x + 1, -6, 6); assert.equal(Math.abs(k) <= 3, b.max.length + b.min.length === 0, k); } });
 test('練習5 x³−3a²x+16=0 の個数', () => { for (const a of MA.range(.25, 4, .25)) assert.equal(a < 2 ? 1 : a === 2 ? 2 : 3, cnt(x => x ** 3 - 3 * a * a * x + 16), a); });
+const D1 = { A: x => 3 * (x + 1) * (x - 1), B: x => 3 * (x - 1) * (x - 3), C: x => -3 * x * (x - 2) }, F1 = { A: '3(x+1)(x-1)', B: '3(x-1)(x-3)', C: '-3x(x-2)' };
+test('段階の説明：f′(x) の因数分解・極値の場所と値・境目が、差の商と総当たりの山・谷に合う', () => {
+  const ps = t.params.find(p => p.type === 'step');
+  for (const k of ['A', 'B', 'C']) { const L = ps.steps({ ...MA.initState(t), f: k }), b = peaks(expanded[k], -6, 6), nums = L[2].match(/-?\d+/g).map(Number); assert.ok(L[1].includes(F1[k])); for (const x of MA.range(-4, 6, .25)) near(D1[k](x), (expanded[k](x + 1e-4) - expanded[k](x - 1e-4)) / 2e-4, 1e-5, '微分'); assert.deepEqual(nums, [...b.max[0], ...b.min[0]]); assert.deepEqual(L[4].match(/-?\d+/g).map(Number), [b.max[0][1], b.min[0][1]]); assert.equal(L.length, 5); }
+  for (const p of MA.range(-2, 2, .1)) { const L = ps.steps({ ...MA.initState(t), f: 'P', p }), b = peaks(x => x ** 3 - 3 * p * x, -4, 4), z = search(x => 3 * x * x - 3 * p, -4, 4).length; assert.equal(L.length, 4); assert.equal(L[3].includes('極大・極小'), b.max.length === 1, p); assert.ok(L[1].includes(z === 2 ? '2点で交わる' : z ? '接する' : '交わらない'), `${p} ${L[1]}`); }
+  for (const q of [m.F.A, m.F.B, m.F.C, ...MA.range(.1, 2, .1).map(m.byP)]) { const g = [...m.spots(q)].map(x => Math.sign(m.val(q, x + 1e-5) - m.val(q, x - 1e-5))); assert.deepEqual(g, [q.s, -q.s, q.s], '接線の見本は、増・減・増の区間に1つずつ'); }
+});
+test('表：傾きの値が差の商と一致し、増・減・増（または逆）の区間に1つずつある', () => {
+  for (const k of ['A', 'B', 'C']) { const R = t.table({ ...MA.initState(t), f: k, st: 1 }, () => true).rows, g = R.map(r => { const x = +r[0].match(/x=(-?\d+)/)[1], v = +r[1].value.replace(/\$/g, ''); near(v, (expanded[k](x + 1e-4) - expanded[k](x - 1e-4)) / 2e-4, 1e-5, `${k} ${x}`); return Math.sign(v); }); assert.deepEqual([...g], k === 'C' ? [-1, 1, -1] : [1, -1, 1]); }
+  for (const st of [0, 3, 4]) assert.equal(t.table({ ...MA.initState(t), st }, () => true), null);
+});
+test('段階×値×関数の全部で図がかける。解・場合分けは、理由を見た段階から出る', () => {
+  for (const [f, key, a, b] of [['A', 'a', -4, 4], ['B', 'b', -2, 6], ['C', 'c', -2, 6], ['P', 'p', -2, 2]]) for (const v of MA.range(a, b, .2)) for (const st of MA.range(0, f === 'P' ? 3 : 4, .25)) {
+    const s = MA.fix(t, { ...MA.initState(t), f, [key]: v, st }); t.plots.forEach((d, i) => { if (!d.when || d.when(s)) assert.doesNotMatch(MA.render(t, i, s, 366, 300, 15).svg(), /NaN|undefined/, JSON.stringify(s)); });
+    const c = t.cases(s).groups; assert.equal(c.length, st < (f === 'P' ? 3 : 4) ? 0 : 1); assert.equal(t.readout(s).length, st < 3 ? 0 : 2); if (c.length && f !== 'P') assert.ok(c[0].items.find(x => x.on).then.startsWith(`${search(x => expanded[f](x) - v, -8, 8).length}個`), `${f} ${v}`);
+  }
+});

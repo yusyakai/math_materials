@@ -14,5 +14,9 @@ MA.math['m2-exp-log'] = (() => {
   const compare = (a, x, k) => { const c = kind(a); if (c === 1 || x <= EPS || k <= EPS) return null; return Math.abs(x - k) < EPS ? 0 : (x > k) === (c === 2) ? 1 : -1; };
   /** log_a x > log_a k の解。下の端と上の端（上に限りがなければ hi は null）。底が1なら null */
   const solve = (a, k) => [{ lo: 0, hi: k }, null, { lo: k, hi: null }][kind(a)];
-  return { kind, exp, log, pair, fit, compare, solve };
+  /** 直線 y=x で折り返す途中の位置。u=0 でもとの点、u=1 で対称な点（直線からの足は動かず、直線に垂直な向きだけが変わる） */
+  const fold = ([x, y], u) => { const c = (x + y) / 2, k = Math.cos(Math.PI * u); return [c + (x - c) * k, c + (y - c) * k]; };
+  /** 高さ（指数）が整数 n のときの横の長さ a^n。top をこえない n だけ、下から順に */
+  const rungs = (a, top, lo = -3, hi = 3) => { const r = []; for (let n = lo; n <= hi; n++) { const v = exp(a, n); if (v <= top) r.push([n, v]); } return r; };
+  return { kind, exp, log, pair, fit, compare, solve, fold, rungs };
 })();

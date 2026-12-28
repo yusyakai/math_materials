@@ -15,5 +15,7 @@ MA.math['m2-tangent'] = (() => {
     const c = Math.abs(h) < 1e-9 ? [a, f(k, a)] : [a + h / 2 + sx, f(k, a) + D / 2];
     return { x: [c[0] - r * W / 2, c[0] + r * W / 2], y: [c[1] - r * H / 2, c[1] + r * H / 2], zoom: 1 / r };
   };
-  return { F, f, df, diff, rate, tangent, lens };
+  /** 段階3 で h を 0 へ近づける途中の値。q=0 で h、q=1 で同じ符号の 0.01（0 にはしない）。h=0 なら 1 から始める */
+  const shrink = (h, q) => { const z = Math.abs(h) < 1e-9 ? 1 : h; return z * (.01 / Math.abs(z)) ** q; };
+  return { F, f, df, diff, rate, tangent, lens, shrink };
 })();

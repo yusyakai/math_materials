@@ -23,5 +23,17 @@ MA.math['m1-sine-rule'] = (() => {
     const zone = T < 90 ? (D < -EPS ? 0 : D < EPS ? 1 : a < b - EPS ? 2 : 3) : a <= b + EPS ? 0 : 1;
     return { T, a, b, h, m, C, sols, out, sinB, zone, n: sols.length };
   };
-  return { b, tri, ssa, dist };
+  /** 証明の材料：弦 SE（長さ len）とその向かいの頂点 V。S から直径 SD を引く。V の角が鋭角なら D の角と等しく、鈍角なら和が180° */
+  const proof = (r, k) => {
+    const [S, E, V, t, tV, ang, len] = k === 'a' ? [r.B, r.C, r.A, r.tB, r.tA, r.angA, r.a] : k === 'b' ? [r.C, r.A, r.B, r.tC, r.tB, r.angB, r.b] : [r.A, r.B, r.C, r.tA, r.tC, r.angC, r.c];
+    return { S, E, V, D: [-S[0], -S[1]], tD: t + 180, tV, ang, len, kind: Math.abs(ang - 90) < 1e-7 ? 'right' : ang < 90 ? 'acute' : 'obtuse' };
+  };
+  /** A を円周にそって動かす途中の点。鋭角なら A′ まで（u=1）、直角なら同じ半円の上の別の場所まで。B, C はまたがない */
+  const slide = (r, u) => { const w = ((r.tA + 180) % 360 + 360) % 360 - 180, to = r.kind === 'right' ? Math.sign(w) * (Math.abs(w) > 90 ? 50 : 130) - w : r.kind === 'acute' ? r.d : 0, t = r.tA + to * u; return { t, p: [r.R * Math.cos(t * RAD), r.R * Math.sin(t * RAD)] }; };
+  /** 長さ a の棒：u=0 はじめの場所 → u=1 C に付ける → （v で1回転）→ w で B の向きへ。返り値は両端 */
+  const stick = (r, u, v, w, i = 0) => {
+    const q = r.sols[i], end = q ? Math.atan2(-r.h, q.c - r.m) : -Math.PI / 2, f = -2 * Math.PI * v + end * w, x0 = r.T > 90 ? -5 : 5.5, y0 = r.T > 90 ? 7.2 : 8.6;
+    const p = [x0 + (r.C[0] - x0) * u, y0 + (r.C[1] - y0) * u]; return { p, q: [p[0] + r.a * Math.cos(f), p[1] + r.a * Math.sin(f)], f };
+  };
+  return { b, tri, ssa, dist, proof, slide, stick };
 })();

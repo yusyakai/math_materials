@@ -41,9 +41,26 @@ test('表：〇✕と、ボタンに出る m の範囲・共通部分の文字�
   /** 画面の不等式を読みとって、m が入るかを調べる */
   const read = (h, v) => h.replace(/.*<b>|<\/b>|\$/g, '').split(',\\ ').some(p => p.includes('<') && p.split('<').map(w => w === 'm' ? v : +w).every((x, i, a) => !i || a[i - 1] < x - 1e-9) || (p.includes('>') && v > +p.split('>')[1] + 1e-9));
   for (const g of Object.keys(wish)) for (const a of ms) {
-    const s = scan(x => x * x - 2 * a * x + a + 2), T1 = t.table({ goal: g, m: a }, () => true), k = m.solve(g, a).k, f = k * k - 2 * a * k + a + 2, side = m.solve(g, a).side;
+    const s = scan(x => x * x - 2 * a * x + a + 2), T1 = t.table({ goal: g, m: a, st: 6 }, () => true), k = m.solve(g, a).k, f = k * k - 2 * a * k + a + 2, side = m.solve(g, a).side;
     const real = side ? [s.length === 2, side * (a - k) > 1e-9, f > 1e-9] : [f < -1e-9];
     T1.rows.forEach((r, i) => { assert.equal(r[1].includes('〇'), real[i], `〇✕ ${g} m=${a}`); assert.equal(read(r[2].value, a), real[i], `範囲 ${g} m=${a} ${r[2].value}`); });
-    assert.equal(read(T1.note, a), s.length === 2 && wish[g](s), `共通部分 ${g} m=${a} ${T1.note}`); assert.equal(t.table({ goal: g, m: a }, () => false).note, '');
+    assert.equal(read(T1.note, a), s.length === 2 && wish[g](s), `共通部分 ${g} m=${a} ${T1.note}`); assert.equal(t.table({ goal: g, m: a, st: 6 }, () => false).note, '');
   }
+});
+test('段階の例：1つだけ欠けた形が、本当に説明どおりに外れる（解は符号変化の探索で求める）', () => {
+  for (const g of Object.keys(wish)) {
+    const { side, k } = m.GOALS[g], at = n => { const d = m.demo(g, n), r = scan(x => (x - d.m) ** 2 + d.top); assert.equal(r.length, d.x.length); r.forEach((x, i) => assert.ok(Math.abs(x - d.x[i]) < 1e-6)); return { d, r, c: [r.length === 2, side * (d.m - k) > 0, d.f(k) > 0] }; };
+    if (!side) { for (const n of [1, 2, 3]) { const { d, r } = at(n); assert.ok(r[0] < k && k < r[1] && d.f(k) < 0 && d.okF); } assert.ok(at(1).d.m > k && at(3).d.m < k, '軸は両側'); continue; }
+    for (const n of [1, 5]) { const { r, c } = at(n); assert.deepEqual(c, [true, true, true]); assert.ok(r.every(x => side * (x - k) > 0), '目標の形'); }
+    assert.deepEqual(at(2).c, [false, true, true]); assert.equal(at(2).r.length, 0, '実数解なし');
+    assert.deepEqual(at(3).c, [true, false, true]); assert.ok(at(3).r.every(x => side * (x - k) < 0), '2つとも反対側');
+    assert.deepEqual(at(4).c, [true, true, false]); assert.ok(at(4).r[0] < k && k < at(4).r[1], 'k をはさむ');
+  }
+  // 途中も：〇✕の表示と、探索した解の有無・位置が合う
+  for (const g of Object.keys(wish)) for (const st of MA.range(.05, m.last(g) - 1, .05)) { const d = m.demo(g, st); if (Math.abs(d.top) < 1e-3) continue; const r = scan(x => (x - d.m) ** 2 + d.top), { k, side } = d; assert.equal(r.length === 2, d.okD); if (side && Math.abs(d.fk) > 1e-6 && Math.abs(d.m - k) > 1e-6) assert.equal(r.length === 2 && r.every(x => side * (x - k) > 0), d.okD && d.okA && d.okF, `${g} st=${st}`); }
+});
+test('段階×m×問いの全部で図がかける。例の段階では問題の式の表・場合分けを出さない', () => {
+  const ps = t.params.find(p => p.type === 'step');
+  for (const g of Object.keys(wish)) { const n = m.last(g); assert.equal(ps.steps({ ...MA.initState(t), goal: g }).length, n + 1);
+    for (const st of MA.range(0, n, .25)) for (const a of st > .01 && st < n - .01 ? [-1.5, 3.3] : ms.filter(a => a >= -2.5 && a <= 3.5)) { const s = MA.fix(t, { ...MA.initState(t), goal: g, st, m: a }), h = MA.render(t, 0, s, 366, 300, 15).svg(); assert.doesNotMatch(h, /NaN|undefined/); assert.equal(!!t.table(s, () => false), st >= n); assert.equal(t.cases(s).groups ? 0 : t.cases(s).filter(x => x.on).length, st >= n ? 1 : 0); } }
 });

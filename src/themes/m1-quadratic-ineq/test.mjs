@@ -14,7 +14,7 @@ const read = h => {
 for (const a of [1, -1]) test(`解が細かい点での符号の調べ上げと一致（${a > 0 ? '下' : '上'}に凸・4種の不等号・全目盛り）。画面の文字も同じ`, () => {
   const seen = new Set();
   for (const c of a > 0 ? MA.range(-5, 4, .25) : MA.range(-4, 5, .25)) for (const op of OPS) {
-    const r = m.solve(a, c, op), s = { ...MA.initState(t), a, op, [a > 0 ? 'c' : 'd']: c }, shown = read(t.readout(s)[2][1]); seen.add(r.row + op);
+    const r = m.solve(a, c, op), s = { ...MA.initState(t), st: 3, a, op, [a > 0 ? 'c' : 'd']: c }, shown = read(t.readout(s)[2][1]); seen.add(r.row + op);
     for (const x of XS) { const y = a > 0 ? x * x - 2 * x + c : -x * x + 2 * x + c, w = OK[op](y); assert.equal(inSol(r.sol, x), w, `a=${a} c=${c} ${op} x=${x}`); assert.equal(shown(x), w, `表示 a=${a} c=${c} ${op} x=${x} ${t.readout(s)[2][1]}`); }
   }
   assert.equal(seen.size, 12);
@@ -35,3 +35,12 @@ test('練習2 軸に触れる・触れない', () => { same(x => x * x - 6 * x +
 test('練習3 上に凸', () => same(x => -x * x + 4 * x - 1 > 0, x => 2 - Math.sqrt(3) < x && x < 2 + Math.sqrt(3), ''));
 test('練習4 すべての実数で正となる k', () => { for (let i = -80; i <= 80; i++) { const k = i / 16; assert.equal(XS.every(x => x * x + 2 * k * x + k + 6 > 0), -2 < k && k < 3, `k=${k}`); } });
 test('練習5 係数の決定と後半の不等式', () => { same(x => x * x - 3 * x - 10 < 0, x => -2 < x && x < 5, '前半'); same(x => -10 * x * x - 3 * x + 1 > 0, x => -.5 < x && x < .2, '後半'); });
+test('段階の説明と図：場合ごとの文が、点の調べ上げの結果と合う（全目盛り・4種の不等号・途中の段階も）', () => {
+  const ps = t.params.find(p => p.type === 'step');
+  for (const a of [1, -1]) for (const op of OPS) for (const c of a > 0 ? MA.range(-5, 4, .25) : MA.range(-4, 5, .25)) {
+    const f = x => a * x * x - 2 * a * x + c, s = MA.fix(t, { ...MA.initState(t), a, op, [a > 0 ? 'c' : 'd']: c }), L = ps.steps(s), hit = XS.filter(x => OK[op](f(x))), zero = XS.some((x, i) => f(x) === 0 || i && f(x) * f(XS[i - 1]) < 0); assert.equal(L.length, 4);
+    assert.equal(L[2].includes('解はない'), hit.length === 0, `解なし a=${a} c=${c} ${op}`); assert.equal(L[1].includes('1点だけ'), hit.length === 1, `1点 a=${a} c=${c} ${op}`); assert.equal(L[3].includes('共有点がない'), !zero, `端 a=${a} c=${c}`); assert.equal(L[3].includes('どの $x$ も解'), !zero && hit.length === XS.length, `すべて a=${a} c=${c} ${op}`);
+    if (hit.length > 1) assert.ok(L[1].includes(op[0] === 'g' ? '軸より上' : '軸より下')); if (zero) assert.equal(L[3].includes('黒丸'), op[1] === 'e');
+    for (const st of [0, .5, 1, 1.5, 2, 2.5, 3]) { assert.doesNotMatch(MA.render(t, 0, { ...s, st }, 366, 300, 15).svg(), /NaN|undefined/); assert.equal(t.readout({ ...s, st }).length, st < 3 ? 0 : 3, '答えは最後の段階で'); }
+  }
+});

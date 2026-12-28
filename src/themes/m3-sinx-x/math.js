@@ -14,8 +14,8 @@ MA.math['m3-sinx-x'] = (() => {
   const ratio = (unit, x) => x === 0 ? null : Math.sin(toRad(unit, x)) / x;
   /** はさむ2つの値（下：cos x、上：1。度数法では両方に π/180 がかかる） */
   const bounds = (unit, x) => [LIM[unit] * Math.cos(toRad(unit, x)), LIM[unit]];
-  /** 全体の窓と、弧の近くだけを拡大した窓。k は窓の大きさの比（1/k 倍に拡大） */
-  const win = asp => asp > 1 ? { w: 1.5, h: Math.max(2.04, 1.5 * asp), x0: -.2, y0: -.2 } : { w: 2.2, h: 2.04, x0: -.62, y0: -.2 }; // asp: 枠の 高さ÷幅。縦長の枠では横を詰めて図を大きくする
+  /** 全体の窓と、弧の近くだけを拡大した窓。k は窓の大きさの比（1/k 倍に拡大）。asp: 枠の 高さ÷幅。縦長の枠では横を詰め、横長の枠では右に式を書く場所を残す */
+  const win = asp => asp > 1 ? { w: 1.5, h: Math.max(2.04, 1.5 * asp), x0: -.2, y0: -.2 } : { w: 2.04 / asp, h: 2.04, x0: -.34, y0: -.2 };
   const whole = (sg, asp = .8) => { const WIN = win(asp); return { x: [WIN.x0, WIN.x0 + WIN.w], y: sg > 0 ? [WIN.y0, WIN.y0 + WIN.h] : [-WIN.y0 - WIN.h, -WIN.y0] }; };
   const zoom = (g, asp = .8) => { const WIN = win(asp), k = 1.26 * g.tan / WIN.h, cx = (g.cos + 1) / 2, H = WIN.h * k, y = [-.13 * g.tan, H - .13 * g.tan]; return { k, x: [cx - WIN.w * k / 2, cx + WIN.w * k / 2], y: g.sg > 0 ? y : [-y[1], -y[0]] }; };
   return { LIM, toRad, swap, geom, ratio, bounds, whole, zoom };

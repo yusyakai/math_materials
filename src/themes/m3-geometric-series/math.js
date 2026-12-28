@@ -18,5 +18,7 @@ MA.math['m3-geometric-series'] = (() => {
   const rest = (a, r, n) => conv(a, r) ? R(total(a, r) - sum(a, r, n)) : null;
   /** 長方形の列：k 番目は横が S_{k-1} から S_k まで、縦が 0 から第 k 項まで。[左右の x, 縦] */
   const boxes = (a, r, n) => { const o = []; for (let k = 1; k <= n; k++) o.push({ k, x0: sum(a, r, k - 1), x1: sum(a, r, k), t: term(a, r, k) }); return o; };
-  return { term, sum, kind, conv, total, limitForm, rest, boxes };
+  /** 1番目から n 番目までの長方形を r 倍して、左端を a に置いた写し。u=0：もとのまま、u=1：r 倍 */
+  const copy = (a, r, n, u) => { const k = 1 + (r - 1) * u, d = a * u; return boxes(a, r, n).map(b => ({ x0: d + k * b.x0, x1: d + k * b.x1, t: k * b.t })); };
+  return { term, copy, sum, kind, conv, total, limitForm, rest, boxes };
 })();

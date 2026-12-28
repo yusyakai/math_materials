@@ -19,7 +19,7 @@
 | 4 | 三角比の拡張（半円） | m1-trig-ratio | 完成 |
 | 5 | 二次不等式とグラフ | m1-quadratic-ineq | 完成 |
 | 6 | 正弦定理と外接円 | m1-sine-rule | 完成 |
-| 7 | 箱ひげ図と分布 | m1-boxplot | 完成 |
+| 7 | 箱ひげ図の読み取り | m1-boxplot | 完成 |
 | 8 | 放物線の平行移動と a,p,q | m1-parabola-shift | 完成 |
 | 9 | 余弦定理と三平方の定理 | m1-cosine-rule | 完成 |
 | 10 | 絶対値のグラフと方程式の解の個数 | m1-abs-graph | 完成 |

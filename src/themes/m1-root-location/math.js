@@ -21,5 +21,18 @@ MA.math['m1-root-location'] = (() => {
     const D = [[-INF, -1], [2, INF]], A = [side > 0 ? [k, INF] : [-INF, k]];
     return { D, A, F, all: cut(cut(D, A), F) };
   };
-  return { GOALS, roots, solve, ranges };
+  /** 段階の数の最後（問題の式にもどる段階） */
+  const last = goal => GOALS[goal].side ? 6 : 4;
+  const W = 1.6, ease = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  /** 説明用の例の放物線 y=(x-p)^2+q の [k からの軸のずれ（目標の側が正）, 頂点の高さ]。
+      side≠0：1 目標 / 2 D だけ欠ける / 3 軸だけ欠ける / 4 f(k) だけ欠ける / 5 目標。side=0：1,2 k をはさむ / 3 軸が反対側 */
+  const SHAPE = { two: [null, [2.3, -W * W], [2.3, .8], [-2.3, -W * W], [.8, -W * W], [2.3, -W * W]], one: [null, [.8, -W * W], [.8, -W * W], [-.8, -W * W]] };
+  /** 段階 st（1〜。小数は途中）での例。欠けた形へは、いつも目標の形から動かす */
+  const demo = (goal, st) => {
+    const { k, side } = GOALS[goal], T = SHAPE[side ? 'two' : 'one'], n = Math.min(T.length - 1, Math.max(1, Math.ceil(st - EPS))), u = st - n + 1, mix = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w), sg = side || 1;
+    const go = n === 1 ? T[1] : side ? (u < .4 ? mix(T[n - 1], T[1], ease(u / .4)) : mix(T[1], T[n], ease((u - .4) / .6))) : mix(T[n - 1], T[n], ease(u));
+    const m = k + sg * go[0], top = go[1], h = top < -EPS ? Math.sqrt(-top) : 0, f = x => (x - m) ** 2 + top, x = top < -EPS ? [m - h, m + h] : Math.abs(top) <= EPS ? [m] : [], fk = f(k);
+    return { k, side, m, top, x, f, fk, okD: top < -EPS, okA: side ? side * (m - k) > EPS : null, okF: side ? fk > EPS : fk < -EPS };
+  };
+  return { GOALS, roots, solve, ranges, last, demo };
 })();

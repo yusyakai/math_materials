@@ -21,5 +21,7 @@ MA.math['mB-confidence'] = (() => {
   const pdf = (x, n) => { const s = sd / Math.sqrt(n); return Math.exp(-(((x - m) / s) ** 2) / 2) / (s * Math.sqrt(2 * Math.PI)); };
   /** 母比率の信頼区間 */
   const ratio = (p, n, z) => { const h = z * Math.sqrt(p * (1 - p) / n); return [p - h, p + h]; };
-  return { m, sd, L, SETS, NMIN, NMAX, Z, rng, normals, obs, half, covers, set, total, pdf, ratio };
+  /** 段階で使う2つの例。hit：帯の中に入った標本（中心から少し離れたもの）、miss：k 回目から順に探して、帯の外へはっきり（d の 1.15 倍以上）出た標本。なければいちばん外の標本 */
+  const pick = (k, n, lv) => { const { rows, h } = set(k, n, lv), g = q => Math.abs(Math.abs(q.x - m) / h - .6), hit = rows.filter(q => q.hit).reduce((a, q) => g(q) < g(a) ? q : a); let miss = null; for (let j = 0; j < SETS; j++) { const q = set((k - 1 + j) % SETS + 1, n, lv).rows.reduce((a, r) => Math.abs(r.x - m) > Math.abs(a.x - m) ? r : a); if (!miss || Math.abs(q.x - m) > Math.abs(miss.x - m)) miss = q; if (Math.abs(q.x - m) > 1.15 * h) break; } return { hit, miss, h }; };
+  return { pick, m, sd, L, SETS, NMIN, NMAX, Z, rng, normals, obs, half, covers, set, total, pdf, ratio };
 })();

@@ -24,5 +24,10 @@ MA.math['m2-region-max'] = (() => {
   };
   const dist = (a, k) => Math.abs(k) / Math.hypot(a, 1);
   const foot = (a, k) => [k * a / (a * a + 1), k / (a * a + 1)];
-  return { R, V, N, val, solve, zone, chord, dist, foot };
+  /** 段階で動かす直線の k。up: 最大へ上げる / over: 最大をこえる / down: 最小へ下げる。始まりは今の k（領域の外なら反対の端から） */
+  const start = (mode, a, k, to) => { const r = solve(mode, a), [m, M] = [r.min.v, r.max.v], s = Math.min(M, Math.max(m, k)); return to === 'min' ? (s < m + EPS ? M : s) : s > M - EPS ? m : s; };
+  const run = (mode, a, k, kind, u) => { const r = solve(mode, a); if (kind === 'over') return r.max.v + 1.1 * Math.hypot(a, 1) * u; const e = kind === 'up' ? r.max.v : r.min.v, b = start(mode, a, k, kind === 'up' ? 'max' : 'min'); return b + (e - b) * u; };
+  /** 辺 BC と辺 AB の傾き */
+  const slope = (p, q) => (q[1] - p[1]) / (q[0] - p[0]), EDGE = { BC: slope(V[2], V[3]), AB: slope(V[1], V[2]) };
+  return { run, EDGE, R, V, N, val, solve, zone, chord, dist, foot };
 })();

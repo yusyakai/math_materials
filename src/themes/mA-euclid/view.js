@@ -1,47 +1,64 @@
 (() => {
-const { C } = MA, M = MA.math['mA-euclid'];
+const { C, prog, clamp } = MA, M = MA.math['mA-euclid'];
 const PAL = [C.main, C.max, C.min, C.sub, C.gold, C.accent], col = i => i < 0 ? C.ink : PAL[i % PAL.length];
-const S = s => M.cut(s.a, s.b, s.k);
+const G = s => { const p = M.plan(s.a, s.b), L = M.steps(s.a, s.b); return { ...p, L, g: L[p.n - 1].b }; };
+const eq = d => `$\{${d.a}=${d.b}\\times${d.q}${d.r ? `+${d.r}` : ''}}$`;
+const STEPS = s => { const { L, n, ends, g } = G(s), one = i => { const d = L[i]; return `${i ? `残りは $${d.a}$ と $${d.b}$ の長方形。` : ''}1辺 $${d.b}$ の正方形が $${d.q}$ 枚とれて、${d.r ? `$${d.r}$ が残る` : '残りはない'}。${eq(d)}`; };
+  return [`横 $${s.a}$、縦 $${s.b}$ の長方形から、できるだけ大きい正方形を切り取っていく。`,
+    ...ends.map((e, i) => i < 2 || n === 3 ? one(i) : `同じことを、残りがなくなるまでくり返す。最後の正方形の1辺は $${g}$`),
+    n === 1 ? `1辺 $${g}$ の正方形で全体をしきつめられた。$${g}$ は $${s.a}$ と $${s.b}$ の公約数。` : `1辺 $${g}$ の正方形は、1つ前の正方形にもぴったり並ぶ。さかのぼると全体に並ぶので、$${g}$ は $${s.a}$ と $${s.b}$ の公約数。`,
+    `ほかの公約数を $d$ とする。$${s.a}$ と $${s.b}$ が $d$ の倍数なら、${n > 1 ? `余りも順に $d$ の倍数。最後の ` : ''}$${g}$ も $d$ の倍数だから、$d\\leqq${g}$`]; };
 MA.define({
   id: 'mA-euclid', subject: 'A', unit: '数学と人間の活動',
   title: 'ユークリッドの互除法',
-  lead: '長方形から<b>できるだけ大きい正方形</b>を切り取り続けると、最後に残る正方形は何を表しているだろう。',
-  problem: '自然数 $a,\\ b$ に対し、横 $a$、縦 $b$ の長方形から最大の正方形を切り取り続ける。残りがなくなるとき、最後の正方形の1辺の長さを求めよ。',
-  vary: '$a$（横）、$b$（縦）と、段（割り算の回数）',
+  lead: '長方形から<b>できるだけ大きい正方形</b>を切り取り続けると、最後の正方形の1辺が最大公約数になる。その理由を、しきつめと余りで確かめる。',
+  problem: '$a\\geqq b$ である自然数 $a,\\ b$ に対し、横 $a$、縦 $b$ の長方形から最大の正方形を切り取り続ける。残りがなくなるとき、最後の正方形の1辺の長さを求めよ。',
+  vary: '$a$（横の長さ）と $b$（縦の長さ）',
   params: [
-    { key: 'k', label: '段', name: '段', min: 0, max: 9, step: 1, init: 2, marks: [] },
+    { key: 'st', type: 'step', init: 0, ms: 2200, steps: STEPS },
     { key: 'a', label: '横 $a$', name: 'a', min: 1, max: 60, step: 1, init: 51, marks: [] },
-    { key: 'b', label: '縦 $b$', name: 'b', min: 1, max: 60, step: 1, init: 36, marks: [] },
-    { key: 'g', type: 'toggle', label: '最後の正方形を全体にしきつめる', init: false, when: s => S(s).done }
+    { key: 'b', label: '縦 $b$', name: 'b', min: 1, max: 60, step: 1, init: 36, marks: [] }
   ],
-  thumb: { k: 9 },
+  normalize: s => ({ b: Math.min(s.a, s.b) }),
+  thumb: { st: 4 },
   plots: [
     { ratio: 1.12, view: (s, w, h) => ({ x: [0, w], y: [0, h], pad: [0, 0, 0, 0] }), draw(g, s) {
-      const r = S(s), { a, b } = s, tile = s.g && r.done, f = g.fs, W = g.w, H = g.h, side = W > H * 1.15; // side: 式を右に並べる（せまい画面では下）
-      // 長方形を置く枠（px）と倍率 k。以下 P は長方形の中の座標→画面
-      const B = side ? { x: f * 3.4, y: f * 1.9, w: W * .56 - f * 3.4, h: H - f * 2.6 } : { x: f * 3.4, y: H * .47 + f * 1.8, w: W - f * 4.2, h: H * .53 - f * 2.4 };
+      const { a, b, st } = s, { L, n, g: d, tile, big } = G(s), f = g.fs, W = g.w, H = g.h, side = W > H * 1.15; // side: 式を右に並べる（せまい画面では下）
+      const kk = M.cutAt(a, b, st), now = Math.min(n - 1, Math.floor(kk + 1e-9)), part = kk - now, all = kk > n - 1e-9, still = st === Math.round(st);
+      const ut = prog(st, tile), ub = prog(st, big), at = ub * (n - 1), tiled = n - ut * n; // tiled 以上の段の正方形に、d の線を入れる
+      // 長方形を置く枠（px）と倍率 k。以下 X,Y は長方形の中の座標→画面
+      const B = side ? { x: f * 4, y: f * 1.9, w: W * .56 - f * 6, h: H - f * 2.8 } : { x: f * 4, y: H * .47 + f * 1.8, w: W - f * 6.4, h: H * .53 - f * 2.4 };
       const k = Math.min(B.w / a, B.h / b), ox = B.x + (B.w - a * k) / 2, oy = B.y + (B.h - b * k) / 2, X = v => ox + v * k, Y = v => oy + v * k;
       const box = (x, y, w, h, o) => g.rect(X(x), Y(y), w * k, h * k, o), ln = (x, y, u, v, o) => g.seg([X(x), Y(y)], [X(u), Y(v)], o), mid = (x, y, t, o) => g.text(X(x), Y(y), t, { fixed: true, ...o });
-      const fit = (t, w, h) => Math.min(1.15, w * k * .8 / (t.length * .58 * f), h * k * .62 / f), grid = (d, o) => { for (let i = d; i < a; i += d) ln(i, 0, i, b, o); for (let i = d; i < b; i += d) ln(0, i, a, i, o); };
+      const full = M.cut(a, b, n), fit = (t, w, h) => Math.min(1.15, w * k * .8 / (t.length * .58 * f), h * k * .62 / f);
       box(0, 0, a, b, { fill: '#f8fafc', fop: 1, color: 'none' });
-      r.sq.forEach((q, j) => { const first = !j || r.sq[j - 1].i !== q.i, now = q.i === r.k - 1, end = q.i === r.n - 1, t = String(q.s), z = fit(t, q.s, q.s);
-        box(q.x, q.y, q.s, q.s, { color: col(q.i), fill: col(q.i), fop: now ? .42 : .16, w: Math.max(1, (end ? 3.5 : 2.4) * Math.min(1, q.s * k / 22)) });
-        if (first && z >= .6 && !tile) mid(q.x + q.s / 2, q.y + q.s / 2, t, { size: z, bold: now }); });
-      if (!r.done) { const { x, y, w, h } = r.rest; box(x, y, w, h, { fill: C.band, fop: .75, color: 'none' }); const z = Math.min(1, w * k / (2.4 * f), h * k / (1.3 * f)); if (r.k && z >= .7 && !tile) mid(x + w / 2, y + h / 2, '残り', { size: z, color: C.gold }); }
-      if (tile) g.secret(() => grid(r.g, { color: C.ink, w: 2 * MA.clamp(r.g * k / 14, .5, 1), op: .6 }));
+      if (!all && st > 0) { const { x, y, w, h } = M.cut(a, b, now).rest; box(x, y, w, h, { fill: C.band, fop: .75, color: 'none' }); }
+      const nth = {}; full.sq.forEach(q => { const j = nth[q.i] = (nth[q.i] ?? -1) + 1, p = q.i < now || all ? 1 : q.i > now ? 0 : clamp(part * L[q.i].q - j, 0, 1); if (p <= 0) return;
+        const hot = q.i === Math.ceil(kk - 1e-9) - 1 && st < tile, t = String(q.s), z = fit(t, q.s, q.s);
+        box(q.x, q.y, q.s, q.s, { fill: '#fff', fop: p, color: 'none' }); box(q.x, q.y, q.s, q.s, { color: col(q.i), fill: col(q.i), fop: (hot ? .42 : .16) * p, op: p, w: Math.max(1, 2.4 * Math.min(1, q.s * k / 22)) });
+        if (ut > 0 && ub < 1 && q.i + 1 > tiled) { const o = { color: C.ink, w: 1.8 * clamp(d * k / 14, .5, 1), op: .6 * Math.min(1, q.i + 1 - tiled) * (1 - ub) }; for (let v = 0; v <= q.s; v += d) { ln(q.x + v, q.y, q.x + v, q.y + q.s, o); ln(q.x, q.y + v, q.x + q.s, q.y + v, o); } }
+        if (!j && z >= .6 && p > .6 && !ut) mid(q.x + q.s / 2, q.y + q.s / 2, t, { size: z, bold: hot }); });
       box(0, 0, a, b, { color: C.ink, w: Math.min(a, b) * k < 24 ? 1.2 : 3 });
-      mid(a / 2, 0, 'a', { dy: f * .95, bold: true }); mid(0, b / 2, 'b', { anchor: 'r', dx: -f * .4, bold: true });
-      // 割り算の式：1段1行
-      const x0 = side ? W * .59 : 6, ew = (side ? W * .4 : W - 12), top = side ? H - f * .4 : H * .47 - 2, eh = side ? H - f * .8 : H * .47 - 6, rh = Math.min(eh / (Math.max(5, r.L.length) + .9), f * 3), z = Math.min(side ? 1.1 : 1.2, rh * .74 / f), sm = Math.min(.8, z);
+      if (ub > 0) { const r = M.frame(a, b, at); full.sq.forEach(q => { if (q.i < at - 1e-6) box(q.x, q.y, q.s, q.s, { fill: '#fff', fop: .72 * Math.min(1, at - q.i), color: 'none' }); }); box(r.x, r.y, r.w, r.h, { color: C.accent, w: 6 }); if (ub === 1) box(full.sq[full.sq.length - 1].x, full.sq[full.sq.length - 1].y, d, d, { fill: C.accent, fop: .7, color: C.accent, w: 2 }); }
+      mid(a / 2, 0, `a=${a}`, { dy: f * .95, bold: true }); mid(0, b / 2, `b=${b}`, { anchor: 'r', dx: -f * .4, bold: true });
+      // 残りの短い辺：次の正方形の1辺になる
+      if (st > 0 && !all && still && L[now].b < b) { const { x, y, w, h } = M.cut(a, b, now).rest, r = String(L[now].b), o = { color: col(now), bold: true }; if (w <= h) { ln(x, 0, x + w, 0, { color: col(now), w: 6 }); mid(x + w / 2, 0, r, { dy: f * .95, ...o }); } else { ln(a, y, a, y + h, { color: col(now), w: 6 }); mid(a, y + h / 2, r, { anchor: 'l', dx: f * .4, ...o }); } }
+      // 割り算の式：1段1行。しきつめの段階では d の倍数を下から、最後の段階では d の倍数を上から、順に印をつける
+      const x0 = side ? W * .59 : 6, ew = (side ? W * .4 : W - 12), top = side ? H - f * .4 : H * .47 - 2, eh = side ? H - f * .8 : H * .47 - 6, rh = Math.min(eh / (Math.max(5, n) + .9), f * 3), z = Math.min(side ? 1.1 : 1.2, rh * .74 / f), sm = Math.min(.8, z);
       const cx = [.09, .27, .37, .47, .565, .66, .75, .88], T = (i, y, t, o = {}) => g.text(x0 + cx[i] * ew, y, String(t), { fixed: true, size: z, ...o });
-      [[3, '1辺'], [5, '枚数'], [7, '余り']].forEach(([i, t]) => T(i, top - rh * .45, t, { size: sm, color: C.gray }));
-      r.L.slice(0, r.k + 1).forEach((d, i) => { const y = top - rh * (i + 1.4), now = i === r.k - 1, next = i === r.k, c = next ? C.gray : null, o = { color: c || C.ink };
-        if (now) g.rect(x0, y - rh * .46, ew, rh * .92, { fill: col(i), fop: .13, color: col(i), w: 2 });
-        T(0, y, `${i + 1}段目`, { size: sm, color: c || col(i), bold: now }); T(1, y, d.a, { color: c || col(i - 1), bold: now }); T(2, y, '=', o); T(3, y, d.b, { color: c || col(i), bold: now }); T(4, y, '×', o); T(6, y, '+', o);
-        if (next) { T(5, y, '？', o); T(7, y, '？', o); } else g.secret(() => { T(5, y, d.q, { bold: now }); T(7, y, d.r, { color: d.r ? col(i + 1) : C.ink, bold: now }); }); });
+      const minus = ub > 0, mark = ut === 1 || ut > 0, mc = minus ? C.accent : C.gold;
+      if (mark) { g.rect(x0 + cx[1] * ew - f * .4, top - rh * .45 - f * .4, f * .8, f * .8, { fill: mc, fop: .25, color: mc, w: 2 }); g.text(x0 + cx[1] * ew + f * .8, top - rh * .45, minus ? 'は d の倍数' : `は ${d} の倍数`, { fixed: true, anchor: 'l', size: Math.max(.85, sm), color: mc, bold: true }); }
+      else if (st > 0) [[3, '1辺'], [5, '枚数'], [7, '余り']].forEach(([i, t]) => T(i, top - rh * .45, t, { size: sm, color: C.gray }));
+      const rows = Math.ceil(kk - 1e-9), pill = (i, y, on) => { if (on) g.rect(x0 + cx[i] * ew - f * .8 * z, y - rh * .37, f * 1.6 * z, rh * .74, { fill: mc, fop: .25, color: mc, w: 2 }); };
+      L.slice(0, rows).forEach((e, i) => { const y = top - rh * (i + 1.4), cur = i === rows - 1 && !mark, o = { color: C.ink }, done = i < kk - 1 + 1e-9;
+        if (cur) g.rect(x0, y - rh * .46, ew, rh * .92, { fill: col(i), fop: .13, color: col(i), w: 2 });
+        if (minus) { const on = at >= i - 1e-6, rr = i < n - 1 ? at > i + .5 : false; pill(1, y, on); pill(3, y, on); pill(7, y, rr); } else if (mark) { const on = i + .5 > tiled; pill(1, y, on); pill(3, y, on || (i + 1 < n && i + 1.5 > tiled)); if (e.r) pill(7, y, i + 1.5 > tiled); }
+        T(0, y, `${i + 1}段目`, { size: sm, color: col(i), bold: cur }); T(1, y, e.a, { color: col(i - 1), bold: cur }); T(2, y, minus ? '-' : '=', o); T(3, y, e.b, { color: col(i), bold: cur }); T(4, y, '×', o); T(6, y, minus ? '=' : '+', o);
+        if (done) { T(5, y, e.q, { bold: cur }); T(7, y, e.r, { color: e.r ? col(i + 1) : C.ink, bold: cur }); } });
     } }
   ],
-  readout: s => { const r = S(s); return [['最後の正方形の1辺', r.done ? `$${r.g}$（$a,\\ b$ の最大公約数）` : 'まだ続く', C.max], ...(s.g && r.done ? [['しきつめた正方形', `横に $${s.a / r.g}$ 枚、縦に $${s.b / r.g}$ 枚`, C.ink]] : [])]; },
+  table: s => { const { g, tile } = G(s); if (s.st < tile) return null; const x = s.a / g, y = s.b / g; return { title: `1辺 $${g}$ の正方形は何枚並ぶか`, rows: [['横', { calc: 'x', label: `$\\dfrac{${s.a}}{${g}}$`, value: `$${x}$ 枚` }], ['縦', { calc: 'y', label: `$\\dfrac{${s.b}}{${g}}$`, value: `$${y}$ 枚` }]] }; },
+  readout: s => { const { g, ends, big } = G(s), done = s.st >= ends.length; return [['最後の正方形の1辺', done ? `$${g}$${s.st >= big ? '（$a,\\ b$ の最大公約数）' : ''}` : '？', C.max]]; },
   points: [
     '割り算 $a=bq+r$ で、$a$ と $b$ の最大公約数は $b$ と $r$ の最大公約数に等しい。',
     '余りが $0$ になるまで、割る数を余りで割ることをくり返す（互除法）。',

@@ -1,5 +1,5 @@
 (() => {
-const { C, frac } = MA, M = MA.math['m1-quadratic-ineq'];
+const { C, frac, prog } = MA, M = MA.math['m1-quadratic-ineq'];
 const cv = s => s.a > 0 ? s.c : s.d, S = s => M.solve(s.a, cv(s), s.op);
 const OP = { gt: '>', ge: '\\geqq', lt: '<', le: '\\leqq' }, PL = { gt: '>', ge: '≧', lt: '<', le: '≦' }, OPS = ['gt', 'ge', 'lt', 'le'];
 /** x=1±(k√n)/2 の正確な値（TeX） */
@@ -9,6 +9,15 @@ const both = r => { const { k, n } = r.rt; return n === 1 ? `${exact(r, 0)},\\ $
 const say = (kind, strict, A, B, one) => { const l = strict ? '<' : '\\leqq '; return { two: `$x${l}${A},\\ ${B}${l}x$`, between: `$${A}${l}x${l}${B}$`, except: `$x=${one}$ 以外のすべての実数`, all: 'すべての実数', point: `$x=${one}$ だけ`, none: '解なし' }[kind]; };
 const ans = r => r.row === 0 ? say(r.kind, r.strict, exact(r, 0), exact(r, 1)) : say(r.kind, r.strict, '', '', '1');
 const col = r => r.want > 0 ? C.max : C.min;
+const FX = s => s.a > 0 ? 'x^2-2x+c' : '-x^2+2x+c';
+/** 段階の説明。場合（解の型）で文も変わる */
+const STEPS = s => {
+  const r = S(s), up = r.want > 0, I = `$y${OP[s.op]}0$`, side = up ? '上' : '下', no = r.kind === 'none', pt = r.kind === 'point';
+  return [`$y=${FX(s)}$ とおく。${I} となる $x$ を、グラフで探す。`,
+    no ? `この曲線には、$x$ 軸より${side}の部分${r.strict ? 'は' : 'も、$x$ 軸上の点も'}ない。` : pt ? `$x$ 軸より${side}の部分はない。${I} となるのは、$x$ 軸にふれる1点だけ。` : `曲線のうち、${I} の部分、つまり $x$ 軸より${side}${r.strict ? '' : '（$x$ 軸上もふくむ）'}に色をつける。`,
+    no ? '移す点がないので、不等式の解はない。' : pt ? 'その点の $x$ が解。' : `求めるのは $x$ の値。色のついた点を、$x$ 軸まで真${up ? '下' : '上'}に移す。移った所が解。`,
+    r.row === 2 ? `$x$ 軸との共有点がないので、範囲に端はない。${r.outer ? 'どの $x$ も解。' : ''}` : `${r.row ? '$\\alpha$ は' : '端の $\\alpha,\\ \\beta$ は'} $y=0$ となる $x$、つまり $${FX(s)}=0$ の解。${r.strict ? '$y=0$ はふくまないので、白丸。' : '$y=0$ もふくむので、黒丸。'}`];
+};
 MA.define({
   id: 'm1-quadratic-ineq', subject: '1', unit: '二次関数',
   title: '二次不等式とグラフ',
@@ -16,33 +25,34 @@ MA.define({
   problem: s => `$c$ は定数とする。二次不等式 $${s.a > 0 ? 'x^2-2x+c' : '-x^2+2x+c'}${OP[s.op]}0$ を解け。`,
   vary: s => `$c$（$y$ 軸との交点の高さ）を ${s.a > 0 ? '$-5$ から $4$' : '$-4$ から $5$'} まで`,
   params: [
+    { key: 'st', type: 'step', init: 0, ms: 1700, steps: STEPS },
     { key: 'c', label: '$c$', name: 'c', min: -5, max: 4, step: .25, init: -3, marks: [-3, 0, 1], when: s => s.a > 0 },
     { key: 'd', label: '$c$', name: 'c', min: -4, max: 5, step: .25, init: 3, marks: [-1, 0, 3], when: s => s.a < 0 },
     { key: 'op', type: 'choice', pick: true, label: '不等号', init: 'gt', options: OPS.map(o => [o, `$${OP[o]}0$`]) },
     { key: 'a', type: 'choice', label: 'グラフ', init: 1, options: [[1, '下に凸'], [-1, '上に凸']], onset: (v, s) => v > 0 ? { c: -s.d } : { d: -s.c } },
-    { key: 'g', type: 'toggle', label: '不等号4つの解を表で見る', init: false }
+    { key: 'g', type: 'toggle', label: '不等号4つの解を表で見る', init: false, when: s => s.st >= 3 }
   ],
   layout: 'row',
   plots: [
     { ratio: .84, view: { x: [-3, 5], y: [-7.4, 7.4] }, draw(g, s) {
-      const r = S(s), { f, x, sol, a, want } = r, c = col(r), L = g.x0, R = g.x1, cl = v => MA.clamp(v, L, R);
-      g.axes({ xticks: false, yticks: false, origin: a > 0 ? !x.some(q => q > -.75 && q < .75) : Math.abs(r.c) > 1.2 });
+      const r = S(s), { f, x, sol, a, want } = r, c = col(r), L = g.x0, R = g.x1, cl = v => MA.clamp(v, L, R), n = Math.ceil(s.st - 1e-6), p1 = prog(s.st, 1), p2 = prog(s.st, 2, 0, .85), done = p2 === 1;
+      g.axes({ xticks: false, yticks: false, origin: a > 0 ? !(n > 2 && x.some(q => q > -.75 && q < .75)) : Math.abs(r.c) > 1.2 });
       g.fn(f, { color: '#7c8fb5', w: 2.5 });
-      // ここから下の「解」を表すもの（太い曲線・矢印・帯・○●・読み方）は「結果をかくす」で消え、放物線と共有点だけが残る
-      g.secret(() => { sol.forEach(([l, h]) => { if (h > l) g.fn(f, { from: cl(l), to: cl(h), color: c, w: 7 }); });
-      // 曲線から x 軸へ「高さの条件をみたす x」を写す
-      for (let t = L + .25; t < R; t += .5) if (sol.some(([l, h]) => t > l && t < h)) { const y = MA.clamp(f(t), g.y0, g.y1), e = .32 * want; if (Math.abs(y) > 1.3) g.arrow([t, y], [t, e], { color: C.gold, w: 1.6, op: .75, head: 6 }); }
+      // 条件に合う曲線の部分
+      if (n > 0) sol.forEach(([l, h]) => { if (h > l) g.fn(f, { from: cl(l), to: cl(h), color: c, w: 7, op: p1 }); });
       const bar = { color: C.gold, w: 8, head: 3 };
-      sol.forEach(([l, h]) => { if (h === l) return; const p = cl(l), q = cl(h), m = (p + q) / 2; Number.isFinite(l) ? g.seg([p, 0], [m, 0], bar) : g.arrow([m, 0], [L, 0], bar); Number.isFinite(h) ? g.seg([m, 0], [q, 0], bar) : g.arrow([m, 0], [R - .2, 0], bar); }); });
-      x.forEach((v, i) => g.pt(v, 0, { color: C.ink, r: 6 }).secret(() => g.pt(v, 0, { color: C.gold, r: 9, open: r.strict })).text(v, 0, 'αβ'[i], { color: C.gold, bold: true, gap: 14 * g.u, keep: true, dir: (a > 0 ? 's' : 'n') + (r.row === 1 ? '' : i ? 'e' : 'w') })); // 解の文字は、いつも放物線の外側
+      if (done) sol.forEach(([l, h]) => { if (h === l) return; const p = cl(l), q = cl(h), m = (p + q) / 2; Number.isFinite(l) ? g.seg([p, 0], [m, 0], bar) : g.arrow([m, 0], [L, 0], bar); Number.isFinite(h) ? g.seg([m, 0], [q, 0], bar) : g.arrow([m, 0], [R - .2, 0], bar); });
+      // 曲線の上の点を、x を変えずに x 軸まで移す
+      if (n > 1) for (let t = L + .25; t < R; t += .5) if (sol.some(([l, h]) => t > l && t < h)) { const y = MA.clamp(f(t), g.y0, g.y1), z = y * (1 - p2); if (Math.abs(y) > .5) g.seg([t, y], [t, z], { color: C.gold, w: 1.8, dash: true, op: .8 }); if (!done) g.pt(t, z, { color: C.gold, r: 5 }); }
+      x.forEach((v, i) => { const on = n > 1 && r.kind === 'point' || n > 2; g.pt(v, 0, on ? { color: C.gold, r: 9, open: r.strict } : { color: C.ink, r: 6 }); if (n > 2) g.text(v, 0, 'αβ'[i], { color: C.gold, bold: true, gap: 14 * g.u, keep: true, dir: (a > 0 ? 's' : 'n') + (r.row === 1 ? '' : i ? 'e' : 'w') }); }); // 解の文字は、いつも放物線の外側
+      if (n === 1 && r.kind === 'point') g.pt(1, 0, { color: c, r: 10 });
       if (Math.abs(r.top) > .6) g.pt(1, r.top, { color: C.accent, r: 6 }); // 共有点の ○● を隠さない
       if (Math.abs(r.c) > .6) g.pt(0, r.c, { color: C.main, r: 5, label: r.c * a < 0 || Math.abs(r.c) > 1.2 ? 'c' : '', bold: true, keep: true, dir: a > 0 ? 'sw' : 'nw' });
       // 曲線が来ない側のすみに読み方を書く
-      const y = a > 0 ? g.y0 : g.y1, k = a > 0 ? -1 : 1, T = [[`y${PL[s.op]}0 の部分`, c], [{ none: '解なし', point: '解は1点だけ' }[r.kind] || '解の範囲', C.gold]];
-      if (r.kind === 'none') T.shift(); if (r.kind === 'point') T.shift();
-      T.forEach(([t, q], i) => g.text(R, y, t, { secret: true, fixed: true, anchor: 'r', dx: -4, dy: k * g.fs * (.8 + 1.4 * (a > 0 ? T.length - 1 - i : i)), color: q, bold: true }));
+      const y = a > 0 ? g.y0 : g.y1, k = a > 0 ? -1 : 1, T = [n > 0 && [r.kind === 'none' ? `y${PL[s.op]}0 の部分はない` : r.kind === 'point' ? `y${PL[s.op]}0 は1点だけ` : `y${PL[s.op]}0 の部分`, c], n > 1 && [{ none: '解なし', point: '解は1つ' }[r.kind] || '解の範囲', C.gold]].filter(Boolean);
+      T.forEach(([t, q], i) => g.text(R, y, t, { fixed: true, anchor: 'r', dx: -4, dy: k * g.fs * (.8 + 1.4 * (a > 0 ? T.length - 1 - i : i)), color: q, bold: true }));
     }, handles: s => [{ x: 1, y: S(s).top, name: '頂点', move: (x, y) => s.a > 0 ? { c: y + 1 } : { d: y - 1 } }] },
-    { ratio: .66, when: s => s.g, title: '縦は共有点の数、横は不等号。色の枠が現在地', view: { x: [-1.75, 8.05], y: [-.03, 3.5], pad: [6, 6, 6, 6] }, draw(g, s) {
+    { ratio: .66, when: s => s.g && s.st >= 3, title: '縦は共有点の数、横は不等号。色の枠が現在地', view: { x: [-1.75, 8.05], y: [-.03, 3.5], pad: [6, 6, 6, 6] }, draw(g, s) {
       const r = S(s), j0 = OPS.indexOf(s.op);
       g.rect(-1.75, 2 - r.row, 9.75, 1, { fill: C.band, fop: .28, color: 'none' }).rect(2 * j0, 0, 2, 3.5, { fill: C.band, fop: .28, color: 'none' });
       [0, 1, 2, 3].forEach(k => g.seg([-1.75, k], [8, k], { color: C.light, w: 1.5 })); [0, 2, 4, 6, 8].forEach(k => g.seg([k, 0], [k, 3.5], { color: C.light, w: 1.5 }));
@@ -51,7 +61,7 @@ MA.define({
         const y = 2 - i, m = y + (s.a > 0 ? .42 : .58), v = [-.16, 0, .14][i] * s.a;
         g.seg([-1.6, m], [-.15, m], { color: C.ink, w: 1.5 }).param(u => [-.875 + .6 * u, m + v + .3 * s.a * u * u], { from: -1, to: 1, color: C.main, w: 3 });
         g.text(-.875, y + (s.a > 0 ? .13 : .87), t, { fixed: true, size: .85, bold: true });
-        g.secret(() => OPS.forEach((o, j) => {
+        OPS.forEach((o, j) => {
           const { want, strict } = M.parts(o), k = M.kindOf(i, s.a * want > 0, strict), X = 2 * j + 1, Y = y + .62, on = i === r.row && j === j0, q = { color: C.gold, w: 6, head: 3 }, l = strict ? '<' : '≦', z = .36;
           g.seg([X - .85, Y], [X + .85, Y], { color: C.gray, w: 1.5 });
           if (k === 'two' || k === 'except') { const e = k === 'two' ? z : 0; g.arrow([X - e, Y], [X - .88, Y], q).arrow([X + e, Y], [X + .88, Y], q); }
@@ -59,15 +69,17 @@ MA.define({
           if (i === 0) [-z, z].forEach(e => g.pt(X + e, Y, { color: C.gold, r: 6, open: strict })); if (k === 'except' || k === 'point') g.pt(X, Y, { color: C.gold, r: 6, open: strict });
           g.text(X, y + .24, { two: `x${l}α, β${l}x`, between: `α${l}x${l}β`, except: 'α以外', all: 'すべて', point: 'αだけ', none: '解なし' }[k], { fixed: true, size: .86, bold: on });
           if (on) g.rect(2 * j, y, 2, 1, { color: '#b45309', w: 5 });
-        }));
+        });
       });
     } }
   ],
   readout: s => {
+    if (s.st < 3) return [];
     const r = S(s);
     return [['判別式', `$D=4${r.a > 0 ? '-' : '+'}4c=${r.D}$`, C.main], ['$=0$ の解', r.row === 0 ? `$x=${both(r)}$` : r.row === 1 ? '$x=1$（重解）' : '実数解なし', C.accent], ['不等式の解', `<b>${ans(r)}</b>`, C.gold]];
   },
-  cases: s => { const r = S(s), n = [2, 1, 0]; return { groups: [{ title: `「$${OP[s.op]}0$・${s.a > 0 ? '下' : '上'}に凸」の場合分け（$=0$ の解を $\\alpha,\\ \\beta$ とする）`, items: ['D>0', 'D=0', 'D<0'].map((w, i) => ({ when: `$${w}$（${n[i]}個）`, then: say(M.kindOf(i, r.outer, r.strict), r.strict, '\\alpha', '\\beta', '\\alpha'), on: i === r.row })) }] }; },
+  cases: s => { if (s.st < 3) return { groups: [] }; const r = S(s), n = [2, 1, 0]; return { groups: [{ title: `「$${OP[s.op]}0$・${s.a > 0 ? '下' : '上'}に凸」の場合分け（$=0$ の解を $\\alpha,\\ \\beta$ とする）`, items: ['D>0', 'D=0', 'D<0'].map((w, i) => ({ when: `$${w}$（${n[i]}個）`, then: say(M.kindOf(i, r.outer, r.strict), r.strict, '\\alpha', '\\beta', '\\alpha'), on: i === r.row })) }] }; },
+  thumb: { st: 3 },
   points: [
     '放物線が $x$ 軸より<b>上</b>（$>0$）または<b>下</b>（$<0$）にある $x$ の範囲が解。',
     '下に凸で $D>0$：$>0$ の解は $x<\\alpha,\\ \\beta<x$、$<0$ の解は $\\alpha<x<\\beta$。',

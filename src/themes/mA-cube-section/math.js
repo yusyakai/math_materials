@@ -42,5 +42,11 @@ MA.math['mA-cube-section'] = (() => {
   const outer = (p, q, v) => { const n = 240, at = t => p.map((x, i) => x + (q[i] - x) * t), out = []; let run = null;
     for (let i = 0; i < n; i++) { const X = at((i + .5) / n), k = X.some(x => x > S + 1e-9) ? (hidden(X, v) ? 1 : 0) : 2; if (run && run.k === k) run.e = i + 1; else { run = { k, s: i, e: i + 1 }; out.push(run); } }
     return out.filter(r => r.k < 2).map(r => [at(r.s / n), at(r.e / n), r.k === 1]); };
-  return { hidden, outer, S, vert, EDGES, plane, section, faceOf, area, solve, flat, len, sub, dot, cross };
+  /** 作図の順。1〜3: 2点がのる面の上の直線（ends）、4: 延長上の点の側にできる面の上で、2本の直線と辺の交点を結ぶ。face は [軸, 側] */
+  const order = (p, q, r) => { const P = [p, 0, 0], Q = [0, q, 0], R = [0, 0, r], k = v => 1 - S / v, out = [];
+    if (p > S + EPS) out.push({ k: 'p', face: [0, 1], ends: [[S, q * k(p), 0], [S, 0, r * k(p)]] }); if (q > S + EPS) out.push({ k: 'q', face: [1, 1], ends: [[p * k(q), S, 0], [0, S, r * k(q)]] }); if (r > S + EPS) out.push({ k: 'r', face: [2, 1], ends: [[p * k(r), 0, S], [0, q * k(r), S]] });
+    return { lines: [{ face: [2, 0], ends: [P, Q] }, { face: [0, 0], ends: [Q, R] }, { face: [1, 0], ends: [R, P] }], joins: out }; };
+  /** 線分 e=[a,b] のうち、直線 ends を始めから u(0〜1) までかいたときに見えている部分（なければ null） */
+  const part = (e, ends, u) => { const d = sub(ends[1], ends[0]), l = dot(d, d), t = [e.a, e.b].map(x => dot(sub(x, ends[0]), d) / l), [i, j] = t[0] <= t[1] ? [0, 1] : [1, 0], z = Math.min(u, t[j]); return z <= t[i] + EPS ? null : [t[i], z].map(k => ends[0].map((x, n) => x + d[n] * k)); };
+  return { order, part, hidden, outer, S, vert, EDGES, plane, section, faceOf, area, solve, flat, len, sub, dot, cross };
 })();

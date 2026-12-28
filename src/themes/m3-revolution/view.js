@@ -8,8 +8,9 @@ const T = {
   sin: { p: '曲線 $y=\\sin x\\ ({0\\leqq x\\leqq\\pi})$ と $x$ 軸', r: 'sin x', y: 'y=sin x', at: [PI * .72, 0], S: '\\pi\\sin^2x', V: '\\pi\\Bigl(\\dfrac{x}{2}-\\dfrac{\\sin 2x}{4}\\Bigr)', W: '\\dfrac{\\pi^2}{2}', end: '\\pi' },
   two: { p: '直線 $y=x$ と曲線 $y=x^2$', y: 'y=x', S: '\\pi\\{x^2-(x^2)^2\\}=\\pi(x^2-x^4)', V: '\\pi\\Bigl(\\dfrac{x^3}{3}-\\dfrac{x^5}{5}\\Bigr)', W: '\\dfrac{2\\pi}{15}', end: '1' }
 };
-const val = v => num(v, 3), eq = v => (Math.abs(v - MA.round(v, 3)) < 1e-10 ? '=' : '\\fallingdotseq ') + val(v), // 丸めた値は ≒
-  th = s => s.t * PI / 180;
+const P = (s, i, a, b) => MA.prog(s.st, i, a, b), th = s => 2 * PI * P(s, 1), N = 8, // 段階1で1回転。段階4の円板は8枚
+  /** 段階4・5の円板の枚数（段階5で細かくなる） */
+  count = s => Math.round(N * 6 ** P(s, 5));
 /** x 軸の目盛：範囲の右端だけ */
 const ticks = k => k === 'root' ? [[4, '4']] : k === 'sin' ? [[PI, 'π']] : [[1, '1']];
 /** 曲線 y=f(x) の上側に、曲線と垂直な向きで文字を置く。動かしても反対側へ飛ばない */
@@ -45,8 +46,24 @@ const edge = (g, r, d, a, b, t, o) => { if (b - a < 1e-9) return; for (const i o
 const sheet = (g, q, a, b, p, o) => { if (b - a < 1e-9) return; const xs = fine(a, b); g.poly([...xs.map(x => pt(x, q.f(x), p)), ...xs.slice().reverse().map(x => pt(x, q.g(x), p))], o); };
 const solidView = (s, w, h) => { const q = M.F[s.f]; let a = 9, b = -9, c = 9, d = -9; const add = ([u, v]) => { a = Math.min(a, u); b = Math.max(b, u); c = Math.min(c, v); d = Math.max(d, v); };
   for (const x of steps(0, q.b, 16)) for (const p of steps(0, 2 * PI, 24)) add(pt(x, q.f(x), p)); add(pt(q.b * AX[s.f], 0, 0)); add(pt(-q.b * .1, 0, 0)); const m = (b - a) * .025; return { x: [a - m, b + m], y: [c - m, d + m], equal: true }; };
+const HALF = (a, x, r) => steps(a - PI / 2, a + PI / 2, 24).map(p => pt(x, r, p)), FULL = (x, r) => steps(0, 2 * PI, 48).map(p => pt(x, r, p)), FRONT = M.rim(0, 2 * PI)[0][1] + PI / 2;
+/** 円板（穴があれば輪）1枚：x0 から x1 まで、外の半径 R、内の半径 r。側面 → 穴の内側 → 手前の面 の順にかく */
+const disk = (g, x0, x1, R, r, o) => {
+  if (R < 1e-6) return; const wall = (a, rr, c) => g.poly([...HALF(a, x0, rr), ...HALF(a, x1, rr).reverse()], { fill: c, fop: 1, color: o.line, w: o.w });
+  if (x1 - x0 > 1e-9) { wall(FRONT, R, o.side); if (r > 1e-6) wall(FRONT + PI, r, '#8fcfc8'); }
+  g.poly(r > 1e-6 ? [...FULL(x1, R), ...FULL(x1, r).reverse()] : FULL(x1, R), { fill: o.cap, fop: 1, color: 'none' }).poly(FULL(x1, R), { color: o.line, w: o.w }); if (r > 1e-6) g.poly(FULL(x1, r), { color: o.line, w: o.w });
+};
+/** 段階4・5：同じ厚さの円板を左から順に並べる。x のある1枚は橙 */
+const drawStack = (g, s) => {
+  const k = s.f, q = M.F[k], n = count(s), m = P(s, 4), L = q.b, on = M.index(k, n, X(s)), w = n > 20 ? .8 : 1.5;
+  skin(g, q.f, q.df, 0, L, 2 * PI, false, { fill: C.main, fop: .06 }); g.seg(pt(-.1 * L, 0, 0), pt(0, 0, 0), { color: C.ink, w: 1.8 });
+  M.disks(k, n).forEach((d, i) => { if (i + 1 > n * m + 1e-9) return; const hot = i + 1 === on; disk(g, d.x0, d.x1, d.R, d.r, hot ? { side: '#ee9a72', cap: '#f7b08c', line: C.max, w: 2.4 } : { side: '#9db6f5', cap: '#cfdcfb', line: '#3f63c4', w }); });
+  if (m < 1) { edge(g, q.f, q.df, 0, L, 2 * PI, { color: '#8aa3d8', w: 1.6 }); if (k !== 'sin') ring(g, q.f, q.df, L, 2 * PI, true, { color: '#8aa3d8', w: 1.4 }); }
+  g.arrow(pt(k === 'sin' || m === 1 ? L : 0, 0, 0), pt(AX[k] * L, 0, 0), { color: C.ink, w: 1.8, head: 7 }).text(...pt(AX[k] * L, 0, 0), 'x', { dir: 's', gap: 8 });
+};
 const drawSolid = (g, s) => {
-  const k = s.f, q = M.F[k], x = X(s), t = th(s), full = s.t === 360, L = q.b, nr = k === 'root' ? 8 : 6;
+  if (s.st > 3) return drawStack(g, s);
+  const k = s.f, q = M.F[k], x = X(s), t = th(s), full = s.st >= 1, slim = P(s, 3), spin = s.st > 0, L = q.b, nr = k === 'root' ? 8 : 6;
   g.seg(pt(-.1 * L, 0, 0), pt(x, 0, 0), { color: C.ink, w: 1.8 });
   const rs = steps(0, L, nr).slice(1), pale = '#8aa3d8';
   if (q.ring) rs.pop(); if (k === 'sin') rs.pop();
@@ -56,14 +73,14 @@ const drawSolid = (g, s) => {
   skin(g, q.f, q.df, 0, x, t, false, { fill: '#7f9ff0', fop: .75 });
   if (!q.ring) wire(q.f, q.df, inB, false, { color: '#5f7fcf', w: 1.1 });
   if (q.ring) { skin(g, q.g, q.dg, 0, x, t, false, { fill: '#5eb8b0', fop: .7 }); skin(g, q.g, q.dg, 0, x, t, true, { fill: '#a7dcd6', fop: .7 }); }
-  if (!full) { sheet(g, q, 0, x, 0, { fill: C.main, fop: .38, color: C.main, w: 2 }); if (s.t) sheet(g, q, 0, x, t, { fill: C.main, fop: .38, color: C.main, w: 2 }); }
+  if (!full) { sheet(g, q, 0, x, 0, { fill: C.main, fop: .38, color: C.main, w: 2 }); if (spin) sheet(g, q, 0, x, t, { fill: C.main, fop: .38, color: C.main, w: 2 }); }
   skin(g, q.f, q.df, 0, x, t, true, { fill: '#bdd0fb', fop: .72 });
   wire(q.f, q.df, inB, true, { color: '#3f63c4', w: 1.8 });
   edge(g, q.f, q.df, 0, x, t, { color: C.main, w: 3 });
   // 断面（円板・ドーナツ形・回す途中は扇形）
-  const R = q.f(x), r = q.g(x), a1 = t, slab = s.v === 'g' && x > 1e-9 ? Math.min(q.dx, x) : 0;
-  if (slab && s.t) { skin(g, q.f, q.df, x - slab, x, t, true, { fill: C.max, fop: .75 }); ring(g, q.f, q.df, x - slab, t, true, { color: C.max, w: 2 }); }
-  if (s.t && R > 1e-6) {
+  const R = q.f(x), r = q.g(x), a1 = t, slab = Math.min(q.b / N, x) * slim;
+  if (slab && R > 1e-6) disk(g, x - slab, x, R, r, { side: '#ee9a72', cap: '#f7b08c', line: C.max, w: 3 });
+  else if (spin && R > 1e-6) {
     const o = steps(0, a1, 72).map(p => pt(x, R, p)), i = steps(0, a1, 72).map(p => pt(x, r, p)).reverse();
     g.poly(full && r < 1e-9 ? o : [...o, ...i], { fill: '#f7b08c', fop: .88, color: 'none' });
     g.poly(o, { close: false, color: C.max, w: 3.6 }); if (r > 1e-6) g.poly(i, { close: false, color: C.max, w: 3 });
@@ -73,7 +90,7 @@ const drawSolid = (g, s) => {
   skin(g, q.f, q.df, x, L, t, false, { fill: C.main, fop: .05 });
   wire(q.f, q.df, outB, false, { color: pale, w: .9, op: .6 });
   if (q.ring) skin(g, q.g, q.dg, x, L, t, false, { fill: C.min, fop: .08 });
-  if (!full) { sheet(g, q, x, L, 0, { fill: C.main, fop: .1, color: C.main, w: 1.6 }); if (s.t) sheet(g, q, x, L, t, { fill: C.main, fop: .1, color: C.main, w: 1.6 }); }
+  if (!full) { sheet(g, q, x, L, 0, { fill: C.main, fop: .1, color: C.main, w: 1.6 }); if (spin) sheet(g, q, x, L, t, { fill: C.main, fop: .1, color: C.main, w: 1.6 }); }
   if (k !== 'sin' && x < L - .03 * L) { ring(g, q.f, q.df, L, t, false, { color: pale, w: 1.6 }); ring(g, q.f, q.df, L, t, true, { color: pale, w: 1.6 }); }
   skin(g, q.f, q.df, x, L, t, true, { fill: C.main, fop: .07 });
   wire(q.f, q.df, outB, true, { color: pale, w: 1.4 });
@@ -83,7 +100,8 @@ const drawSolid = (g, s) => {
   if (R - r > 1e-6) g.seg(pt(x, r, 0), pt(x, R, 0), { color: C.accent, w: 5 });
   g.pt(...pt(x, 0, 0), { r: 4.5, color: C.ink });
   g.text(...pt(AX[k] * L, 0, 0), 'x', { dir: 's', gap: 8 });
-  if (R > .12 * q.top && R - r > .01) { // 断面の上に、輪郭と垂直な向きで
+  if (slim === 1 && R > .25 * q.top) { const f = g.fs; g.seg(pt(x - slab, R, PI), pt(x, R, PI), { color: C.gold, w: 6 }).text(...pt(x - slab / 2, R, PI), 'Δx', { fixed: true, anchor: 'm', dy: f * 1.1, color: C.gold, bold: true }); if (r < 1e-6 && R * g.ky > f * 3) g.text(...pt(x, R * .5, PI), 'S(x)', { fixed: true, anchor: 'm', color: C.max, bold: true }); }
+  if (s.st > 1.6 && s.st < 2.5 && R > .12 * q.top && R - r > .01) { // 断面の上に、輪郭と垂直な向きで
     const e = 1e-3 * L, A = pt(Math.max(0, x - e), q.f(Math.max(0, x - e)), 0), B = pt(Math.min(L, x + e), q.f(Math.min(L, x + e)), 0), P = pt(x, R, 0), n = .05 * L / Math.hypot(B[0] - A[0], B[1] - A[1]), D = [(B[0] - A[0]) * n, (B[1] - A[1]) * n];
     g.side([P[0] - D[0], P[1] - D[1]], [P[0] + D[0], P[1] + D[1]], '断面', { from: pt(x, -R, 0), color: C.max, bold: true, gap: 6 * g.u }); }
 };
@@ -102,59 +120,64 @@ const plane = (g, s) => {
   if (q.ring && x > .08 && x < .995) g.pt(x, r, { color: C.min, r: 6 });
 };
 const front = (g, s) => { // 断面を x 軸の正の向きの側から見た本当の形
-  const q = M.F[s.f], x = X(s), R = q.f(x), r = q.g(x), t = th(s), full = s.t === 360;
+  const q = M.F[s.f], x = X(s), R = q.f(x), r = q.g(x), t = 2 * PI * P(s, 2, 0, .8), full = s.st >= 2;
   // 右の見取り図の「奥」が左に来る向き（正の側から見る）
-  const P = (a, p) => [-a * Math.sin(p), a * Math.cos(p)];
-  if (R > 1e-6 && s.t) { const o = steps(0, t, 90).map(p => P(R, p)), i = steps(0, t, 90).map(p => P(r, p)).reverse(); g.poly(full && r < 1e-9 ? o : [...o, ...i], { fill: C.max, fop: .35, color: 'none' }).poly(o, { close: false, color: C.max, w: 4 }); if (r > 1e-6) g.poly(i, { close: false, color: C.max, w: 3.4 }); if (!full) g.seg(P(r, t), P(R, t), { color: C.max, w: 3 }); }
+  const Q = (a, p) => [-a * Math.sin(p), a * Math.cos(p)];
+  if (R > 1e-6 && t) { const o = steps(0, t, 90).map(p => Q(R, p)), i = steps(0, t, 90).map(p => Q(r, p)).reverse(); g.poly(full && r < 1e-9 ? o : [...o, ...i], { fill: C.max, fop: .35, color: 'none' }).poly(o, { close: false, color: C.max, w: 4 }); if (r > 1e-6) g.poly(i, { close: false, color: C.max, w: 3.4 }); if (!full) g.seg(Q(r, t), Q(R, t), { color: C.max, w: 3 }); }
   if (R - r > 1e-6) g.seg([0, r], [0, R], { color: C.accent, w: 6 });
   const big = v => v * g.ky > g.fs * 2.4; // 文字が入る長さがあるときだけ書く
-  if (q.ring && r > 1e-6 && full) { g.seg([0, 0], P(r, 5 * PI / 4), { color: C.min, w: 4 }).seg([0, 0], P(R, 7 * PI / 4), { color: C.main, w: 4 }); if (big(r)) g.side([0, 0], P(r, 5 * PI / 4), 'x^{2}', { from: [1, 0], color: C.min, bold: true, gap: 4 }); if (big(R)) g.text(...P(R, 7 * PI / 4), 'x', { color: C.main, bold: true, dir: 'ne', keep: true, gap: 8 }); }
+  if (q.ring && r > 1e-6 && full) { g.seg([0, 0], Q(r, 5 * PI / 4), { color: C.min, w: 4 }).seg([0, 0], Q(R, 7 * PI / 4), { color: C.main, w: 4 }); if (big(r)) g.side([0, 0], Q(r, 5 * PI / 4), 'x^{2}', { from: [1, 0], color: C.min, bold: true, gap: 4 }); if (big(R)) g.text(...Q(R, 7 * PI / 4), 'x', { color: C.main, bold: true, dir: 'ne', keep: true, gap: 8 }); }
   if (!q.ring && big(R)) g.side([0, 0], [0, R], T[s.f].r, { from: [-1, 0], color: C.accent, bold: true, gap: 8 * g.u });
+  if (!q.ring && full && big(R * .8)) g.text(0, -R / 2, 'S(x)', { fixed: true, anchor: 'm', color: C.max, bold: true });
   g.pt(0, 0, { r: 4.5 });
 };
-const graph = (g, s) => { // S(x) のグラフ。下の面積が V(x)
-  const q = M.F[s.f], S = v => M.S(s.f, v), x = X(s), d = Math.min(q.dx, x), y = S(x);
-  g.axes({ y: '', xticks: ticks(s.f), yticks: false });
-  g.area(S, null, 0, x, { fop: .28 }).fn(S, { from: 0, to: q.b, w: 4.5, n: 240 });
-  if (d > 1e-9) { g.rect(x - d, 0, d, y, { fill: C.max, fop: .6, color: C.max, w: 1.8 }); }
-  g.pt(x, y, { color: C.max, r: 8 }); above(g, S, x, 0, q.b, 'S(x)', { color: C.max, gap: 12 * g.u });
-  const h = g.uy(g.Y(0) - g.fs * 2.1), l = steps(0, x, 60).find(v => S(v) > h); // 塗った部分に文字が入るときだけ書く
-  if (l !== undefined && (x - d - l) * g.kx > g.fs * 5.6) g.text(x - d, 0, '面積＝体積', { fixed: true, anchor: 'r', dx: -g.fs * .5, dy: -g.fs * .95, color: C.main, bold: true });
-  if (x > .1 * q.b && x < .93 * q.b) foot(g, x);
+const graph = (g, s) => { // S(x) のグラフ。長方形1本（縦 S(x)、横 Δx）が円板1枚の体積
+  const k = s.f, q = M.F[k], S = v => M.S(k, v), x = X(s), n = count(s), m = P(s, 4), D = M.disks(k, n), on = M.index(k, n, x), d = D[on - 1], fine = P(s, 5), f = g.fs;
+  g.axes({ y: '', xticks: ticks(k), yticks: false });
+  if (fine < 1) D.forEach((e, i) => { if (i + 1 > n * m + 1e-9) return; const hot = i + 1 === on; g.rect(e.x0, 0, e.x1 - e.x0, S(e.x1), { fill: hot ? C.max : C.main, fop: hot ? .55 : .25, color: hot ? C.max : C.main, w: n > 20 ? .8 : hot ? 2.6 : 1.6 }); });
+  else g.area(S, null, 0, q.b, { fop: .3 }).seg([x, 0], [x, S(x)], { color: C.max, w: 4 });
+  g.fn(S, { from: 0, to: q.b, w: 4.5, n: 240 });
+  if (fine === 1) { g.pt(x, S(x), { color: C.max, r: 8 }); above(g, S, x, 0, q.b, 'S(x)', { color: C.max, gap: 12 * g.u }); if (x > .1 * q.b && x < .93 * q.b) foot(g, x); const c = { root: [3.3, 2.1], sin: [PI / 2 + .55, PI / 2 - .55], sq: [.86, .86], two: [.8, .42] }[k]; g.text(c[Math.abs(c[0] - x) < q.b * .2 ? 1 : 0], 0, '面積＝V', { fixed: true, anchor: 'm', dy: -f * 1.5, color: C.main, bold: true, size: 1.1 }); }
+  else if (fine === 0 && on <= n * m) { g.pt(d.x1, S(d.x1), { color: C.max, r: 7 }); above(g, S, d.x1, 0, q.b, 'S(x)', { color: C.max, gap: 12 * g.u }); g.seg([d.x0, 0], [d.x1, 0], { color: C.gold, w: 6 }).text((d.x0 + d.x1) / 2, 0, 'Δx', { fixed: true, anchor: 'm', dy: f * .95, color: C.gold, bold: true }); }
 };
 const gview = s => { const q = M.F[s.f], m = { root: 4 * PI, sq: PI, sin: PI, two: PI / 4 }[s.f]; return { x: [-.13 * q.b, 1.12 * q.b], y: [-.13 * m, 1.18 * m] }; };
 const pview = s => ({ root: { x: [-.45, 4.5], y: [-.55, 2.65] }, sin: { x: [-.4, 3.6], y: [-.4, 1.5] } }[s.f] || { x: [-.16, 1.25], y: [-.16, 1.2] });
+
+const STEPS = s => { const t = T[s.f], two = s.f === 'two', R = { root: '\\sqrt{x}', sq: 'x^2', sin: '\\sin x' }[s.f], d = two ? '穴のあいた円板' : '円板';
+  return [two ? '$x$ の所で、軸と垂直な線分をとる。線分は $y=x^2$ から $y=x$ まで。' : `$x$ の所で、軸と垂直な線分をとる。長さは $y=${R}$`,
+    two ? '$x$ 軸のまわりに1回転。線分は軸からはなれて回るので、穴のあいた円をえがく。' : '$x$ 軸のまわりに1回転。線分は、$x$ 軸上の点を中心に回って円をえがく。',
+    two ? '断面を正面から見る。半径 $x$ の円から、半径 $x^2$ の円をのぞいた形。$S(x)=\\pi x^2-\\pi(x^2)^2$' : `断面を正面から見ると、半径 $${R}$ の円。断面積は $S(x)=${t.S}$`,
+    `断面にうすい厚さ $\\Delta x$ をつけると${d}になる。体積は 底面積×高さ で、$S(x)\\,\\Delta x$`,
+    `${d}を左から並べる。1枚の体積は、グラフの長方形1本の面積（縦 $S(x)$、横 $\\Delta x$）と同じ。`,
+    `$\\Delta x\\to0$ で段がなくなり、もとの立体になる。体積の合計は $\\displaystyle\\int_0^{${t.end}}S(x)\\,dx=${t.W}$`]; };
 
 MA.define({
   id: 'm3-revolution', subject: '3', unit: '積分法の応用',
   title: '回転体の体積',
   lead: '$x$ の位置を動かして、平面の図の<b>縦の線分</b>が、立体の中でどんな<b>断面</b>になるかを見よう。',
   problem: s => `${T[s.f].p.replace(/\$$/, '$ ')}で囲まれた部分を、$x$ 軸のまわりに1回転してできる立体の体積 $V$ を求めよ。`,
-  vary: '$x$（立体を切る位置）と、回した角度',
+  vary: '$x$（立体を切る位置）',
   params: [
     { key: 'f', type: 'choice', pick: true, label: '図形', init: 'root', options: [['root', '$\\sqrt{x}$'], ['sq', '$x^2$'], ['sin', '$\\sin x$'], ['two', '$x$ と $x^2$ の間']] },
     { key: 'x', label: '位置 $x$', name: 'x', min: 0, max: 4, step: .1, init: 2.5, marks: [0, 1, 2, 3, 4], when: s => s.f === 'root' },
     { key: 'p', label: '位置 $x$', name: 'x', min: 0, max: 1, step: .01, init: .6, marks: [0, .5, 1], when: s => s.f === 'sq' || s.f === 'two' },
     { key: 'k', label: '位置 $x$', name: 'x', min: 0, max: 24, step: 1, init: 9, marks: [[0, '0'], [12, 'π/2'], [24, 'π']], show: pifrac, when: s => s.f === 'sin' },
-    { key: 't', label: '回した角度', name: '角度', min: 0, max: 360, step: 5, init: 360, marks: [0, 90, 180, 270, 360], show: v => `${v}^{\\circ}` },
-    { key: 'v', type: 'choice', label: '左の図', init: 'p', options: [['p', '回す前の図形'], ['c', '断面を正面から'], ['g', '断面積のグラフ']] }
+    { key: 'st', type: 'step', init: 0, ms: 2000, steps: STEPS }
   ],
   layout: 'row',
   plots: [
-    { ratio: .5, title: '回す前の図形', when: s => s.v === 'p', view: s => ({ ...pview(s), equal: true }), draw: plane, handles: s => [{ x: X(s), y: M.F[s.f].f(X(s)), name: '位置 x', move: x => s.f === 'root' ? { x } : s.f === 'sin' ? { k: x * 24 / PI } : { p: x } }] },
-    { ratio: .5, title: '断面を正面から見た形', when: s => s.v === 'c', view: s => { const c = M.F[s.f].top * 1.14; return { x: [-c, c], y: [-c, c], equal: true }; }, draw: front },
-    { ratio: .5, title: '横軸 $x$、縦軸は断面積 $S(x)$', when: s => s.v === 'g', view: gview, draw: graph },
-    { ratio: .54, title: '$x$ 軸のまわりに回した立体', view: solidView, draw: drawSolid }
+    { ratio: .5, title: '回す前の図形', when: s => s.st <= 1, view: s => ({ ...pview(s), equal: true }), draw: plane, handles: s => [{ x: X(s), y: M.F[s.f].f(X(s)), name: '位置 x', move: x => s.f === 'root' ? { x } : s.f === 'sin' ? { k: x * 24 / PI } : { p: x } }] },
+    { ratio: .5, title: '断面を正面から見た形', when: s => s.st > 1 && s.st <= 3, view: s => { const c = M.F[s.f].top * 1.14; return { x: [-c, c], y: [-c, c], equal: true }; }, draw: front },
+    { ratio: .5, title: '縦が断面積 $S(x)$、横が厚さの長方形', when: s => s.st > 3, view: gview, draw: graph },
+    { ratio: .54, title: '立体', view: solidView, draw: drawSolid }
   ],
-  thumb: { f: 'root', x: 2.5, t: 360 }, thumbPlot: 3,
+  thumb: { f: 'root', x: 2.5, st: 2 }, thumbPlot: 3,
   // 穴のある断面：正しい面積と、線分をそのまま半径にした面積をくらべる
-  table: (s, on) => { if (s.f !== 'two') return null; const x = X(s), v = w => { const c = w / PI; return `$${Math.abs(c - MA.round(c, 4)) < 1e-11 ? num(c, 4) : `${(Math.trunc(c * 1e4 + 1e-7) / 1e4).toFixed(4)}\\cdots`}${Math.abs(c) < 1e-12 ? '' : '\\,\\pi'}$`; };
+  table: (s, on) => { if (s.f !== 'two' || s.st < 2) return null; const x = X(s), v = w => { const c = w / PI; return `$${Math.abs(c - MA.round(c, 4)) < 1e-11 ? num(c, 4) : `${(Math.trunc(c * 1e4 + 1e-7) / 1e4).toFixed(4)}\\cdots`}${Math.abs(c) < 1e-12 ? '' : '\\,\\pi'}$`; };
     return { title: `$x=${num(x)}$ での断面`, rows: [['ドーナツ形', { calc: 'ok', label: '$\\pi x^2-\\pi(x^2)^2$', value: v(M.S('two', x)) }], ['線分が半径', { calc: 'ng', label: '$\\pi(x-x^2)^2$', value: v(M.solid('two', x)) }]],
       note: on('ok') && on('ng') ? (x < 1e-9 || x > 1 - 1e-9 ? 'ここでは線分の長さが $0$ で、断面がない。' : '断面に穴があるので、面積は同じにならない。') : '' }; },
-  readout: s => { const q = M.F[s.f], v = q.v(X(s)), t = T[s.f]; return s.f === 'two' ? [['求める体積 $V$', `$\\displaystyle\\int_0^1 ${t.S.split('=')[1]}\\,dx=${t.W}$`]] : [
-    ['断面積 $S(x)$', `$${t.S}$`, C.max],
-    ['$x$ までの体積', `$\\displaystyle\\int_0^x S(t)\\,dt=${t.V}${v ? eq(v) + '\\,\\pi' : '=0'}$`, C.main],
-    ['求める体積 $V$', `$\\displaystyle\\int_0^{${t.end}} S(x)\\,dx=${t.W}$`]]; },
+  readout: s => { const t = T[s.f]; return [
+    ...(s.st >= 2 ? [['断面積 $S(x)$', `$${t.S}$`, C.max]] : []), ...(s.st >= 5 ? [['求める体積 $V$', `$\\displaystyle\\int_0^{${t.end}} S(x)\\,dx=${t.W}$`, C.main]] : [])]; },
   points: [
     '断面積 $S(x)=\\pi\\{f(x)\\}^2$ を積み上げて $V=\\pi\\displaystyle\\int_a^b\\{f(x)\\}^2dx$',
     '2曲線の間（$f(x)\\geqq g(x)\\geqq0$）：$V=\\pi\\displaystyle\\int_a^b\\left(\\{f(x)\\}^2-\\{g(x)\\}^2\\right)dx$',

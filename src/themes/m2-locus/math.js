@@ -17,8 +17,10 @@ MA.math['m2-locus'] = (() => {
   /** 定点 A(ax,AY) と円 x²+y²=R² 上の点 Q を結ぶ線分を j:(12-j) に内分する点 M */
   const div = (j, ax, deg) => { const s = j / 12, t = deg * Math.PI / 180, A = [ax, AY], Q = [R * Math.cos(t), R * Math.sin(t)], O = [ax * (1 - s), AY * (1 - s)];
     const e = Math.hypot(ax, AY) - R; return { s, A, Q, M: [ax + s * (Q[0] - ax), AY + s * (Q[1] - AY)], O, r: s * R, pos: Math.abs(e) < EPS ? 1 : e > 0 ? 0 : 2 }; };
+  /** 角の二等分線を使う説明の部品。E：外角を作る延長上の点（k>1 は AP の先、k<1 は BP の先）、near：外角のもう1つの辺の端（B または A）、flat：P が直線 AB 上で角ができない */
+  const corner = (o, Q, len = 2.6) => { const far = o.sgn < 0 ? [H, 0] : [-H, 0], near = [-far[0], 0], L = dist(far, Q) || 1; return { far, near, E: [Q[0] + (Q[0] - far[0]) / L * len, Q[1] + (Q[1] - far[1]) / L * len], flat: Math.abs(Q[1]) < .35 }; };
   const gcd = (a, b) => b ? gcd(b, a % b) : a;
   /** 比を最も簡単な整数の比に（k は 0.05 きざみ） */
   const pair = k => { const m = Math.round(k * 20), g = gcd(m, 20); return [m / g, 20 / g]; }, pair12 = j => { const g = gcd(j, 12); return [j / g, (12 - j) / g, 12 / g]; };
-  return { H, XL, YL, R, AY, dist, ratio, at, P, wOf, div, pair, pair12 };
+  return { H, XL, YL, R, AY, dist, corner, ratio, at, P, wOf, div, pair, pair12 };
 })();

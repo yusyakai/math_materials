@@ -8,10 +8,10 @@ const plain = (MA, h) => MA.html(h).replace(/<annotation.*?<\/annotation>/g, '')
 const bad = /\$\{|NaN|undefined|Infinity|null(?!delimiter)|\[object|>-0</;
 /** スライダーは最小・最大・初期・途中を、選択肢は全部を通す状態の列 */
 export function states(MA, t) {
-  const vals = t.params.map(p => p.type === 'choice' ? p.options.map(o => o[0]) : p.type === 'toggle' ? [false, true] : MA.range(p.min, p.max, p.step || .1));
+  const vals = t.params.map(p => p.type === 'choice' ? p.options.map(o => o[0]) : p.type === 'toggle' ? [false, true] : p.type === 'step' ? MA.range(0, MA.stepsOf(p, MA.initState(t)).length - 1, .25) : MA.range(p.min, p.max, p.step || .1));
   const init = MA.initState(t), out = [init], disc = t.params.map((p, i) => [p, vals[i]]).filter(([p]) => p.type === 'choice' || p.type === 'toggle');
   let combos = [{}]; for (const [p, v] of disc) combos = combos.flatMap(c => v.map(x => ({ ...c, [p.key]: x }))); if (combos.length > 48) combos = combos.filter((_, i) => i % Math.ceil(combos.length / 48) === 0);
-  const all = t.params.map((p, i) => [p, vals[i]]).filter(([p]) => !p.type || p.type === 'range');
+  const all = t.params.map((p, i) => [p, vals[i]]).filter(([p]) => !p.type || p.type === 'range' || p.type === 'step');
   for (const c of combos) {
     const b = { ...init, ...c }; out.push(b); const rg = all.filter(([p]) => !p.when || p.when(MA.fix(t, { ...b })));
     for (const [p, v] of rg) { const st = Math.max(1, Math.ceil(v.length / 60)); v.forEach((x, i) => { if (i % st === 0 || i === v.length - 1) out.push({ ...b, [p.key]: x }); }); }
@@ -29,12 +29,12 @@ for (const id of ids) {
     const src = fs.readFileSync(path.join(THEMES, id, 'test.mjs'), 'utf8'); t.exercises.forEach((_, i) => assert.match(src, new RegExp(`練習${i + 1}(?!\\d)`), `練習${i + 1}の答えの検査が test.mjs にない`));
     for (const f of ['math.js', 'view.js']) { const c = fs.readFileSync(path.join(THEMES, id, f), 'utf8'); assert.doesNotMatch(c, /https?:\/\/|fetch\(|XMLHttpRequest|import\s*\(/, `${f}: 外部通信`); if (f === 'view.js') assert.doesNotMatch(c, /÷|\\div(?![a-z])/, '割り算は ÷ でなく分数で書く'); }
   });
-  test(`${id}: 答えは初期状態で隠れている・数式が全部描ける`, () => { const h = MA.body(t); assert.doesNotMatch(h, /<details[^>]*\sopen/); assert.doesNotMatch(h, /katex-error/); assert.doesNotMatch(h.replace(/<annotation.*?<\/annotation>/g, ''), /undefined|NaN/); assert.doesNotMatch(h.replace(/<[^>]+>/g, ''), /\$/, '閉じていない $ がある'); MA.html(t.lead); MA.html(t.title); });
+  test(`${id}: 答えは初期状態で隠れている・数式が全部描ける`, () => { const h = MA.body(t); assert.doesNotMatch(h, /<details[^>]*\sopen/); assert.doesNotMatch(h, /class="hb [ha]">/, 'ヒントと解答は初めは閉じておく'); assert.doesNotMatch(h, /katex-error/); assert.doesNotMatch(h.replace(/<annotation.*?<\/annotation>/g, ''), /undefined|NaN/); assert.doesNotMatch(h.replace(/<[^>]+>/g, ''), /\$/, '閉じていない $ がある'); MA.html(t.lead); MA.html(t.title); });
   test(`${id}: 全範囲で図と表示が破綻しない`, () => {
     const S = states(MA, t);
     for (const s of S) { const at = JSON.stringify(s);
       t.plots.forEach((d, i) => { if (d.when && !d.when(s)) return; for (const [w, h, fs] of [[366, 300, 15], [860, 560, 24]]) { let g, v; try { g = MA.render(t, i, s, w, h, fs); v = g.svg(); } catch (e) { e.message += ` 状態 ${at}`; throw e; } assert.doesNotMatch(v, bad, `図${i} ${at}`); if (d.handles) for (const q of d.handles(s, g)) { assert.ok(Number.isFinite(q.x) && Number.isFinite(q.y), at); const n = MA.fix(t, { ...s, ...q.move(q.x, q.y, s) }); assert.ok(n, at); } } });
-      let p; try { p = MA.panel(t, s) + MA.panel(t, s, true) + MA.problem(t, s); assert.doesNotMatch(p, /katex-error/, at); assert.doesNotMatch(p.replace(/<annotation.*?<\/annotation>/g, '').replace(/<[^>]+>/g, ''), /\$/, '閉じていない $ がある'); } catch (e) { e.message += ` 状態 ${at}`; throw e; } assert.doesNotMatch(p.replace(/<annotation.*?<\/annotation>/g, ''), bad, `表示 ${at}`);
+      let p; try { p = MA.panel(t, s) + MA.panel(t, s, true) + MA.problem(t, s) + t.params.filter(q => q.type === 'step').map(q => MA.stepsOf(q, s).map(x => { assert.ok(plain(MA, x).length <= 90, `段階の説明が長い（90字まで）: ${x}`); return MA.html(x); }).join('')).join(''); assert.doesNotMatch(p, /katex-error/, at); assert.doesNotMatch(p.replace(/<annotation.*?<\/annotation>/g, '').replace(/<[^>]+>/g, ''), /\$/, '閉じていない $ がある'); } catch (e) { e.message += ` 状態 ${at}`; throw e; } assert.doesNotMatch(p.replace(/<annotation.*?<\/annotation>/g, ''), bad, `表示 ${at}`);
       if (t.cases) { const c = t.cases(s); for (const g of Array.isArray(c) ? [{ items: c }] : c.groups) assert.equal(g.items.filter(x => x.on).length, 1, `現在地がちょうど1つでない ${at}`); }
     }
   });
