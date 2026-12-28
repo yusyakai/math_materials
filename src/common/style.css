@@ -119,3 +119,5 @@ details table,section .q table{border-collapse:collapse}section .q td,section .q
 @media(max-width:600px){.calc{min-width:0;padding:.15rem .4rem;gap:.2rem}.vtab td{font-size:min(1rem,4vw);padding:.2rem .12rem}.vtab th{padding:.1rem .12rem;font-size:.82rem}.calc.on b{font-size:1.1rem}}
 /* スマホ：解説や解答の表が画面からはみ出さないように */
 @media(max-width:600px){details table,section .q table{display:block;max-width:100%;overflow-x:auto}details td,details th{padding:.2rem .38rem}details td .katex{white-space:nowrap}}
+/* 文字を大きくしたスマホで、長い式は横に送る */
+@media(max-width:600px){:root.big section ol{grid-template-columns:minmax(0,1fr)}:root.big section .q,:root.big details>div{overflow-x:auto;overflow-y:hidden}}
