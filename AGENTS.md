@@ -16,7 +16,7 @@
 - 新しい教材は、`docs/TASKS.md` の「未着手」から選び、`src/themes/<ID>/` の中だけを変える。一覧（`src/published.json`）、`docs/TASKS.md`、`docs/tasks.json` は、取り込むときに Claude Code が更新する。
 - 手順にある「git には触らない」は、`main` と一覧の話。作業ブランチへの commit と Pull Request はしてよい。
 - 共通部品（`src/common/`、`tests/`、`scripts/`）は全テーマに効く。変えるときは `npm test` と `node scripts/roundtrip.mjs` の結果を書く。
-- 先生が保留にしているもの（いまは `m1-boxplot` の問題と図）は、頼まれるまで変えない。
+- 先生が保留にしているもの（いまはない）は、頼まれるまで変えない。
 
 ## 教材をまとめて作るとき
 - **1教材＝1 commit**。1つの commit に、ほかの教材や共通のファイルの変更を混ぜない。取り込むときに、合格した教材の commit だけを1つずつ選ぶため。あとから直すときは、その教材だけの commit を足す。

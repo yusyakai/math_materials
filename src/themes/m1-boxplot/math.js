@@ -43,7 +43,17 @@ MA.math['m1-boxplot'] = (() => {
   const fits = (box, f, k) => { const c = quartClass(f)[k - 1]; return box[k] >= CLS[c] && box[k] < CLS[c + 1]; };
   const answer = f => Object.keys(CAND).filter(n => [1, 2, 3].every(k => fits(CAND[n], f, k)));
 
-  /** 求め方で使う自作データ（小さい順）。はじめの n 個を使う */
-  const LIST = [3, 5, 8, 10, 14, 16, 19, 23, 25, 28, 31, 34];
-  return { N, FIVE, EX, COND, CLAIMS, CLS, HIST, CAND, LIST, seats, summary, mean, count, blend, classOf, quartClass, fits, answer };
+  /** 作り方で使う自作データ（小さい順）。個数は 4n, 4n+1, 4n+2, 4n+3（n = PER） */
+  const PER = 3, SETS = [
+    [5, 12, 20, 24, 26, 27, 29, 35, 41, 43, 50, 58],
+    [5, 12, 20, 24, 26, 27, 30, 33, 36, 41, 45, 50, 58],
+    [5, 12, 18, 22, 24, 26, 27, 31, 35, 38, 42, 46, 50, 58],
+    [5, 12, 18, 22, 24, 26, 27, 30, 33, 36, 39, 43, 46, 50, 58]
+  ];
+  /** 小さい順に n 個並べたとき、それぞれの行き先。四分位数そのものなら { line: 1〜3 }、ほかは { part: 0〜3 の区切り } */
+  const place = n => {
+    const st = seats(n), Q = [st.q1, st.q2, st.q3];
+    return Array.from({ length: n }, (_, j) => { const i = j + 1, k = Q.findIndex(q => q.length === 1 && q[0] === i); return k >= 0 ? { line: k + 1 } : { part: Q.filter(q => i >= q[q.length - 1]).length }; });
+  };
+  return { N, FIVE, EX, COND, CLAIMS, CLS, HIST, CAND, PER, SETS, place, seats, summary, mean, count, blend, classOf, quartClass, fits, answer };
 })();

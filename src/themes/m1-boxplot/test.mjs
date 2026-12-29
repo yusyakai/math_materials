@@ -49,12 +49,12 @@ test('段階の説明に書いた人数と平均は、データを数え直し�
   for (const e of [0, 1]) { assert.ok(L(1)[2 + e].includes(`A組${n(e, 'A', v => v > 54)}人、B組${n(e, 'B', v => v > 54)}人`), L(1)[2 + e]); assert.ok(L(4)[2 + e].includes(`${n(e, 'B', v => v < 51)}人`)); assert.ok(L(5)[2 + e].includes(`${n(e, 'B', v => v > 59 && v < 66)}人`)); assert.ok(L(6)[2 + e].includes(`A組 ${MA.num(sum(m.EX[e].A) / 40, 1)} 点、B組 ${MA.num(sum(m.EX[e].B) / 40, 1)} 点`)); }
   assert.deepEqual([m.EX[0].A[19], m.EX[0].A[20], m.EX[1].A[19], m.EX[1].A[20]], [50, 50, 48, 52]); assert.ok(L(3)[2].includes('21番目も 50 点')); assert.ok(L(3)[3].includes('48') && L(3)[3].includes('52')); });
 test('段階の図：例1から例2へ動く間、箱ひげ図の線は1本も動かない', () => {
-  const draw = (q, st) => { const g = MA.render(t, 0, MA.fix(t, { ...MA.initState(t), q, st }), 860, 560, 22); return g.b.filter(x => /stroke="#22304d"/.test(x) && !/stroke-width="2"/.test(x)).join(); };
+  const draw = (q, st) => { const g = MA.render(t, t.plots.findIndex(d => d.when({ m: 'read' })), MA.fix(t, { ...MA.initState(t), m: 'read', q, st }), 860, 560, 22); return g.b.filter(x => /stroke="#22304d"/.test(x) && !/stroke-width="2"/.test(x)).join(); };
   for (const q of [1, 3, 4, 5, 6]) { const a = draw(q, 2); assert.ok(a.length > 500); for (const st of [2.1, 2.35, 2.5, 2.75, 3]) assert.equal(draw(q, st), a, `文${q} 段階${st}`); } });
 test('全部の問い・文・段階の途中で、図と表が描ける', () => {
-  const st = MA.range(0, 4, .1); let n = 0; const go = s0 => { for (const v of st) { const s = MA.fix(t, { ...MA.initState(t), ...s0, st: v }); t.plots.forEach((d, i) => { if (d.when(s)) for (const [w, h, f] of [[366, 330, 15], [860, 460, 22]]) { const x = MA.render(t, i, s, w, h, f).svg(); assert.doesNotMatch(x, /NaN|undefined|Infinity/); n++; } }); } assert.doesNotMatch(MA.panel(t, MA.fix(t, { ...MA.initState(t), ...s0 }), true), /katex-error|NaN|undefined/); };
-  for (let q = 1; q <= 6; q++) for (const a of ['', 'T', 'F', 'U']) go({ q, a }); for (let h = 1; h <= 3; h++) go({ m: 'hist', h }); for (let k = 9; k <= 12; k++) go({ m: 'calc', n: k }); assert.ok(n > 2000); });
-test('判定ボタン：表の答えと、選んだ判断との照合', () => { const N = { T: '正しい', F: '正しくない', U: '分からない' }; for (const i of num(VER)) for (const a of ['', 'T', 'F', 'U']) { const s = { ...MA.initState(t), q: i, a }, d = t.table(s, () => true), c = t.table(s, () => false); assert.equal(d.rows[0][1].value, N[VER[i].verdict]); assert.equal(c.note, '', '押すまで理由は出ない'); assert.equal(/○/.test(d.note), a === VER[i].verdict); assert.equal(/×/.test(d.note), a !== '' && a !== VER[i].verdict); } });
+  const st = MA.range(0, 6, .1); let n = 0; const go = s0 => { for (const v of st) { const s = MA.fix(t, { ...MA.initState(t), ...s0, st: v }); t.plots.forEach((d, i) => { if (d.when(s)) for (const [w, h, f] of [[366, 330, 15], [860, 460, 22]]) { const x = MA.render(t, i, s, w, h, f).svg(); assert.doesNotMatch(x, /NaN|undefined|Infinity/); n++; } }); } assert.doesNotMatch(MA.panel(t, MA.fix(t, { ...MA.initState(t), ...s0 }), true), /katex-error|NaN|undefined/); };
+  for (let q = 1; q <= 6; q++) for (const a of ['', 'T', 'F', 'U']) go({ m: 'read', q, a }); for (let h = 1; h <= 3; h++) go({ m: 'hist', h }); for (let k = 0; k < 4; k++) go({ m: 'make', r: k }); assert.ok(n > 2000); });
+test('判定ボタン：表の答えと、選んだ判断との照合', () => { const N = { T: '正しい', F: '正しくない', U: '分からない' }; for (const i of num(VER)) for (const a of ['', 'T', 'F', 'U']) { const s = { ...MA.initState(t), m: 'read', q: i, a }, d = t.table(s, () => true), c = t.table(s, () => false); assert.equal(d.rows[0][1].value, N[VER[i].verdict]); assert.equal(c.note, '', '押すまで理由は出ない'); assert.equal(/○/.test(d.note), a === VER[i].verdict); assert.equal(/×/.test(d.note), a !== '' && a !== VER[i].verdict); } });
 
 /* ---- ヒストグラムとの対応 ---- */
 test('ヒストグラム：各階級の全員を左端・右端に寄せた2つの場合で五数をはさみ、合う候補はちょうど1つ', () => {
@@ -66,9 +66,21 @@ test('ヒストグラム：各階級の全員を左端・右端に寄せた2つ�
     eq(five(a), F, `実例 ${h}`); eq(f, m.CLS.slice(0, -1).map(c => cnt(a, v => v >= c && v < c + 10)), `実例の度数 ${h}`); }
   eq(got, ['イ', 'ア', 'ウ']); assert.equal(new Set(got).size, 3); });
 
-/* ---- 四分位数の求め方 ---- */
-test('四分位数の求め方：9〜12個の全部で別の数え方と一致', () => { for (const n of [9, 10, 11, 12]) { const a = m.LIST.slice(0, n), s = m.summary(a), f = five(a); s.five.forEach((v, i) => near(v, f[i], `n=${n} ${i}`)); near(s.iqr, f[3] - f[1], n); assert.equal(s.seats.h, Math.floor(n / 2)); }
-  eq([9, 10, 11, 12].map(n => { const s = m.seats(n); return `${s.q2.length}${s.q1.length}`; }), ['12', '21', '11', '22'], '取り方は4通り'); });
+/* ---- 四分位数から箱ひげ図へ ---- */
+const line = (v, f) => f.slice(1, 4).findIndex(q => Math.abs(q - v) < 1e-9), sec = (v, f) => f.slice(1, 4).filter(q => v > q).length;
+test('作り方のデータ：4通りとも整数で小さい順、個数は 4n〜4n+3、四分位数は別の数え方と一致', () => { m.SETS.forEach((a, r) => { assert.equal(a.length, 4 * m.PER + r); a.forEach((v, i) => assert.ok(Number.isInteger(v) && (!i || v > a[i - 1]))); const s = m.summary(a), f = five(a); s.five.forEach((v, i) => near(v, f[i], `r=${r} ${i}`)); f.forEach(v => assert.ok(Number.isInteger(v), '線の位置は整数')); near(s.iqr, f[3] - f[1], r); assert.equal(s.seats.h, Math.floor(a.length / 2)); });
+  eq(m.SETS.map(a => { const s = m.seats(a.length); return `${s.q2.length}${s.q1.length}`; }), ['22', '12', '21', '11'], '四分位数の取り方は4通り'); });
+test('4つの区切り：値を四分位数と比べて数えると、どの個数でも n 個ずつ。線の上は 0, 1, 2, 3 個', () => {
+  m.SETS.forEach((a, r) => { const f = five(a), k = [0, 0, 0, 0]; let on = 0; const to = m.place(a.length); a.forEach((v, i) => { const l = line(v, f); if (l >= 0) { on++; assert.equal(to[i].line, l + 1); assert.equal(to[i].part, undefined); } else { k[sec(v, f)]++; assert.equal(to[i].part, sec(v, f)); assert.equal(to[i].line, undefined); } }); eq(k, Array(4).fill(m.PER), `r=${r}`); assert.equal(on, r); });
+  for (let n = 1; n <= 12; n++) for (let r = 0; r < 4; r++) { const N = 4 * n + r; if (N < 4) continue; const a = Array.from({ length: N }, (_, i) => i * i + 3 * i), f = five(a), k = [0, 0, 0, 0]; let on = 0; for (const v of a) line(v, f) >= 0 ? on++ : k[sec(v, f)]++; eq(k, Array(4).fill(n), `${N}個`); assert.equal(on, r); const p = m.place(N); for (let i = 0; i < 4; i++) assert.equal(p.filter(x => x.part === i).length, n); } });
+test('作り方の図：線は四分位数・最小値・最大値の所に下り、ボールは自分の区切りの中（四分位数と同じ値は線の上）', () => {
+  for (const [w, h, fs] of [[366, 293, 15], [890, 480, 22], [1200, 760, 24]]) m.SETS.forEach((a, r) => { const f = five(a), n = a.length, s = MA.fix(t, { ...MA.initState(t), m: 'make', r, st: 6 }), i = t.plots.findIndex(d => d.when(s)), g = MA.render(t, i, s, w, h, fs), at = `${w} r=${r}`;
+    const V = [...g.b.join('').matchAll(/<path d="M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)"/g)].map(q => q.slice(1).map(Number)).filter(q => q[0] === q[2] && Math.abs(q[1] - q[3]) > h * .15).map(q => q[0]).sort((x, y) => x - y);
+    assert.equal(V.length, 5, `縦線は5本 ${at}`); V.forEach((x, k) => near(x, g.X(f[k]), `縦線 ${at}`, .06));
+    const B = [...g.top.join('').matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map(q => q.slice(1).map(Number)); assert.equal(B.length, n, `ボールは${n}個`);
+    B.forEach(([x, y, q], k) => { const l = line(a[k], f); if (l >= 0) { near(x, V[l + 1], `線の上 ${at}`, .06); return; } const j = sec(a[k], f); assert.ok(x - q > V[j] && x + q < V[j + 1], `${a[k]} が区切りからはみ出す ${at}`); assert.ok(Math.abs(x - g.X(a[k])) <= q + 5 * g.u, `${a[k]} が値の位置から遠い ${at}`); });
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) assert.ok(Math.hypot(B[p][0] - B[q][0], B[p][1] - B[q][1]) > B[p][2] + B[q][2] - .3, `ボールが重なる ${a[p]} ${a[q]} ${at}`); }); });
+test('作り方の説明：何番目・中央値・個数は、並べて数えた値と同じ', () => { const sp = t.params.find(p => p.type === 'step'); m.SETS.forEach((a, r) => { const L = J(sp.steps({ m: 'make', r })).map(strip), f = five(a), n = a.length; assert.equal(L.length, 7); assert.ok(L[0].includes(` ${n} 個`)); assert.ok(L[1].includes(n % 2 ? `${a.indexOf(f[2]) + 1}番目。中央値は ${f[2]}` : `${n / 2}番目と${n / 2 + 1}番目の間`) && L[1].includes(` ${f[2]}。`), L[1]); assert.equal(L[2].includes('1個を除いて'), n % 2 === 1); assert.equal(L[5].includes('線の上にのる'), r > 0); assert.ok(L[6].includes(' 3 個')); }); });
 test('席の番号：下位・上位は同じ個数で、奇数個なら真ん中を除く', () => { for (let n = 4; n <= 40; n++) { const a = Array.from({ length: n }, (_, i) => i + 1), f = five(a), s = m.summary(a); s.five.forEach((v, i) => near(v, f[i], n)); } });
 
 /* ---- 練習 ---- */

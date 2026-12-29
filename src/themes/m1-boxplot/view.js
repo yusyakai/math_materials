@@ -83,22 +83,64 @@ function drawHist(g, s) {
   });
 }
 
-/* ---------- 問い3：四分位数の求め方 ---------- */
-const data = s => M.LIST.slice(0, s.n);
-function drawList(g, s) {
-  const a = data(s), r = M.summary(a), z = Z(g), n = s.n, h = r.seats.h, Y = 6.5, br = 8.3, by = 2.9, bh = .95, dot = 10 * z, AX = .9;
-  const p = [1, 2, 3, 4].map(i => P(s.st, i)), ord = [['q2', 0, C.max, '中央値'], ['q1', 1, C.main, 'Q_{1}'], ['q3', 2, C.min, 'Q_{3}']], e = r.five;
-  g.seg([1, Y], [36, Y], { color: INK, w: 2 }).seg([1, AX], [36, AX], { color: C.gray, w: 2 }); [10, 20, 30].forEach(v => g.seg([v, AX - .1], [v, AX + .1], { color: C.gray, w: 2 }).text(v, AX, num(v), { ...F, dy: 13 * z, size: .85, color: GREY }));
-  // 箱（段階4でひげがのびて完成）
-  if (p[2] > 0) g.rect(e[1], by - bh, e[3] - e[1], 2 * bh, { fill: C.main, fop: .12 * p[2], color: INK, w: 3, op: fade(p[2]) });
-  if (p[3] > 0) [[1, 0], [3, 4]].forEach(([i, j]) => { const x = e[i] + (e[j] - e[i]) * p[3]; g.seg([e[i], by], [x, by], { color: INK, w: 3 }); if (p[3] > .95) g.seg([x, by - bh * .5], [x, by + bh * .5], { color: INK, w: 3 }); });
-  if (p[3] > 0) [0, 4].forEach(i => g.seg([e[i], Y], [e[i], Y + (by + bh * .5 - Y) * p[3]], { color: C.gray, w: 1.8, dash: true }));
-  ord.forEach(([k, i, c, nm]) => { if (p[i] <= 0) return; const v = r[k], m = r.seats[k].map(j => a[j - 1]), u = P(s.st, i + 1, .3, 1); if (m.length > 1) g.seg([m[0], Y], [m[1], Y], { color: c, w: 8, op: fade(p[i]) });
-    g.seg([v, Y], [v, Y + (by + bh - Y) * u], { color: c, w: 3, dash: true }); if (u > .9) { g.seg([v, by - bh], [v, by + bh], { color: c, w: 7 }).text(v, by - bh, nm, { ...F, dy: 14 * z, color: c, bold: true }); } });
-  if (p[1] > 0) { const side = (i, j, t, c, q) => { if (q <= 0) return; const l = a[i] - .7, u = a[j] + .7, k = .35; g.seg([l, br], [u, br], { color: c, w: 3, op: fade(q) }).seg([l, br], [l, br - k], { color: c, w: 3, op: fade(q) }).seg([u, br], [u, br - k], { color: c, w: 3, op: fade(q) }); if (q > .5) g.text((l + u) / 2, br, `${t} ${h}個`, { ...F, dy: -14 * z, color: c, bold: true }); };
-    side(0, h - 1, '下位', C.main, p[1]); side(n - h, n - 1, '上位', C.min, p[2]); if (n % 2 && p[1] > .5) g.text(a[h], br, '除く', { ...F, dy: -14 * z, color: C.max, bold: true }); }
-  const used = ord.filter(([, i]) => p[i] > .5).flatMap(([k, , c]) => r.seats[k].map(i => [i, c]));
-  a.forEach((v, i) => { const u = used.find(x => x[0] === i + 1), c = u ? u[1] : '#8fa3c4'; g.pt(v, Y, { color: c, r: dot / g.u }).text(v, Y, num(v), { ...F, dy: -22 * z, color: u ? c : INK, bold: true }); });
+/* ---------- 問い：四分位数の位置から箱ひげ図へ ---------- */
+const YR = 8.1, LH = .8, YB = 3.35, BX = 1.25, AX = .7, NAME = ['最小値', 'Q_{1}', '中央値', 'Q_{3}', '最大値'], PLAIN = '#5f7397', WHITE = '#ffffff';
+const ball = (g, x, y, r, c) => g.top.push(`<circle cx="${MA.round(g.X(x), 1)}" cy="${MA.round(g.Y(y), 1)}" r="${MA.round(r, 1)}" fill="${mix(c, WHITE, .86)}" stroke="${c}" stroke-width="${MA.round(2.4 * g.u, 1)}"/>`);
+const data = s => M.SETS[s.r], hex = (c, i) => parseInt(c.slice(i, i + 2), 16);
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(hex(a, i) * (1 - t) + hex(b, i) * t).toString(16).padStart(2, '0')).join('');
+/** ボールの置き場所。値の位置に置き、重なるときは中央、上、下の順に積む。区切りからはみ出さない。四分位数と同じ値は線の上にのせる */
+function settle(a, e, g, r) {
+  const to = M.place(a.length), used = [[], [], [], []], k = (r + 4 * g.u) / g.kx, w = 2 * r / g.kx, d = 2 * r / g.ky;
+  return a.map((v, i) => {
+    const c = to[i]; if (c.line) return [e[c.line], YB + BX + d / 2 + 1.5 * g.u / g.ky];
+    const x = MA.clamp(v, e[c.part] + k, e[c.part + 1] - k), rows = used[c.part]; let l = 0;
+    while (rows[l] !== undefined && x - rows[l] < w - 1e-9) l++;
+    rows[l] = x; return [x, YB + [0, 1, -1][l] * d];
+  });
+}
+function drawMake(g, s) {
+  const a = data(s), n = a.length, r = M.summary(a), e = r.five, z = Z(g), st = s.st, h = r.seats.h, gap = 56 / (n - 1), X = i => 3 + gap * i;
+  const ser = [r.seats.q1, r.seats.q2, r.seats.q3], at = q => q.reduce((u, i) => u + X(i - 1), 0) / q.length;
+  const xr = [X(0), ...ser.map(at), X(n - 1)], col = [INK, ...QC, INK], rad = Math.min(.46 * gap * g.kx, BX * g.ky / 3 - 1, .78 * g.fs), balls = P(st, 5, 0, .15);
+  g.seg([0, AX], [62, AX], { color: C.gray, w: 2 });
+  for (let v = 0; v <= 60; v += 10) g.seg([v, AX - .1], [v, AX + .1], { color: C.gray, w: 2 }).text(v, AX, num(v), { ...F, dy: 13 * z, size: .82, color: GREY });
+  // 前半と後半（奇数個なら、真ん中の1個はどちらにも入れない）
+  const half = P(st, 2, 0, .2) * (1 - P(st, 3, 0, .3));
+  if (half > 0) [[0, h - 1, '前半', C.main], [n - h, n - 1, '後半', C.min]].forEach(([i, j, t, c]) => {
+    g.rect(X(i) - .46 * gap, YR - .55, X(j) - X(i) + .92 * gap, 1.1, { fill: c, fop: .13 * half, color: 'none' });
+    if (half > .5) g.text((X(i) + X(j)) / 2, YR - LH, `${t} ${h}個`, { ...F, dy: 14 * z, color: c, bold: true });
+  });
+  // 両端から同じ数ずつ数えて、真ん中をさがす
+  const pale = Array(n).fill(0);
+  const sweep = (i, j, k, from, to) => {
+    const u = P(st, k, from, to), back = P(st, k, to + .1, to + .25), m = Math.ceil((j - i + 1) / 2) - 1, c = u * m; if (u <= 0 || back >= 1) return;
+    for (let q = 0; q < m; q++) pale[i + q] = pale[j - q] = MA.clamp(c - q, 0, 1) * (1 - back);
+    if (back <= 0) [X(i + c), X(j - c)].forEach(x => g.rect(x - .46 * gap, YR - .5, .92 * gap, 1, { color: C.gold, w: 3 }));
+  };
+  sweep(0, n - 1, 1, 0, .6); sweep(0, h - 1, 2, .2, .7); sweep(n - h, n - 1, 2, .2, .7);
+  // 箱とひげ
+  const bx = P(st, 3, .75, 1), wh = P(st, 4, .75, 1);
+  if (bx > 0) g.rect(e[1], YB - BX, e[3] - e[1], 2 * BX, { fill: C.main, fop: .1 * bx, color: INK, w: 3, op: fade(bx) });
+  if (wh > 0) [[1, 0], [3, 4]].forEach(([i, j]) => g.seg([e[i], YB], [e[i] + (e[j] - e[i]) * wh, YB], { color: INK, w: 3 }));
+  // 縦線：並びの中に入り、数直線の同じ値の所へ下りる
+  const seen = q => q === 1 ? P(st, 1, .65, 1) : P(st, 2, .75, 1);
+  [2, 1, 3, 0, 4].forEach(i => {
+    const end = i % 4 === 0, inn = end ? P(st, 4, 0, .25) : seen(i - 1), go = end ? P(st, 4, .3, .75) : P(st, 3, .05, .75); if (inn <= 0) return;
+    const x = xr[i] + (e[i] - xr[i]) * go, y = YR + (YB - YR) * go, k = LH + (BX - LH) * go, stay = go * (1 - balls);
+    if (stay > 0) g.seg([xr[i], YR - LH], [xr[i], YR + LH], { color: mix(col[i], WHITE, .6), w: 2.4, op: fade(stay) });
+    g.seg([x, y + k], [x, y + k - 2 * k * inn], { color: col[i], w: end ? 4 : 5.5 });
+    if (inn > .6 && (go < .02 || go > .5)) g.text(x, go < .5 ? y + k : y - k, NAME[i], { ...F, dy: (go < .5 ? -12 : 13) * z, bold: true, size: .92, color: col[i] });
+  });
+  // 並んだ値と、ボール
+  const pos = settle(a, e, g, rad);
+  a.forEach((v, i) => {
+    const q = ser.findIndex(t => t.includes(i + 1)), on = q >= 0 && seen(q) > .5, one = on && ser[q].length === 1, u0 = .5 * i / (n - 1), big = P(st, 5, u0, u0 + .15), fall = P(st, 5, u0 + .15, u0 + .5);
+    const x = X(i) + (pos[i][0] - X(i)) * Math.min(1, 1.5 * fall), y = YR + (pos[i][1] - YR) * fall * fall, solo = one || big > 0;
+    if (solo) ball(g, x, y, one ? rad : Math.max(.1, rad * big), one ? QC[q] : PLAIN);
+    g.text(x, y, num(v), { ...F, bold: true, size: 1 - .14 * Math.max(big, one ? 1 : 0), color: mix(on && (one || big < .5) ? QC[q] : INK, WHITE, .72 * pale[i]) });
+  });
+  // 区切りごとの個数
+  if (P(st, 6) > .4) [0, 1, 2, 3].forEach(i => g.text((e[i] + e[i + 1]) / 2, YB + BX, `${M.place(n).filter(c => c.part === i).length}個`, { ...F, dy: -((pos.length % 4 ? 2 * rad : 0) + 16 * z), bold: true, size: 1.05, color: C.accent }));
 }
 
 /* ---------- 文章 ---------- */
@@ -126,42 +168,57 @@ const READ = {
 };
 const cl = (h, i) => { const c = M.quartClass(M.HIST[h])[i]; return `$${M.CLS[c]}$〜$${M.CLS[c + 1]}$`; }, KIN = ['$Q_1$', '中央値', '$Q_3$'];
 const histSteps = h => ['ヒストグラムの1ますを1人とみる。', ...[0, 1, 2].map(i => { const gone = k => Object.keys(M.CAND).filter(n => !M.fits(M.CAND[n], M.HIST[h], k)), old = [...Array(i)].flatMap((_, j) => gone(j + 1)), now = gone(i + 1).filter(n => !old.includes(n)); return `${KIN[i]}は${RK[i].join('・')}番目の平均。左から数えると、色のついた2ますで、${cl(h, i)} 点の階級。${now.length ? `${now.join('と')}は合わない。` : i === 2 ? `残った${M.answer(M.HIST[h])[0]}は、これも合う。` : ''}`; })];
-const ord = r => r.join('番目と') + '番目', half = (r, off) => ord(r.map(i => i - off));
-const listSteps = n => { const x = M.seats(n), two = r => r.length > 1 ? 'の平均' : ''; return [`小さい順に並んだ $${n}$ 個のデータ。`, `真ん中は${ord(x.q2)}。${x.q2.length > 1 ? 'この2つの平均' : 'これ'}が中央値。`, `${n % 2 ? '真ん中の1個を除いた' : '半分に分けた'}下位 $${x.h}$ 個の真ん中${two(x.q1)}が $Q_1$。`, `上位 $${x.h}$ 個の真ん中${two(x.q3)}が $Q_3$。`, '最小値と最大値までひげをのばすと、箱ひげ図ができる。箱の長さが四分位範囲。']; };
+const FORM = ['4n', '4n+1', '4n+2', '4n+3'], ON = ['なし', '中央値の1個', '$Q_1$ と $Q_3$ の2個', '$Q_1$、中央値、$Q_3$ の3個'];
+const where = r => r.length > 1 ? `${r[0]}番目と${r[1]}番目の間` : `${r[0]}番目`;
+const makeSteps = s => {
+  const a = data(s), n = a.length, r = M.summary(a), x = r.seats, two = x.q2.length > 1, v = x.q2.map(i => a[i - 1]);
+  return [
+    `小さい順に並べた $${n}$ 個のデータ。4等分する位置はどこか。`,
+    `両端から同じ数ずつ数えると、真ん中は${where(x.q2)}。${two ? `中央値は $${v[0]}$ と $${v[1]}$ の平均で` : '中央値は'} $${num(r.q2)}$。`,
+    `${two ? '前半と後半に分け、' : '中央値の1個を除いて前半と後半に分け、'}それぞれの真ん中に線を入れる。左が $Q_1$、右が $Q_3$。`,
+    '3本の線を、数直線の同じ値の所へ下ろす。$Q_1$ から $Q_3$ までが箱になる。',
+    '最小値と最大値にも線を入れ、箱とひげで結ぶ。箱ひげ図のでき上がり。',
+    `それぞれの値をボールにして、数直線の同じ値の所へ落とす。${s.r ? '四分位数と同じ値のボールは、線の上にのる。' : ''}`,
+    `4つの区切りに入るボールは、どこも $${M.PER}$ 個。長い区切りは値がまばらで、短い区切りは値が集まっている。`
+  ];
+};
 const tbl = rows => '<table style="margin:.4em 0">' + rows.map(r => `<tr>${r.map((c, i) => `<t${i ? 'd' : 'h'}>${c}</t${i ? 'd' : 'h'}>`).join('')}</tr>`).join('') + '</table>';
-const avg = v => v.length > 1 ? `\\dfrac{${v.join('+')}}{2}=` : '';
 
 MA.define({
   id: 'm1-boxplot', subject: '1', unit: 'データの分析',
-  title: '箱ひげ図の読み取り',
-  lead: '箱ひげ図だけから、文が正しいか、正しくないか、分からないかを判断する。人数は「下から何番目」で考える。',
+  title: '四分位数と箱ひげ図',
+  lead: '小さい順に並べたデータに四分位数の線を入れ、その線から箱ひげ図を作る。4つの区切りに入る個数を比べ、図の読み取りに使う。',
   problem: s => s.m === 'read' ? `40人ずつのA組とB組の、テストの得点（整数）の箱ひげ図である。次の文は「正しい」「正しくない」「この図からは分からない」のどれか。<br><b style="color:${C.main}">${NO[s.q]} ${TXT[s.q]}</b>`
     : s.m === 'hist' ? '40人の得点のヒストグラムである（各階級は左の値以上、右の値未満）。同じデータの箱ひげ図は、ア、イ、ウのどれか。'
-    : `次の $${s.n}$ 個のデータの中央値、第1四分位数 $Q_1$、第3四分位数 $Q_3$、四分位範囲を求めよ。<br>${data(s).map(v => `$${v}$`).join(', ')}`,
-  vary: s => s.m === 'read' ? '文 ①〜⑥ を1つずつ' : s.m === 'hist' ? 'ヒストグラム 1〜3（ア、イ、ウは同じ）' : 'データの個数 $n$ を $9$ から $12$ まで',
+    : `小さい順に並べた $${data(s).length}$ 個のデータの四分位数を求めて箱ひげ図をかき、4つの区切りに入るデータの個数を比べよ。`,
+  vary: s => s.m === 'read' ? '文 ①〜⑥ を1つずつ' : s.m === 'hist' ? 'ヒストグラム 1〜3（ア、イ、ウは同じ）' : `データの個数 $4n$〜$4n+3$（$n=${M.PER}$）`,
   params: [
-    { key: 'm', type: 'choice', pick: true, label: '問い', init: 'read', options: [['read', '文の正誤'], ['hist', 'ヒストグラム'], ['calc', '四分位数']], onset: () => ({ st: 0, a: '' }) },
+    { key: 'm', type: 'choice', pick: true, label: '問い', init: 'make', options: [['make', '作り方'], ['read', '文の正誤'], ['hist', 'ヒストグラム']], onset: () => ({ st: 0, a: '' }) },
     { key: 'q', type: 'choice', label: '文', init: 1, options: ['55点以上の人数', '範囲と四分位範囲', '50点の人', '50点以下の人数', '60〜65点の人数', '平均点'].map((t, i) => [i + 1, `${NO[i + 1]} ${t}`]), onset: () => ({ st: 0, a: '' }), when: q('read') },
     { key: 'a', type: 'choice', label: '判断', init: '', options: Object.entries(VER), when: q('read') },
     { key: 'h', type: 'choice', label: 'ヒストグラム', init: 1, options: [[1, '1'], [2, '2'], [3, '3']], onset: () => ({ st: 0 }), when: q('hist') },
-    { key: 'n', label: '$n$', name: '個数n', min: 9, max: 12, step: 1, init: 11, marks: [9, 10, 11, 12], when: q('calc') },
-    { key: 'st', type: 'step', init: 0, ms: 1600, steps: s => s.m === 'read' ? READ[s.q] : s.m === 'hist' ? histSteps(s.h) : listSteps(s.n) }
+    { key: 'r', type: 'choice', label: 'データの個数', init: 0, options: FORM.map((x, i) => [i, `$${x}$`]), onset: () => ({ st: 0 }), when: q('make') },
+    { key: 'st', type: 'step', init: 0, ms: (i, s) => s.m === 'make' ? [0, 3200, 3000, 2600, 2600, 5000, 800][i] : 1600, steps: s => s.m === 'read' ? READ[s.q] : s.m === 'hist' ? histSteps(s.h) : makeSteps(s) }
   ],
   plots: [
+    { ratio: .8, when: q('make'), view: { x: [0, 62], y: [0, 10], pad: [6, 12, 6, 12] }, draw: drawMake },
     { ratio: .9, when: q('read'), view: { x: [5, 100], y: [0, 21.4], pad: [4, 12, 4, 46] }, draw: drawRead },
-    { ratio: .9, when: q('hist'), view: { x: [18, 92], y: [0, 20.2], pad: [4, 26, 4, 40] }, draw: drawHist },
-    { ratio: .8, when: q('calc'), view: { x: [0, 37], y: [0, 10], pad: [6, 12, 6, 12] }, draw: drawList }
+    { ratio: .9, when: q('hist'), view: { x: [18, 92], y: [0, 20.2], pad: [4, 26, 4, 40] }, draw: drawHist }
   ],
-  thumb: { q: 1, st: 1 }, thumbPlot: 0,
+  thumb: { st: 6 }, thumbPlot: 0,
   table: (s, on) => {
     if (s.m === 'read') { const v = VER[M.CLAIMS[s.q].verdict], o = on('j' + s.q); return { rows: [[`文 ${NO[s.q]}`, { calc: 'j' + s.q, label: '判定', ask: 'を見る', value: v }]], note: o ? (s.a ? `<b>${s.a === M.CLAIMS[s.q].verdict ? '○ 判断と同じ。' : '× 判断とちがう。'}</b>` : '') + WHY[s.q] : '' }; }
     if (s.m === 'hist') return { head: ['', '下から', '入る階級'], rows: [0, 1, 2].map(i => [`<span style="color:${QC[i]}">${KIN[i]}</span>`, `${RK[i].join('・')}番目`, { calc: `h${s.h}${i}`, label: '階級', ask: 'を見る', value: cl(s.h, i) + ' 点' }]), note: [0, 1, 2].every(i => on(`h${s.h}${i}`)) ? `3つとも合うのは <b>${M.answer(M.HIST[s.h])[0]}</b>。` : '' };
-    const a = data(s), r = M.summary(a), f = k => `$${avg(r.seats[k].map(i => a[i - 1]))}${num(r[k])}$`, h = r.seats.h;
-    return { head: ['使うデータ', '求める値'], rows: [[`全体 $${s.n}$ 個`, { calc: 'q2', label: '中央値', value: f('q2') }], [`下位 $${h}$ 個`, { calc: 'q1', label: '$Q_1$', value: f('q1') }], [`上位 $${h}$ 個`, { calc: 'q3', label: '$Q_3$', value: f('q3') }], ['四分位範囲', { calc: 'iqr', label: '$Q_3-Q_1$', value: `$${num(r.iqr)}$` }]] };
   },
+  readout: s => {
+    if (s.m !== 'make') return [];
+    const a = data(s), r = M.summary(a), f = k => { const v = r.seats[k].map(i => a[i - 1]); return `$${num(r[k])}$${v.length > 1 ? `（$${v[0]}$ と $${v[1]}$ の平均）` : `（${r.seats[k][0]}番目の値）`}`; };
+    return [...(s.st >= 1 ? [['中央値', f('q2'), QC[1]]] : []), ...(s.st >= 2 ? [['$Q_1$', f('q1'), QC[0]], ['$Q_3$', f('q3'), QC[2]]] : [])];
+  },
+  cases: s => ({ groups: s.m === 'make' && s.st > 5 ? [{ title: '線の上にのるボール', items: FORM.map((x, i) => ({ when: `$${x}$`, then: ON[i], on: i === s.r })) }] : [] }),
   points: [
+    '4つの区切りには、長くても短くても、同じ個数ずつ（約 $25\\,\\%$）入る。',
     '40人なら、$Q_1$ は10・11番目、中央値は20・21番目、$Q_3$ は30・31番目の平均。',
-    '4つの区間には、長くても短くても、約 $25\\,\\%$ ずつ入る。',
     '平均値や、ある得点の人がいるかどうかは、箱ひげ図からは分からない。',
     '個数が奇数のときは、真ん中の1個を除いて、下位と上位に分ける。'
   ],
