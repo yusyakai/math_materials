@@ -20,5 +20,18 @@ MA.math['mB-sample-mean'] = (() => {
   };
   /** 山（となりより高い棒）の数 */
   const humps = D => D.filter((q, i) => q.d > (D[i - 1]?.d ?? 0) + 1e-12 && q.d >= (D[i + 1]?.d ?? 0) - 1e-12).length;
-  return { pops, pop, stat, sums, pdf, solve, humps };
+  /** くり返しの組数と、ボール1個の直径（数直線の目盛り1つ分を1とする） */
+  const SETS = 100, BALL = 1 / 8, SEED = 2712, drawn = {};
+  /** 乱数（同じ種なら、いつも同じ列になる） */
+  const random = a => () => { a = a + 0x6D2B79F5 >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  /** 母集団から大きさ n の標本を、復元抽出で SETS 組取り出す。V は値の組、X は組ごとの平均、m と sd は X の平均と標準偏差、at は積もったボールの [列のまん中, 下から何段目, 段の中の何個目]（0から） */
+  const draws = (key, n) => drawn[key + n] ??= (() => {
+    const r = random(SEED * 1000 + n), L = pops[key].flatMap((w, i) => Array(w).fill(i + 1)), V = Array.from({ length: SETS }, () => Array.from({ length: n }, () => L[Math.floor(r() * L.length)]));
+    const X = V.map(v => v.reduce((a, b) => a + b, 0) / n), { m, sd } = stat(X.map(x => ({ x, p: 1 / SETS })));
+    // 平均の値は 1/n おき。幅 1/n の中にボールを 1/(n・BALL) 個並べて下から積む。1個も入らない n では、となりどうしの値を同じ列にまとめる
+    const per = Math.max(1, Math.round(1 / n / BALL)), join = Math.max(1, Math.round(n * BALL)), num = {};
+    const at = X.map(x => { const k = Math.round(x * n), j = Math.floor(k / join), c = num[j] = (num[j] ?? -1) + 1; return [(j * join + (join - 1) / 2) / n, Math.floor(c / per), c % per]; });
+    return { V, X, m, sd, at, high: (Math.max(...at.map(p => p[1])) + 1) * BALL };
+  })();
+  return { pops, pop, stat, sums, pdf, solve, humps, SETS, BALL, draws };
 })();
